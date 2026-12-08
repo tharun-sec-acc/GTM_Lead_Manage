@@ -158,6 +158,7 @@ const workspaces: WorkspaceNavItem[] = [
       { href: "/settings/billing", label: "Billing & Plan", description: "Subscription and usage" },
       { href: "/settings/organization", label: "Company Settings", description: "Workspace profile" },
       { href: "/settings/health", label: "System Health", description: "Runtime diagnostics" },
+      { href: "/admin/quality", label: "Quality Registry", description: "Automated feature verification registry" },
       { href: "/zoho", label: "Zoho CRM", description: "Two-way Zoho sync" },
     ],
   },

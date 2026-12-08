@@ -496,3 +496,14 @@ def get_lead_360_dossier(
     if not dossier:
         raise HTTPException(status_code=404, detail="Lead not found")
     return dossier
+
+
+@router.get("/quality/registry")
+def get_quality_verification_registry(
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Automated Internal Feature Verification Registry populated from test runs & live integrations."""
+    from app.admin.quality_registry import compute_quality_registry
+
+    return compute_quality_registry(session, ctx.org_id)
