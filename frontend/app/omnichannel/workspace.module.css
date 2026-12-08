@@ -1,0 +1,35 @@
+.inboxGrid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) minmax(220px, 300px);
+  gap: 18px;
+  align-items: start;
+}
+
+.inboxGrid > * {
+  min-width: 0;
+}
+
+@media (max-width: 1280px) {
+  .inboxGrid {
+    grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  }
+
+  .inboxGrid > :nth-child(3) {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .inboxGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .inboxGrid > :first-child {
+    max-height: 310px !important;
+  }
+
+  .inboxGrid > :nth-child(3) {
+    grid-column: auto;
+  }
+}

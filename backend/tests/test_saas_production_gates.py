@@ -418,11 +418,11 @@ def test_crm_forecasting_deal_risks_and_rep_performance():
     assert client.get("/crm/forecast", headers=headers_b).json()["open_count"] == 0
 
 
-def test_studio_unified_bot_live_execution_clone_email_qa_and_dns():
+def test_studio_unified_bot_live_execution_clone_email_qa_and_dns(monkeypatch):
     client = TestClient(app)
     _, headers, _ = _register_tenant(client, "studio_deep")
 
-    # Create a bot flow, clone it, check analytics, and execute via live WhatsApp adapter
+    # Create a bot flow, clone it, inspect analytics, and prepare a reply.
     bot_res = client.post(
         "/api/studio/bots",
         headers=headers,
@@ -453,8 +453,66 @@ def test_studio_unified_bot_live_execution_clone_email_qa_and_dns():
         json={"message": "PRICE", "current_node_id": "n1", "captured_data": {}},
     )
     assert live.status_code == 200, live.text
-    assert live.json()["delivery_adapter"] == "whatsapp_live"
+    assert live.json()["delivery_adapter"] == "preview"
+    assert live.json()["conversation_id"] is None
+    assert client.get(f"/api/studio/bots/{bot_id}/analytics", headers=headers).json()["total_conversations"] == 0
     assert len(live.json()["execution"]["replies"]) >= 1
+
+    _, other_headers, _ = _register_tenant(client, "studio_other")
+    created_lead = client.post("/prospecting/import", headers=headers, json={
+        "prospects": [{"company_name": "Fleet North", "domain": "fleetnorth.example", "phone": "+15551234567", "source": "manual"}],
+    })
+    assert created_lead.status_code in (200, 201), created_lead.text
+    lead_id = client.get("/leads", headers=headers).json()[0]["id"]
+    conversation = client.post("/api/inbox", headers=headers, json={
+        "channel": "whatsapp", "subject": "Sales question", "lead_id": lead_id, "team": "Sales",
+    })
+    assert conversation.status_code == 201, conversation.text
+    conversation_id = conversation.json()["id"]
+    assert conversation.json()["team"] == "Sales"
+    payload = {"message": "Could you share an overview?"}
+    assert client.post(f"/api/studio/bots/{bot_id}/prepare-reply",
+                       params={"conversation_id": conversation_id}, headers=headers, json=payload).status_code == 422
+    text_bot = client.post("/api/studio/bots", headers=headers, json={
+        "name": "Reply flow", "trigger_keyword": "HELP", "nodes": [
+            {"id": "reply", "type": "message", "title": "Reply", "data": {"message": "Thanks for contacting us."}},
+        ],
+    }).json()
+    reply_path = f"/api/studio/bots/{text_bot['id']}/prepare-reply"
+    assert client.post(reply_path, params={"conversation_id": conversation_id}, headers=other_headers, json=payload).status_code == 404
+    drafted = client.post(reply_path, params={"conversation_id": conversation_id}, headers=headers, json=payload)
+    assert drafted.status_code == 200, drafted.text
+    assert drafted.json()["delivery_adapter"] == "inbox_note"
+    inbox = client.get(f"/api/inbox/{conversation_id}", headers=headers).json()
+    assert len(inbox["messages"]) == 1
+    draft = inbox["messages"][0]
+    assert draft["direction"] == "note"
+    assert draft["is_bot_draft"] is True
+    assert draft["id"] == drafted.json()["note_id"]
+
+    from app.conversations.providers import WhatsAppClient
+
+    delivered = []
+    def send_text(self, recipient, body):
+        delivered.append((recipient, body))
+        return {"message_id": "wamid.fixture"}
+
+    monkeypatch.setattr(WhatsAppClient, "send_text", send_text)
+    monkeypatch.setattr(settings, "conversation_send_enabled", True)
+    account = client.post("/api/inbox/accounts", headers=headers, json={
+        "channel": "whatsapp", "provider": "meta", "sender_id": "1234", "credentials": {"access_token": "test"},
+    })
+    assert account.status_code == 201, account.text
+    sent = client.post(f"/api/inbox/{conversation_id}/messages", headers=headers, json={"body": draft["body"]})
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["external_id"] == "wamid.fixture"
+    assert delivered == [("+15551234567", "Thanks for contacting us.")]
+
+    social = client.post("/api/inbox", headers=headers, json={"lead_id": lead_id, "channel": "instagram"})
+    assert social.status_code == 201, social.text
+    blocked = client.post(f"/api/inbox/{social.json()['id']}/messages", headers=headers, json={"body": "Hello"})
+    assert blocked.status_code == 409
+    assert len(delivered) == 1
 
     # Email template QA check + DNS deliverability check
     et = client.post(
@@ -723,14 +781,15 @@ def test_commerce_payment_verification_and_ar_aging():
     assert aging.json()["unpaid_count"] >= 1
     assert aging.json()["total_outstanding"] >= 15000.0
 
-    # Accept valid captured payment
+    # Even plausible payment details require provider proof.
     ok = client.post(
         f"/commerce/invoices/{inv_id}/verify-payment",
         headers=headers,
         json={"gateway_status": "captured", "order_id": "ord_123", "currency": "INR", "amount": 15000.0},
     )
-    assert ok.status_code == 200, ok.text
-    assert ok.json()["status"] == "paid"
+    assert ok.status_code == 400, ok.text
+    invoices = client.get("/commerce/invoices", headers=headers).json()
+    assert next(invoice for invoice in invoices if invoice["id"] == inv_id)["status"] == "draft"
 
 
 def test_support_knowledge_base_incidents_feedback_and_analytics():

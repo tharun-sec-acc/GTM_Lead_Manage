@@ -2,13 +2,14 @@
 
 import json
 import logging
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.security import decrypt_token, encrypt_token
+from app.conversations.providers import ChannelNotConfigured, WhatsAppManagementClient
 from app.config import settings
 from app.studio.models import TenantIntegrationCredential, now
 
@@ -200,8 +201,18 @@ def list_tenant_credentials(session: Session, org_id: str) -> List[Dict[str, Any
         elif provider_key == "sarvam_ai" and getattr(settings, "sarvam_api_key", None):
             has_env_fallback = True
 
-        status_text = "connected" if has_tenant_keys else ("env_fallback" if has_env_fallback else "not_configured")
+        status_text = "configured" if has_tenant_keys else ("env_fallback" if has_env_fallback else "not_configured")
         settings_data = dict(cred.settings_json or {}) if cred else {}
+        lifecycle = settings_data.get("telemetry")
+        verified = bool(
+            has_tenant_keys
+            and isinstance(lifecycle, dict)
+            and lifecycle.get("last_mode") == "provider_verified"
+            and cred.last_tested_at
+        )
+        if verified:
+            status_text = "verified"
+        last_tested_at = cred.last_tested_at if verified else None
 
         # Safely compute masked credentials so customers can see verified parameters in the UI
         masked: Dict[str, str] = {}
@@ -241,7 +252,7 @@ def list_tenant_credentials(session: Session, org_id: str) -> List[Dict[str, Any
             "masked_credentials": masked,
             "settings": settings_data,
             "public_settings": settings_data,
-            "last_tested_at": cred.last_tested_at if cred else None,
+            "last_tested_at": last_tested_at,
         })
     return results
 
@@ -254,14 +265,20 @@ def save_tenant_credential(
     public_settings: Dict[str, Any],
 ) -> TenantIntegrationCredential:
     """Securely encrypts and stores the tenant's third-party API credentials."""
+    if not any(item["provider"] == provider for item in SUPPORTED_PROVIDERS):
+        raise ValueError("Unknown integration provider.")
+    public_settings = {key: value for key, value in public_settings.items() if key != "telemetry"}
     cred = session.scalar(
         select(TenantIntegrationCredential).where(
             TenantIntegrationCredential.organization_id == org_id,
             TenantIntegrationCredential.provider == provider,
-        )
+        ).with_for_update()
     )
-    payload_str = json.dumps(secret_data)
-    encrypted_bytes = encrypt_token(payload_str)
+    if cred and cred.is_active:
+        secret_data = {**read_saved_secrets(cred), **secret_data}
+    if not secret_data:
+        raise ValueError("Enter at least one credential value.")
+    encrypted_bytes = encrypt_token(json.dumps(secret_data))
 
     if not cred:
         cred = TenantIntegrationCredential(
@@ -270,14 +287,14 @@ def save_tenant_credential(
             credentials_encrypted=encrypted_bytes,
             settings_json=public_settings or {},
             is_active=True,
-            last_tested_at=now(),
+            last_tested_at=None,
         )
         session.add(cred)
     else:
         cred.credentials_encrypted = encrypted_bytes
         cred.settings_json = public_settings or {}
         cred.is_active = True
-        cred.last_tested_at = now()
+        cred.last_tested_at = None
         cred.updated_at = now()
 
     session.flush()
@@ -292,7 +309,7 @@ def revoke_tenant_credential(session: Session, org_id: str, provider: str) -> bo
             TenantIntegrationCredential.provider == provider,
         )
     )
-    if not cred:
+    if not cred or not cred.is_active:
         return False
     cred.is_active = False
     cred.updated_at = now()
@@ -302,48 +319,64 @@ def revoke_tenant_credential(session: Session, org_id: str, provider: str) -> bo
 
 def record_integration_telemetry(
     session: Session,
-    org_id: str,
-    provider: str,
+    credential: TenantIntegrationCredential,
     *,
     success: bool,
     mode: str,
     message: str,
-    latency_ms: int = 0,
-) -> dict[str, Any]:
-    """Persists per-integration verification & health telemetry on the tenant record."""
-    cred = session.scalar(
-        select(TenantIntegrationCredential).where(
-            TenantIntegrationCredential.organization_id == org_id,
-            TenantIntegrationCredential.provider == provider,
-        )
+    latency_ms: int,
+) -> None:
+    """Record outcomes separately from the configuration supplied by the user."""
+    settings_data = dict(credential.settings_json or {})
+    previous = settings_data.get("telemetry")
+    telemetry = dict(previous) if isinstance(previous, dict) else {}
+    for key, increment in (
+        ("test_count", 1), ("success_count", int(success)), ("failed_count", int(not success)),
+    ):
+        count = telemetry.get(key)
+        telemetry[key] = (count if isinstance(count, int) and count >= 0 else 0) + increment
+    telemetry.update(
+        last_mode=mode, last_message=message, last_latency_ms=latency_ms,
+        last_checked_at=now().isoformat(),
     )
-    if not cred:
-        return {
-            "provider": provider,
-            "configured": False,
-            "test_count": 1 if not success else 0,
-            "success_count": 1 if success else 0,
-            "failed_count": 0 if success else 1,
-            "last_mode": mode,
-            "last_message": message,
-            "last_latency_ms": latency_ms,
-        }
-    settings_data = dict(cred.settings_json or {})
-    telem = dict(settings_data.get("telemetry") or {})
-    telem["test_count"] = int(telem.get("test_count", 0)) + 1
-    telem["success_count"] = int(telem.get("success_count", 0)) + (1 if success else 0)
-    telem["failed_count"] = int(telem.get("failed_count", 0)) + (0 if success else 1)
-    telem["last_mode"] = mode
-    telem["last_message"] = message[:300]
-    telem["last_latency_ms"] = latency_ms
-    telem["last_checked_at"] = datetime.now(timezone.utc).isoformat()
-    settings_data["telemetry"] = telem
-    cred.settings_json = settings_data
-    if success:
-        cred.last_tested_at = now()
-    cred.updated_at = now()
-    session.flush()
-    return telem
+    settings_data["telemetry"] = telemetry
+    credential.settings_json = settings_data
+    credential.last_tested_at = now() if mode == "provider_verified" else None
+    credential.updated_at = now()
+
+
+def get_saved_credential(
+    session: Session, org_id: str, provider: str, *, lock: bool = False,
+) -> TenantIntegrationCredential | None:
+    query = select(TenantIntegrationCredential).where(
+        TenantIntegrationCredential.organization_id == org_id,
+        TenantIntegrationCredential.provider == provider,
+        TenantIntegrationCredential.is_active.is_(True),
+    )
+    return session.scalar(query.with_for_update() if lock else query)
+
+
+def read_saved_secrets(credential: TenantIntegrationCredential) -> dict:
+    try:
+        data = json.loads(decrypt_token(credential.credentials_encrypted))
+    except (InvalidToken, TypeError, ValueError) as exc:
+        raise ValueError("Saved credentials could not be read. Re-enter them in workspace integrations.") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Saved credentials could not be read. Re-enter them in workspace integrations.")
+    return data
+
+
+def whatsapp_management_client(
+    session: Session, org_id: str, *, credential: TenantIntegrationCredential | None = None,
+) -> WhatsAppManagementClient:
+    credential = credential or get_saved_credential(session, org_id, "whatsapp", lock=True)
+    if not credential:
+        raise ChannelNotConfigured("Connect a workspace WhatsApp Business Account in integrations.")
+    secrets = read_saved_secrets(credential)
+    return WhatsAppManagementClient(
+        str(secrets.get("waba_id") or "").strip(),
+        str(secrets.get("access_token") or "").strip(),
+    )
 
 
 def get_tenant_credential(session: Session, org_id: str, provider: str) -> Dict[str, Any]:

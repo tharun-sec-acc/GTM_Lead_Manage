@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import TenantContext, get_tenant_context
+from app.auth.dependencies import TenantContext, get_tenant_context, require_role
+from app.config import settings
 from app.database import get_db
 from app.signals.schemas import (
     GSTINAutoReachRequest,
     GSTINAutoReachResponse,
     GSTINOutreachPreviewResponse,
     GSTINRadarConfigSchema,
-    GSTINRegistrationOut,
     SignalActionRequest,
     SignalCreate,
     SignalOut,
@@ -43,7 +43,7 @@ def get_signals(
     tenant: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    """Retrieve 24/7 autonomous market triggers and account signals."""
+    """Retrieve account signals recorded for this workspace."""
     return list_signals(
         session=session,
         org_id=tenant.organization.id,
@@ -59,18 +59,21 @@ def get_stats(
     tenant: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    """Get summarized signal trigger counts and resurrection analytics."""
+    """Get counts for recorded signals and follow-ups."""
     return get_signal_stats(session=session, org_id=tenant.organization.id)
 
 
 @router.post("", response_model=SignalOut, status_code=status.HTTP_201_CREATED)
 def post_signal(
     payload: SignalCreate,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("rep")),
     session: Session = Depends(get_db),
 ):
     """Ingest or register a new market signal for an account."""
-    sig = create_signal(session=session, org_id=tenant.organization.id, payload=payload)
+    try:
+        sig = create_signal(session=session, org_id=tenant.org_id, payload=payload)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Company not found.") from exc
     return SignalOut(
         id=sig.id,
         organization_id=sig.organization_id,
@@ -94,16 +97,24 @@ def post_signal(
 def trigger_action(
     signal_id: str,
     payload: SignalActionRequest,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("rep")),
     session: Session = Depends(get_db),
 ):
-    """Execute action on a market signal (e.g. Closed-Lost Trigger Resurrection)."""
-    updated = action_signal(
-        session=session,
-        org_id=tenant.organization.id,
-        signal_id=signal_id,
-        req=payload,
-    )
+    """Create a CRM follow-up for the account associated with a signal."""
+    if payload.action_type != "create_task":
+        raise HTTPException(status_code=501, detail="This signal action is unavailable. Create a follow-up task instead.")
+    if not tenant.user_id:
+        raise HTTPException(status_code=401, detail="Sign in to create a follow-up task.")
+    try:
+        updated = action_signal(
+            session=session,
+            org_id=tenant.org_id,
+            signal_id=signal_id,
+            req=payload,
+            user_id=tenant.user_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="Signal not found.")
     return SignalOut(
@@ -128,11 +139,14 @@ def trigger_action(
 @router.post("/{signal_id}/dismiss", response_model=SignalOut)
 def dismiss(
     signal_id: str,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("rep")),
     session: Session = Depends(get_db),
 ):
     """Dismiss a signal."""
-    dismissed = dismiss_signal(session=session, org_id=tenant.organization.id, signal_id=signal_id)
+    try:
+        dismissed = dismiss_signal(session=session, org_id=tenant.org_id, signal_id=signal_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not dismissed:
         raise HTTPException(status_code=404, detail="Signal not found.")
     return SignalOut(
@@ -165,9 +179,15 @@ def get_gstin_feed(
     tenant: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    """Retrieves newly registered Indian enterprises from MCA21/GSTN radar, enriched with
-    tenant product matching, ICP fit score, and multi-tone outreach copy previews.
-    """
+    """Return a labeled sample feed when development simulations are enabled."""
+    if not settings.provider_simulation_active:
+        return {
+            "status": "not_connected",
+            "detections_count": 0,
+            "auto_reach_enabled": False,
+            "available_products": [],
+            "registrations": [],
+        }
     registrations = fetch_recent_gstin_registrations(
         session=session,
         org_id=tenant.organization.id,
@@ -180,7 +200,7 @@ def get_gstin_feed(
     cfg = get_or_create_gstin_config(session, tenant.organization.id)
 
     return {
-        "status": "active",
+        "status": "simulation",
         "detections_count": len(registrations),
         "active_tone": tone,
         "auto_reach_enabled": cfg.is_auto_reach_enabled,
@@ -202,7 +222,8 @@ def preview_gstin_outreach(
     language: str = Query("hi-IN"),
     tenant: TenantContext = Depends(get_tenant_context),
 ):
-    """Generates real-time preview copy across Sarvam AI Voice, WhatsApp, and Email for the specified tone."""
+    """Draft sample messages for the selected channels and tone."""
+    _require_gstin_simulation()
     content = generate_outreach_content(
         company_name=company_name,
         gstin=gstin,
@@ -232,10 +253,11 @@ def preview_gstin_outreach(
 @router.post("/gstin/auto-reach", response_model=GSTINAutoReachResponse)
 def auto_reach_new_gstin(
     data: GSTINAutoReachRequest,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("rep")),
     session: Session = Depends(get_db),
 ):
-    """Converts newly registered GST entity into CRM Lead and dispatches personalized outreach."""
+    """Run the development simulation without a real registry connection."""
+    _require_gstin_simulation()
     result = convert_gstin_to_lead_and_auto_reach(
         session=session,
         org_id=tenant.organization.id,
@@ -265,6 +287,7 @@ def get_gstin_radar_config(
     session: Session = Depends(get_db),
 ):
     """Retrieves tenant's autonomous GSTIN Radar auto-reach rules."""
+    _require_gstin_simulation()
     cfg = get_or_create_gstin_config(session, tenant.organization.id)
     return GSTINRadarConfigSchema(
         is_auto_reach_enabled=cfg.is_auto_reach_enabled,
@@ -279,10 +302,11 @@ def get_gstin_radar_config(
 @router.post("/gstin/config", response_model=GSTINRadarConfigSchema)
 def update_gstin_radar_config(
     data: GSTINRadarConfigSchema,
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("manager")),
     session: Session = Depends(get_db),
 ):
-    """Updates tenant's autonomous GSTIN Radar auto-reach rules."""
+    """Update the development simulation rules."""
+    _require_gstin_simulation()
     cfg = update_gstin_config(
         session=session,
         org_id=tenant.organization.id,
@@ -305,9 +329,14 @@ def update_gstin_radar_config(
 
 @router.post("/gstin/scan")
 def trigger_gstin_radar_scan(
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(require_role("manager")),
     session: Session = Depends(get_db),
 ):
-    """Manually triggers an immediate GSTIN radar scan across Indian industrial hubs."""
+    """Run a batch against sample registrations."""
+    _require_gstin_simulation()
     return trigger_radar_batch_scan(session=session, org_id=tenant.organization.id)
 
+
+def _require_gstin_simulation() -> None:
+    if not settings.provider_simulation_active:
+        raise HTTPException(status_code=503, detail="Live business registry data is not connected.")

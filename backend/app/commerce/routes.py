@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -144,21 +145,19 @@ def verify_invoice_payment(
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
-    gateway_status = str(payload.get("gateway_status") or "").lower()
-    currency = str(payload.get("currency") or "").upper()
-    amount = float(payload.get("amount") or 0)
-    order_id = str(payload.get("order_id") or "").strip()
+    try:
+        verification = RazorpayPaymentVerifyRequest(
+            razorpay_order_id=payload.get("razorpay_order_id"),
+            razorpay_payment_id=payload.get("razorpay_payment_id"),
+            razorpay_signature=payload.get("razorpay_signature"),
+            invoice_id=invoice_id,
+        )
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail="Razorpay order, payment ID, and signature are required.") from exc
 
-    if gateway_status != "captured":
-        raise HTTPException(status_code=400, detail="Payment gateway status must be 'captured'.")
-    if not order_id:
-        raise HTTPException(status_code=400, detail="Gateway order_id is required.")
-    if currency != (inv.currency or "INR").upper():
-        raise HTTPException(status_code=400, detail=f"Currency mismatch: expected {inv.currency}, got {currency}.")
-    if abs(amount - float(inv.amount or 0)) > 0.01:
-        raise HTTPException(status_code=400, detail=f"Amount mismatch: expected {inv.amount}, got {amount}.")
-
-    return service.mark_invoice_paid(db, tenant.organization_id, invoice_id, str(payload.get("payment_method") or "razorpay"))
+    service.verify_razorpay_payment(db, tenant.organization_id, verification)
+    db.refresh(inv)
+    return inv
 
 
 @router.get("/ar-aging")

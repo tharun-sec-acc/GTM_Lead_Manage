@@ -5,14 +5,17 @@
 - AI Co-Pilot Asset Generation
 """
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
+from app.studio.models import WhatsAppTemplate
 from app.auth.models import Organization, OrganizationMember, User
 from app.auth.security import create_access_token, hash_password
 
@@ -67,7 +70,7 @@ def get_auth_headers(user_id="user-studio-admin", org_id="org-studio-test"):
     }
 
 
-def test_whatsapp_template_lifecycle(studio_db):
+def test_whatsapp_template_lifecycle(studio_db, monkeypatch):
     client = TestClient(app)
     headers = get_auth_headers()
 
@@ -107,13 +110,103 @@ def test_whatsapp_template_lifecycle(studio_db):
     assert res_update.status_code == 200
     assert res_update.json()["body_text"] == "Updated: Hello {{1}} from {{2}}."
 
-    # 4. Submit to Meta for approval
-    res_meta = client.post(f"/studio/whatsapp-templates/{template_id}/submit-meta", headers=headers)
-    assert res_meta.status_code == 200
-    meta_approved = res_meta.json()
-    assert meta_approved["meta_status"] == "approved"
-    assert meta_approved["quality_rating"] == "GREEN"
-    assert meta_approved["meta_template_id"] is not None
+    settings_path = "/api/tenant-integrations/whatsapp"
+    submit_path = f"/studio/whatsapp-templates/{template_id}/submit-meta"
+    refresh_path = f"/studio/whatsapp-templates/{template_id}/refresh-meta"
+    draft_path = f"/studio/whatsapp-templates/{template_id}"
+    assert client.post(submit_path, headers=headers).status_code == 409
+
+    # A historic simulated approval must show as a local draft.
+    with studio_db() as session:
+        cached = session.get(WhatsAppTemplate, template_id)
+        cached.meta_template_id = "meta_waba_example_deadbeef"
+        cached.meta_status = "approved"
+        cached.quality_rating = "GREEN"
+        session.commit()
+    assert client.get(draft_path, headers=headers).json()["meta_status"] == "draft"
+    assert client.get(draft_path, headers=headers).json()["meta_template_id"] is None
+
+    credential_payload = {"secrets": {"waba_id": "123", "access_token": "workspace-token"}}
+    save = client.post(settings_path, headers=headers, json={
+        **credential_payload,
+        "settings": {"telemetry": {"last_mode": "provider_verified"}},
+    })
+    assert save.status_code == 200
+    assert save.json()["last_tested_at"] is None
+    assert client.get(settings_path + "/telemetry", headers=headers).json()["status"] == "configured"
+    assert client.post(submit_path, headers=headers).status_code == 422
+
+    calls = []
+    remote_templates = []
+    def graph_request(method, url, **kwargs):
+        assert url == f"https://graph.facebook.com/{settings.meta_graph_version}/123/message_templates"
+        assert kwargs["headers"]["Authorization"] == "Bearer workspace-token"
+        calls.append(method)
+        if method == "GET":
+            return httpx.Response(200, json={"data": remote_templates})
+        payload = kwargs["json"]
+        assert payload["language"] == "en_US"
+        assert payload["components"][1]["example"]["body_text"] == [["Riya", "Acme"]]
+        assert payload["components"][-1]["buttons"][1]["url"] == "https://revos.io/demo"
+        remote_templates.append({
+            "id": "5456", "name": payload["name"], "language": "en_US", "status": "PENDING",
+        })
+        return httpx.Response(200, json={"id": "5456", "status": "PENDING"})
+
+    monkeypatch.setattr("app.conversations.providers.httpx.request", graph_request)
+    assert client.post(settings_path + "/test", headers=headers).json()["verification_mode"] == "provider_verified"
+    telemetry = client.get(settings_path + "/telemetry", headers=headers).json()
+    assert telemetry["status"] == "verified"
+    assert telemetry["last_tested_at"]
+    examples = {"body_examples": ["Riya", "Acme"]}
+    submitted = client.post(submit_path, headers=headers, json=examples)
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["meta_status"] == "in_review"
+    assert submitted.json()["quality_rating"] == "UNKNOWN"
+    assert submitted.json()["meta_template_id"] == "5456"
+    assert client.post(submit_path, headers=headers, json=examples).status_code == 200
+    assert calls.count("POST") == 1
+    assert client.put(draft_path, headers=headers, json={"body_text": "Changed text"}).status_code == 409
+
+    remote_templates[0].update(status="APPROVED", quality_score={"score": "GREEN"})
+    refreshed = client.post(refresh_path, headers=headers)
+    assert refreshed.json()["meta_status"] == "approved"
+    assert refreshed.json()["quality_rating"] == "GREEN"
+
+    # A failed refresh preserves the last recorded provider status.
+    def denied(*args, **kwargs):
+        return httpx.Response(403, json={"error": {"message": "workspace-token"}})
+
+    monkeypatch.setattr("app.conversations.providers.httpx.request", denied)
+    denied_check = client.post(settings_path + "/test", headers=headers)
+    assert denied_check.status_code == 502
+    assert "workspace-token" not in denied_check.text
+    assert client.get(settings_path + "/telemetry", headers=headers).json()["status"] == "configured"
+    assert client.post(refresh_path, headers=headers).status_code == 502
+    assert client.get(draft_path, headers=headers).json()["meta_status"] == "approved"
+    assert client.post(settings_path, headers=headers, json={
+        "secrets": {"access_token": "rotated-token"},
+    }).status_code == 200
+    assert client.get(settings_path + "/telemetry", headers=headers).json()["telemetry"]["test_count"] == 0
+
+    def verify_rotation(method, url, **kwargs):
+        assert method == "GET"
+        assert url.endswith("/123/message_templates")
+        assert kwargs["headers"]["Authorization"] == "Bearer rotated-token"
+        return httpx.Response(200, json={"data": []})
+
+    monkeypatch.setattr("app.conversations.providers.httpx.request", verify_rotation)
+    assert client.post(settings_path + "/test", headers=headers).json()["verification_mode"] == "provider_verified"
+
+    with studio_db() as session:
+        user = User(id="studio-viewer", email="viewer@studio.example", hashed_password="unused", full_name="Viewer")
+        session.add(user)
+        session.flush()
+        session.add(OrganizationMember(organization_id="org-studio-test", user_id=user.id, role="read_only", status="active"))
+        session.commit()
+    viewer_headers = get_auth_headers(user_id="studio-viewer")
+    assert client.post(refresh_path, headers=viewer_headers).status_code == 403
+    assert client.post(settings_path + "/test", headers=viewer_headers).status_code == 403
 
 
 def test_custom_email_builder_lifecycle(studio_db):
@@ -297,3 +390,82 @@ def test_ai_copilot_generation(studio_db):
     data_bot = res_bot.json()
     assert data_bot["target_type"] == "bot_flow"
     assert len(data_bot["generated_content"]["nodes"]) > 0
+
+
+def test_pulseflow_debugger_validates_input_and_traces_branch(studio_db):
+    client = TestClient(app)
+    headers = get_auth_headers()
+    nodes = [
+        {"id": "ask", "type": "question", "title": "Email",
+         "data": {"question": "Your email?", "input_type": "email", "save_to_field": "customer_email"},
+         "next_node_id": "route"},
+        {"id": "route", "type": "switch", "title": "Route", "next_node_id": "other",
+         "data": {"field": "customer_email", "branches": [
+             {"operator": "contains", "value": "@example.test", "next_node_id": "vip"},
+         ]}},
+        {"id": "other", "type": "message", "title": "General reply", "data": {"message": "Thanks."}},
+        {"id": "vip", "type": "message", "title": "Account reply", "data": {"message": "We recorded {{customer_email}}."}},
+    ]
+    response = client.post("/studio/bots", headers=headers, json={
+        "name": "Qualification", "trigger_keyword": "HELP", "nodes": nodes,
+    })
+    assert response.status_code == 201, response.text
+    bot_id = response.json()["id"]
+    path = f"/studio/bots/{bot_id}/simulate"
+
+    def run(message, state=None, step=False):
+        response = client.post(path, headers=headers, json={
+            "message": message, "session_state": state, "single_step": step,
+        })
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    first = run("HELP", step=True)
+    assert first["outcome"] == "waiting_for_input"
+    assert first["captured_lead_fields"] == {}
+    retry = run("invalid", first["next_state"], True)
+    assert retry["trace"][0]["outcome"] == "invalid_answer"
+    accepted = run("buyer@example.test", retry["next_state"], True)
+    assert accepted["outcome"] == "paused"
+    assert accepted["captured_lead_fields"] == {"customer_email": "buyer@example.test"}
+    branch = run("", accepted["next_state"], True)
+    assert branch["trace"][0]["next_node_id"] == "vip"
+    assert branch["trace"][0]["outcome"] == "branch_matched"
+    result = run("", branch["next_state"], True)
+    assert result["outcome"] == "completed"
+    assert result["replies"][0]["text"] == "We recorded buyer@example.test."
+    assert run("", result["next_state"])["replies"] == []
+
+    # Stepping through a condition preserves the input used by a full turn.
+    direct = [
+        {"id": "start", "type": "trigger", "title": "Start", "data": {}, "next_node_id": "route"},
+        {**nodes[1], "data": {"branches": [{"operator": "contains", "value": "help", "next_node_id": "other"}]}},
+        *nodes[2:],
+    ]
+    assert client.put(f"/studio/bots/{bot_id}", headers=headers, json={"nodes": direct}).status_code == 200
+    paused = run("HELP", step=True)
+    assert run("", paused["next_state"], True)["trace"][0]["next_node_id"] == "other"
+    assert run("HELP")["replies"][0]["text"] == "Thanks."
+
+    cycle = [{"id": "connect", "type": "trigger", "title": "Cycle", "data": {}, "next_node_id": "connect"}]
+    assert client.put(f"/studio/bots/{bot_id}", headers=headers, json={"nodes": cycle}).status_code == 200
+    assert run("HELP")["outcome"] == "step_limit"
+    assert client.put(f"/studio/bots/{bot_id}", headers=headers, json={
+        "nodes": [{**cycle[0], "next_node_id": "unknown"}],
+    }).status_code == 422
+
+
+def test_email_qa_reports_invalid_saved_links(studio_db):
+    client = TestClient(app)
+    headers = get_auth_headers()
+    response = client.post("/studio/email-templates", headers=headers, json={
+        "name": "QA test", "subject": "Hello {{first-name}}",
+        "html_content": '<a href="https://">Broken</a><a href="{{unsubscribe_url}}">Unsubscribe</a>',
+    })
+    assert response.status_code == 201
+    template_id = response.json()["id"]
+    qa = client.post(f"/studio/email-templates/{template_id}/qa-check", headers=headers).json()
+    assert qa["invalid_links"] == ["https://"]
+    assert qa["link_check_mode"] == "syntax_only"
+    assert "Check the formatting of template variables." in qa["warnings"]
+    assert "approximate" in qa["open_tracking_note"]

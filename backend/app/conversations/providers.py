@@ -6,6 +6,7 @@ uses unofficial WhatsApp Web automation.
 """
 
 import logging
+import re
 
 import httpx
 
@@ -103,6 +104,53 @@ class WhatsAppClient:
             "message_id": str(messages[0].get("id")) if messages else None,
             "raw": data,
         }
+
+
+class WhatsAppManagementClient:
+    """Manage templates through a workspace-owned WhatsApp Business Account."""
+
+    def __init__(self, waba_id: str, access_token: str):
+        self.version = settings.meta_graph_version or META_DEFAULT_VERSION
+        if not re.fullmatch(r"[0-9]{1,40}", waba_id) or not access_token or not re.fullmatch(r"v[0-9]+\.[0-9]+", self.version):
+            raise ChannelNotConfigured("Add a WhatsApp Business Account ID and access token in workspace integrations.")
+        self.url = f"https://graph.facebook.com/{self.version}/{waba_id}/message_templates"
+        self.headers = {"Authorization": f"Bearer {access_token}"}
+
+    def list_templates(self, *, name: str | None = None, language: str | None = None) -> list[dict]:
+        params: dict[str, str | int] = {
+            "limit": 50 if name else 1,
+            "fields": "id,name,language,status,quality_score",
+        }
+        if name:
+            params["name"] = name
+        if language:
+            params["language"] = language
+        data = self._request("GET", params=params).get("data")
+        if not isinstance(data, list) or any(not isinstance(template, dict) for template in data):
+            raise ProviderError("Meta returned an unexpected template response.")
+        return data
+
+    def create_template(self, payload: dict) -> dict:
+        return self._request("POST", json=payload)
+
+    def _request(self, method: str, **kwargs) -> dict:
+        try:
+            response = httpx.request(method, self.url, headers=self.headers, timeout=10.0, **kwargs)
+        except httpx.HTTPError as exc:
+            raise ProviderError("Meta could not be reached or did not respond in time.") from exc
+        if response.status_code in {401, 403}:
+            raise ProviderError("Meta denied access. Check the token and its WhatsApp Business Management permissions.")
+        if response.status_code == 429:
+            raise ProviderError("Meta rate-limited this workspace. Wait before trying again.")
+        if not response.is_success:
+            raise ProviderError("Meta could not complete the template request. Check WhatsApp Manager for details.")
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise ProviderError("Meta returned an unreadable response.") from exc
+        if not isinstance(result, dict) or "error" in result:
+            raise ProviderError("Meta returned an unexpected response.")
+        return result
 
 
 class SmsClient:

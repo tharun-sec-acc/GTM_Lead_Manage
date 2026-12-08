@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from app.auth.dependencies import TenantContext, get_tenant_context
 from app.auth.models import Organization, OrganizationMember, User
 from app.commerce.models import ProductCatalogItem
+from app.config import settings
 from app.crm.models import Activity
 from app.database import Base, get_db
 from app.main import app
@@ -22,7 +23,9 @@ from app.signals.models import GSTINRadarConfig
 
 
 @pytest.fixture
-def gstin_env(tmp_path):
+def gstin_env(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "allow_provider_simulation", True)
     db_file = tmp_path / "gstin_radar_test.db"
     engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
@@ -102,7 +105,7 @@ def test_gstin_feed_product_matching_and_icp_fit(gstin_env):
     res = client.get("/signals/gstin/feed?limit=6&tone=executive")
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "active"
+    assert data["status"] == "simulation"
     assert data["detections_count"] >= 6
     assert data["active_tone"] == "executive"
     assert len(data["available_products"]) >= 2
@@ -352,13 +355,14 @@ def test_gstin_auto_reach_lead_and_activity_creation(gstin_env):
     )
     assert res.status_code == 200
     result = res.json()
-    assert result["status"] == "success"
+    assert result["status"] == "simulation"
     assert result["company_name"] == "Dynamic Autocorp Technologies Pvt Ltd"
     assert result["tone"] == "consultative"
     assert result["channel"] == "all"
     assert "sarvam_voice" in result["dispatches"]
     assert "whatsapp" in result["dispatches"]
     assert "email" in result["dispatches"]
+    assert {event["status"] for event in result["dispatches"].values()} == {"simulated"}
 
     lead_id = result["lead_id"]
 
@@ -369,7 +373,7 @@ def test_gstin_auto_reach_lead_and_activity_creation(gstin_env):
         assert lead.company_name == "Dynamic Autocorp Technologies Pvt Ltd"
         assert lead.key_person_info == "Harish Gowda"
         assert lead.extra["gstin"] == "29AAACB1234S1ZC"
-        assert lead.extra["auto_reach_dispatched"] is True
+        assert lead.extra["outreach_simulated"] is True
         assert lead.extra["outreach_tone"] == "consultative"
 
         # Verify CRM Activities logged on Lead timeline
@@ -378,15 +382,15 @@ def test_gstin_auto_reach_lead_and_activity_creation(gstin_env):
 
         call_act = next((a for a in activities if a.activity_type == "call"), None)
         assert call_act is not None
-        assert "Sarvam AI Voice Call" in call_act.subject
+        assert "Sample voice call" in call_act.subject
 
         wa_act = next((a for a in activities if a.activity_type == "system"), None)
         assert wa_act is not None
-        assert "WhatsApp Template Dispatched" in wa_act.subject
+        assert "Sample WhatsApp message" in wa_act.subject
 
         email_act = next((a for a in activities if a.activity_type == "email"), None)
         assert email_act is not None
-        assert "Email Pitch Sent" in email_act.subject
+        assert "Sample email" in email_act.subject
 
 
 def test_gstin_auto_reach_technical_tone(gstin_env):
@@ -422,7 +426,7 @@ def test_gstin_auto_reach_technical_tone(gstin_env):
     )
     assert res.status_code == 200
     result = res.json()
-    assert result["status"] == "success"
+    assert result["status"] == "simulation"
     assert result["tone"] == "technical"
     lead_id = result["lead_id"]
 
@@ -479,3 +483,23 @@ def test_gstin_radar_config_and_automated_batch_scan(gstin_env):
     with factory() as session:
         leads = session.scalars(select(Lead).where(Lead.organization_id == "org-gstin-1")).all()
         assert len(leads) >= scan_data["auto_reached_count"]
+
+
+
+def test_production_registry_has_no_sample_feed_or_outreach(gstin_env, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "production")
+    client = gstin_env["client"]
+    response = client.get("/signals/gstin/feed")
+    assert response.status_code == 200
+    assert response.json()["status"] == "not_connected"
+    assert response.json()["registrations"] == []
+    assert client.get("/signals/gstin/config").status_code == 503
+    assert client.post("/signals/gstin/scan").status_code == 503
+    response = client.post("/signals/gstin/auto-reach", json={
+        "gstin_data": {"legal_name": "Sample company"},
+        "channel": "all",
+    })
+    assert response.status_code == 503
+    with gstin_env["session_factory"]() as session:
+        assert session.scalar(select(Lead)) is None
+        assert session.scalar(select(Activity)) is None

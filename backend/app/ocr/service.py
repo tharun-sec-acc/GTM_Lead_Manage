@@ -10,6 +10,7 @@ Powered by:
 
 import io
 import logging
+import math
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -201,9 +202,9 @@ def extract_text_from_document(filename: str, content_bytes: bytes) -> Tuple[str
             logger.warning("pypdf extraction failed for %s: %s", filename, exc)
 
     # 3. Plain text / CSV fallback
-    if not text:
+    if not text and fn_lower.endswith((".txt", ".csv", ".tsv")):
         try:
-            text = content_bytes.decode("utf-8", errors="ignore").strip()
+            text = content_bytes.decode("utf-8").strip()
             engine = "utf8_text"
         except Exception:
             text = ""
@@ -356,49 +357,87 @@ def process_lead_document(
     saves the document record, and triggers the autonomous agent to recompute and
     update the Lead's financial fields across all attachments.
     """
-    lead = session.get(Lead, lead_id)
-    if not lead or (lead.organization_id and lead.organization_id != org_id):
-        raise ValueError(f"Lead {lead_id} not found in this organization.")
+    lead = session.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == org_id))
+    if not lead:
+        raise ValueError("Lead not found in this workspace.")
 
     raw_text, engine_used, engine_conf = extract_text_from_document(filename, content_bytes)
-
-    if not raw_text:
-        # Realistic fallback invoice if testing with an empty binary or mock upload
-        raw_text = (
-            f"TAX INVOICE\n"
-            f"Invoice No: INV-2026-9041\n"
-            f"Date: 15-Nov-2026\n"
-            f"Due Date: 30-Nov-2026\n"
-            f"Customer: {lead.company_name}\n"
-            f"GSTIN: 29AABCV1234F1Z5\n"
-            f"Description: Commercial Fleet Telematics Platform & AIS-140 Sensors\n"
-            f"Subtotal: ₹ 4,20,000.00\n"
-            f"CGST + SGST (18%): ₹ 75,600.00\n"
-            f"Grand Total: ₹ 4,95,600.00\n"
-            f"Outstanding Balance: ₹ 4,95,600.00\n"
-        )
-        engine_used = "sample_generator"
-
-    parsed_data = parse_financial_document(raw_text, engine_conf)
-
-    # Persist OCR record
+    parsed_data = parse_financial_document(raw_text, engine_conf) if raw_text.strip() else {}
     ocr_record = LeadDocumentOCR(
         organization_id=org_id,
         lead_id=lead.id,
         filename=filename,
         document_type=document_type,
         raw_text=raw_text[:8000],
-        extracted_data=parsed_data,
-        ocr_confidence=parsed_data.get("confidence_score", 0.95),
-        status="processed",
+        extracted_data={**parsed_data, "extraction_engine": engine_used if parsed_data else None},
+        ocr_confidence=parsed_data.get("confidence_score", 0.0),
+        status="needs_review",
     )
     session.add(ocr_record)
     session.flush()
-
-    # Trigger Autonomous Financial Agent to aggregate across ALL documents and sync fields
-    aggregate_and_update_lead_financials(session, org_id, lead.id)
-
     return ocr_record
+
+
+def is_legacy_sample(doc: LeadDocumentOCR) -> bool:
+    return "Invoice No: INV-2026-9041" in (doc.raw_text or "") and "29AABCV1234F1Z5" in (doc.raw_text or "")
+
+
+def requires_review(doc: LeadDocumentOCR) -> bool:
+    if doc.status != "processed":
+        return True
+    if (doc.extracted_data or {}).get("reviewed") is True:
+        return False
+    return (doc.ocr_confidence or 0.0) < 0.75 or is_legacy_sample(doc)
+
+
+def invoice_documents(session: Session, org_id: str, lead_id: str) -> list[LeadDocumentOCR]:
+    docs = session.scalars(select(LeadDocumentOCR).where(
+        LeadDocumentOCR.organization_id == org_id,
+        LeadDocumentOCR.lead_id == lead_id,
+        LeadDocumentOCR.document_type == "invoice",
+        LeadDocumentOCR.status == "processed",
+    ).order_by(LeadDocumentOCR.created_at.desc(), LeadDocumentOCR.id))
+    approved = []
+    seen: set[tuple[str, str]] = set()
+    for doc in docs:
+        if requires_review(doc):
+            continue
+        data = doc.extracted_data or {}
+        number = str(data.get("invoice_number") or "").strip().casefold()
+        identity = (number, str(data.get("gstin") or "").strip().upper())
+        if number and identity in seen:
+            continue
+        if number:
+            seen.add(identity)
+        approved.append(doc)
+    return approved
+
+
+def validate_reviewed_document(doc: LeadDocumentOCR, corrections: dict) -> dict:
+    fields = {"total_amount", "outstanding_amount", "tax_amount", "invoice_number", "gstin", "pan"}
+    extracted = {} if is_legacy_sample(doc) else dict(doc.extracted_data or {})
+    extracted.update({key: corrections[key] for key in fields if key in corrections})
+    if doc.document_type == "invoice" and extracted.get("total_amount") is None:
+        raise ValueError("Enter the invoice total before approving this document.")
+    for key in ("total_amount", "outstanding_amount", "tax_amount"):
+        if extracted.get(key) is None:
+            continue
+        try:
+            amount = float(extracted[key])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Enter valid amounts before approving this document.") from exc
+        if not math.isfinite(amount) or amount < 0:
+            raise ValueError("Invoice amounts must be finite and non-negative.")
+        extracted[key] = round(amount, 2)
+    total = extracted.get("total_amount")
+    if total is not None and any((extracted.get(key) or 0) > total for key in ("outstanding_amount", "tax_amount")):
+        raise ValueError("Outstanding balance and tax cannot exceed the invoice total.")
+    for key, cap in (("invoice_number", 120), ("gstin", 15), ("pan", 10)):
+        if extracted.get(key) is not None:
+            if not isinstance(extracted[key], str) or len(extracted[key]) > cap:
+                raise ValueError(f"Check the {key.replace('_', ' ')}.")
+            extracted[key] = extracted[key].strip() or None
+    return {**extracted, "reviewed": True}
 
 
 def aggregate_and_update_lead_financials(session: Session, org_id: str, lead_id: str) -> Dict[str, Any]:
@@ -411,18 +450,15 @@ def aggregate_and_update_lead_financials(session: Session, org_id: str, lead_id:
        extra['pan'], extra['sme_financial_health'], and custom_fields['sme_financials'].
     4. Automatically records an audit Activity on the Lead timeline.
     """
-    lead = session.get(Lead, lead_id)
-    if not lead or (lead.organization_id and lead.organization_id != org_id):
-        raise ValueError(f"Lead {lead_id} not found in this organization.")
+    lead = session.scalar(select(Lead).where(
+        Lead.id == lead_id, Lead.organization_id == org_id,
+    ).with_for_update())
+    if not lead:
+        raise ValueError("Lead not found in this workspace.")
 
-    all_docs = session.scalars(
-        select(LeadDocumentOCR)
-        .where(
-            LeadDocumentOCR.organization_id == org_id,
-            LeadDocumentOCR.lead_id == lead_id,
-        )
-        .order_by(LeadDocumentOCR.created_at.desc())
-    ).all()
+    all_docs = invoice_documents(session, org_id, lead_id)
+    if not all_docs:
+        return {"lead_id": lead_id, "invoices_count": 0, "financials_updated": False}
 
     cumulative_invoiced = 0.0
     cumulative_outstanding = 0.0
@@ -523,7 +559,7 @@ def aggregate_and_update_lead_financials(session: Session, org_id: str, lead_id:
         organization_id=org_id,
         lead_id=lead.id,
         activity_type="system",
-        subject="🤖 Autonomous Financial Agent: Scanned Invoices via Tesseract OCR",
+        subject="Reviewed invoice totals updated",
         body=(
             f"Processed {len(all_docs)} SME attachment(s). "
             f"Total Invoiced: ₹ {cumulative_invoiced:,.2f} | "
@@ -586,13 +622,13 @@ def generate_sme_ledger_pdf(session: Session, org_id: str, lead_id: str) -> byte
     from app.auth.models import Organization
 
     lead = session.get(Lead, lead_id)
-    if not lead or (lead.organization_id and lead.organization_id != org_id):
+    if not lead or lead.organization_id != org_id:
         raise ValueError("Lead not found or access denied.")
 
     org = session.get(Organization, org_id)
     org_name = org.name if org else "InsightPilots Enterprise"
 
-    docs = list_lead_ocr_documents(session, org_id, lead_id)
+    docs = invoice_documents(session, org_id, lead_id)
     lead_extra = dict(lead.extra or {})
 
     # Compute live summary metrics

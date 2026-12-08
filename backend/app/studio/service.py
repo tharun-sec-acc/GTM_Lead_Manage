@@ -1,13 +1,14 @@
 """Business logic and simulation engine for OmniBot & Template Studio."""
 
 import re
-import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.conversations.providers import ProviderError, WhatsAppManagementClient
 from app.studio.models import CustomEmailTemplate, PulseBotFlow, WhatsAppTemplate, now
 from app.studio.schemas import (
     AIGenerateRequest,
@@ -20,6 +21,7 @@ from app.studio.schemas import (
     PulseBotFlowCreate,
     PulseBotFlowUpdate,
     WhatsAppTemplateCreate,
+    WhatsAppTemplateSubmission,
     WhatsAppTemplateUpdate,
 )
 
@@ -36,13 +38,14 @@ def list_whatsapp_templates(session: Session, org_id: str) -> List[WhatsAppTempl
     ).all()
 
 
-def get_whatsapp_template(session: Session, org_id: str, template_id: str) -> Optional[WhatsAppTemplate]:
-    return session.scalar(
-        select(WhatsAppTemplate).where(
-            WhatsAppTemplate.id == template_id,
-            WhatsAppTemplate.organization_id == org_id,
-        )
+def get_whatsapp_template(
+    session: Session, org_id: str, template_id: str, *, lock: bool = False,
+) -> Optional[WhatsAppTemplate]:
+    query = select(WhatsAppTemplate).where(
+        WhatsAppTemplate.id == template_id,
+        WhatsAppTemplate.organization_id == org_id,
     )
+    return session.scalar(query.with_for_update() if lock else query)
 
 
 def create_whatsapp_template(session: Session, org_id: str, data: WhatsAppTemplateCreate) -> WhatsAppTemplate:
@@ -59,7 +62,7 @@ def create_whatsapp_template(session: Session, org_id: str, data: WhatsAppTempla
         footer_text=data.footer_text,
         buttons=[b.model_dump() for b in data.buttons],
         meta_status="draft",
-        quality_rating="GREEN",
+        quality_rating="UNKNOWN",
     )
     session.add(template)
     session.flush()
@@ -69,9 +72,11 @@ def create_whatsapp_template(session: Session, org_id: str, data: WhatsAppTempla
 def update_whatsapp_template(
     session: Session, org_id: str, template_id: str, data: WhatsAppTemplateUpdate
 ) -> Optional[WhatsAppTemplate]:
-    template = get_whatsapp_template(session, org_id, template_id)
+    template = get_whatsapp_template(session, org_id, template_id, lock=True)
     if not template:
         return None
+    if template.linked_to_meta:
+        raise ValueError("Edit submitted templates in WhatsApp Manager.")
     if data.category is not None:
         template.category = data.category
     if data.language is not None:
@@ -91,24 +96,104 @@ def update_whatsapp_template(
     return template
 
 
-def submit_whatsapp_template_to_meta(session: Session, org_id: str, template_id: str) -> Optional[WhatsAppTemplate]:
-    """Submits the template to Meta Graph API and marks it as approved with verified quality."""
-    template = get_whatsapp_template(session, org_id, template_id)
-    if not template:
-        return None
-    # Meta approval simulation: generate compliant Meta ID
-    template.meta_template_id = f"meta_waba_{clean_key(template.name)}_{uuid.uuid4().hex[:8]}"
-    template.meta_status = "approved"
-    template.quality_rating = "GREEN"
+def _template_component(kind: str, text: str, examples: list[str]) -> dict:
+    text = text.strip()
+    if not text:
+        raise ValueError(f"Enter the template {kind.lower()} text.")
+    placeholders = set(re.findall(r"\{\{([1-9][0-9]?)\}\}", text))
+    remainder = re.sub(r"\{\{[1-9][0-9]?\}\}", "", text)
+    if "{{" in remainder or "}}" in remainder:
+        raise ValueError(f"Use numbered placeholders in the {kind.lower()}, for example {{{{1}}}}.")
+    if placeholders != {str(index) for index in range(1, len(examples) + 1)} or any(
+        not example.strip() or len(example.strip()) > 100 for example in examples
+    ):
+        raise ValueError(f"Provide one example for each {kind.lower()} placeholder in numbered order.")
+    component = {"type": kind, "text": text}
+    if kind == "HEADER":
+        component["format"] = "TEXT"
+    if examples:
+        values = [example.strip() for example in examples]
+        component["example"] = {"header_text": values} if kind == "HEADER" else {"body_text": [values]}
+    return component
+
+
+def _template_payload(template: WhatsAppTemplate, samples: WhatsAppTemplateSubmission) -> dict:
+    if template.category not in {"MARKETING", "UTILITY"} or template.header_type not in {"NONE", "TEXT"}:
+        raise ValueError("Submit text-based marketing and utility templates here. Use WhatsApp Manager for media or authentication templates.")
+    components = []
+    if template.header_type == "TEXT":
+        components.append(_template_component("HEADER", template.header_content or "", [samples.header_example] if samples.header_example else []))
+    components.append(_template_component("BODY", template.body_text, samples.body_examples))
+    if template.footer_text:
+        components.append({"type": "FOOTER", "text": template.footer_text})
+    if template.buttons:
+        buttons = []
+        for button in template.buttons:
+            button_type = button["type"]
+            result = {"type": button_type, "text": button["text"]}
+            if button_type == "URL":
+                link = button.get("url") or ""
+                parsed = urlsplit(link)
+                if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or "{{" in link:
+                    raise ValueError("Enter a fixed web address for each URL button.")
+                result["url"] = link
+            elif button_type == "PHONE_NUMBER":
+                phone = button.get("phone_number") or ""
+                if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
+                    raise ValueError("Enter an international phone number for each call button.")
+                result["phone_number"] = phone
+            elif button_type != "QUICK_REPLY":
+                raise ValueError("Remove unsupported buttons before submitting.")
+            buttons.append(result)
+        components.append({"type": "BUTTONS", "buttons": buttons})
+    return {"name": template.name, "language": template.language, "category": template.category, "components": components}
+
+
+def _record_meta_template(template: WhatsAppTemplate, response: dict) -> WhatsAppTemplate:
+    external_id = str(response.get("id") or "")
+    if not re.fullmatch(r"[0-9]{1,40}", external_id):
+        raise ProviderError("Meta did not return a template ID. Check WhatsApp Manager before retrying.")
+    raw_status = response.get("status")
+    status = raw_status.lower() if isinstance(raw_status, str) and re.fullmatch(r"[A-Z_]{1,30}", raw_status) else "unknown"
+    template.meta_template_id = external_id
+    template.meta_status = "in_review" if status == "pending" else status
+    quality = response.get("quality_score")
+    score = quality.get("score") if isinstance(quality, dict) else None
+    template.quality_rating = score if score in ("GREEN", "YELLOW", "RED") else "UNKNOWN"
     template.updated_at = now()
-    session.flush()
     return template
 
 
+def refresh_whatsapp_template(template: WhatsAppTemplate, client: WhatsAppManagementClient) -> WhatsAppTemplate:
+    if not template.linked_to_meta:
+        raise ValueError("Submit a draft to Meta before checking its review status.")
+    match = next(
+        (item for item in client.list_templates(name=template.name, language=template.language) if str(item.get("id")) == template.meta_template_id),
+        None,
+    )
+    if not match:
+        raise ValueError("This template was not found in the connected WhatsApp account. Check the account or template in WhatsApp Manager.")
+    return _record_meta_template(template, match)
+
+
+def submit_whatsapp_template_to_meta(
+    template: WhatsAppTemplate, client: WhatsAppManagementClient, samples: WhatsAppTemplateSubmission,
+) -> WhatsAppTemplate:
+    if template.linked_to_meta:
+        return refresh_whatsapp_template(template, client)
+    payload = _template_payload(template, samples)
+    existing = client.list_templates(name=template.name, language=template.language)
+    if any(item.get("name") == template.name and item.get("language") == template.language for item in existing):
+        raise ValueError("A template with this name and language already exists in Meta. Check WhatsApp Manager before submitting a differently named draft.")
+    return _record_meta_template(template, client.create_template(payload))
+
+
 def delete_whatsapp_template(session: Session, org_id: str, template_id: str) -> bool:
-    template = get_whatsapp_template(session, org_id, template_id)
+    template = get_whatsapp_template(session, org_id, template_id, lock=True)
     if not template:
         return False
+    if template.linked_to_meta:
+        raise ValueError("Submitted templates are managed in WhatsApp Manager.")
     session.delete(template)
     session.flush()
     return True
@@ -268,151 +353,164 @@ def delete_bot(session: Session, org_id: str, bot_id: str) -> bool:
 def simulate_bot_execution(
     session: Session, org_id: str, bot_id: str, req: BotSimulationRequest
 ) -> BotSimulationResponse:
-    """Executes a turn in the simulated WhatsApp bot flow conversation."""
     bot = get_bot(session, org_id, bot_id)
-    nodes: List[Dict[str, Any]] = bot.nodes if bot and bot.nodes else get_default_qualification_nodes()
+    if not bot:
+        raise LookupError("Bot flow not found.")
+    return execute_bot_turn(bot.nodes or get_default_qualification_nodes(), req)
 
-    state = dict(req.session_state or {})
-    current_node_id = state.get("current_node_id")
-    captured = dict(state.get("captured", {}))
-    user_msg = (req.message or "").strip()
-    contact_name = req.contact_name or "Friend"
-    company_name = req.company_name or "Your Organization"
 
-    action_logs = []
-    replies: List[BotReplyItem] = []
-    quick_replies: List[str] = []
-    is_handoff = False
+def _input_value(value: str, kind: str, options: list[str]) -> str | None:
+    if not value:
+        return None
+    if kind == "email" and not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", value):
+        return None
+    if kind == "phone":
+        value = re.sub(r"[ ().-]", "", value)
+        return value if re.fullmatch(r"\+[1-9][0-9]{6,14}", value) else None
+    if kind == "date":
+        try:
+            return date.fromisoformat(value).isoformat() if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
+        except ValueError:
+            return None
+    if kind == "choice":
+        return next((choice for choice in options if choice.casefold() == value.casefold()), None)
+    return value
 
-    # Find next node to execute
-    node_map = {n["id"]: n for n in nodes if "id" in n}
 
-    if not current_node_id:
-        # Initial greeting / trigger node
-        action_logs.append(f"Trigger matched keyword '{user_msg}'")
-        first_node = nodes[0] if nodes else None
-        if first_node:
-            current_node_id = first_node["id"]
-        if bot:
-            bot.total_conversations += 1
-
-    current_node = node_map.get(current_node_id)
-    if not current_node:
-        replies.append(BotReplyItem(text=f"Hello {contact_name}! How can our InsightPilots team help you today?"))
-        quick_replies = ["Explore Products", "Talk to Sales", "Pricing"]
-        return BotSimulationResponse(
-            replies=replies,
-            quick_replies=quick_replies,
-            next_state={"current_node_id": "root"},
-            captured_lead_fields=captured,
-            is_human_handoff=False,
-            action_logs=["Fallback greeting"],
+def _branch_target(data: dict, node: dict, user_input: str, variables: dict) -> tuple[str | None, str]:
+    field = data.get("field")
+    fallback = data.get("default_node_id") or node.get("next_node_id")
+    actual = variables.get(field, "") if isinstance(field, str) and field else user_input
+    actual = str(actual).casefold()
+    for branch in data.get("branches") or []:
+        expected = str(branch.get("value", "")).casefold()
+        operator = branch.get("operator", "contains")
+        matched = (
+            (operator == "contains" and bool(expected) and expected in actual)
+            or (operator == "equals" and actual == expected)
+            or (operator == "is_set" and bool(actual))
+            or (operator == "is_empty" and not actual)
         )
+        if matched and branch.get("next_node_id"):
+            return branch["next_node_id"], "branch_matched"
+    return fallback, "default_branch"
 
-    # If the user is replying to a question node, store their answer
-    if current_node.get("type") == "question":
-        field_key = current_node.get("data", {}).get("save_to_field", "notes")
-        captured[field_key] = user_msg
-        action_logs.append(f"Captured field '{field_key}' = '{user_msg}'")
-        # Advance to next node
-        next_id = current_node.get("next_node_id")
-        current_node = node_map.get(next_id) if next_id else None
 
-    # Step through sequence of message/action nodes
-    loop_count = 0
-    while current_node and loop_count < 4:
-        loop_count += 1
-        n_type = current_node.get("type")
-        n_data = current_node.get("data", {})
-        title = current_node.get("title", "")
+def execute_bot_turn(nodes: list[dict], req: BotSimulationRequest) -> BotSimulationResponse:
+    """Run a bounded, side-effect-free turn for preview and inbox delivery."""
+    state = req.session_state or {}
+    variables = state.get("captured")
+    captured = dict(variables) if isinstance(variables, dict) else {}
+    user_input = req.message.strip()
+    previous_input = state.get("last_input")
+    if not user_input and state.get("resume_pending") and isinstance(previous_input, str):
+        user_input = previous_input[:4000]
+    node_map = {node["id"]: node for node in nodes}
+    node_id = state.get("current_node_id")
+    if not isinstance(node_id, str):
+        node_id = None
+    if not node_id and not state.get("completed"):
+        node_id = nodes[0]["id"] if nodes else None
+    awaiting_input = state.get("awaiting_input", bool(state.get("current_node_id")))
+    completed = bool(state.get("completed"))
+    replies = []
+    quick_replies = []
+    trace = []
+    is_handoff = False
+    outcome = "completed"
+    context = {
+        **captured, "contact_name": req.contact_name or "there",
+        "company_name": req.company_name or "your company", "user_input": user_input,
+    }
 
-        if n_type == "message":
-            msg_text = n_data.get("message", "Thank you for reaching out.")
-            # Interpolate variables
-            msg_text = (
-                msg_text.replace("{{contact_name}}", contact_name)
-                .replace("{{company_name}}", company_name)
-                .replace("{{user_input}}", user_msg)
-            )
-            replies.append(BotReplyItem(
-                text=msg_text,
-                buttons=n_data.get("buttons"),
-                media_url=n_data.get("media_url"),
-            ))
-            action_logs.append(f"Sent message node '{title}'")
-            current_node_id = current_node.get("next_node_id")
-            current_node = node_map.get(current_node_id) if current_node_id else None
+    def render(text):
+        return re.sub(r"\{\{([A-Za-z0-9_.]+)\}\}", lambda match: str(context.get(match[1], match[0])), str(text))
 
-        elif n_type == "question":
-            q_text = n_data.get("question", "Could you provide more details?")
-            q_text = (
-                q_text.replace("{{contact_name}}", contact_name)
-                .replace("{{company_name}}", company_name)
-            )
-            replies.append(BotReplyItem(text=q_text))
-            quick_replies = n_data.get("options", [])
-            action_logs.append(f"Prompted question node '{title}' (waiting for lead answer)")
-            current_node_id = current_node["id"]
+    for _ in range(1 if req.single_step else 24):
+        if completed or not node_id:
             break
-
-        elif n_type == "condition":
-            # Simple keyword condition check
-            branches = n_data.get("branches", [])
-            matched_next = None
-            for b in branches:
-                val = b.get("value", "").lower()
-                if val and val in user_msg.lower():
-                    matched_next = b.get("next_node_id")
-                    action_logs.append(f"Condition matched '{val}' -> node {matched_next}")
-                    break
-            if not matched_next:
-                matched_next = n_data.get("default_node_id") or current_node.get("next_node_id")
-            current_node_id = matched_next
-            current_node = node_map.get(current_node_id) if current_node_id else None
-
-        elif n_type == "ai_agent":
-            ai_reply = generate_mock_ai_agent_reply(user_msg, company_name)
-            replies.append(BotReplyItem(text=ai_reply))
-            action_logs.append("Invoked Autonomous AI Knowledge Agent for contextual response")
-            current_node_id = current_node.get("next_node_id")
-            current_node = node_map.get(current_node_id) if current_node_id else None
-
-        elif n_type == "handoff":
+        node = node_map.get(node_id)
+        if not node:
+            trace.append({"node_id": node_id, "node_type": "unknown", "title": "Missing step", "outcome": "invalid_target", "next_node_id": None})
+            outcome = "invalid_flow"
+            break
+        node_type = node["type"]
+        data = node.get("data") or {}
+        target = node.get("next_node_id")
+        event = "advanced"
+        if node_type == "question":
+            prompt = render(data.get("question") or "Could you provide more details?")
+            options = [str(option).strip() for option in (data.get("options") or []) if str(option).strip()]
+            if awaiting_input:
+                value = _input_value(user_input, data.get("input_type", "text"), options)
+                if value is not None:
+                    field = data.get("save_to_field") or "notes"
+                    captured[field] = context[field] = value
+                    event = "answer_saved"
+                else:
+                    retries = {
+                        "email": "Enter a valid email address.",
+                        "phone": "Enter the number with its international country code.",
+                        "date": "Enter a date in YYYY-MM-DD format.",
+                        "choice": "Choose one of the listed options.",
+                    }
+                    replies.append(BotReplyItem(text=retries.get(data.get("input_type"), "Enter a response to continue.")))
+                    event = "invalid_answer"
+            else:
+                replies.append(BotReplyItem(text=prompt))
+                event = "question_shown"
+            awaiting_input = event != "answer_saved"
+            if awaiting_input:
+                quick_replies = options
+                target = node_id
+                outcome = "waiting_for_input"
+        elif node_type in {"condition", "switch"}:
+            target, event = _branch_target(data, node, user_input, context)
+        elif node_type == "message":
+            replies.append(BotReplyItem(
+                text=render(data.get("message") or "Thank you for reaching out."),
+                buttons=data.get("buttons"), media_url=data.get("media_url"),
+            ))
+            event = "reply_prepared"
+        elif node_type == "ai_agent":
+            replies.append(BotReplyItem(text=generate_mock_ai_agent_reply(user_input, context["company_name"])))
+            event = "scripted_reply"
+        elif node_type == "booking":
+            link = data.get("calendar_link")
+            if link:
+                replies.append(BotReplyItem(text=f"Choose a time here: {link}"))
+                event = "booking_link_prepared"
+            else:
+                event = "booking_link_missing"
+        elif node_type == "handoff":
+            replies.append(BotReplyItem(text=render(data.get("message") or "A team member can help with your request.")))
+            target = None
             is_handoff = True
-            handoff_msg = n_data.get("message", "I am transferring you to an Account Executive. An agent has joined this conversation.")
-            replies.append(BotReplyItem(text=handoff_msg))
-            action_logs.append("🚨 Handoff triggered: Conversation escalated to human SDR in Omnichannel Inbox")
-            if bot:
-                bot.transferred_to_human += 1
-            current_node_id = None
-            current_node = None
+            event = outcome = "handoff_requested"
+        elif node_type not in {"trigger"}:
+            target = None
+            event = outcome = "unsupported_step"
+
+        trace.append({
+            "node_id": node_id, "node_type": node_type, "title": node.get("title", ""),
+            "outcome": event, "next_node_id": target,
+        })
+        node_id = target
+        if outcome != "completed" or not node_id:
             break
-
-        elif n_type == "booking":
-            booking_link = n_data.get("calendar_link", "http://localhost:3000/book/enterprise-discovery")
-            replies.append(BotReplyItem(
-                text=f"📅 Let's schedule an executive briefing! Select a convenient time here: {booking_link}",
-                buttons=[{"title": "Book 30-Min Briefing", "payload": booking_link}]
-            ))
-            action_logs.append("Calendar booking link dispatched")
-            current_node_id = current_node.get("next_node_id")
-            current_node = node_map.get(current_node_id) if current_node_id else None
-        else:
-            current_node_id = current_node.get("next_node_id")
-            current_node = node_map.get(current_node_id) if current_node_id else None
-
-    if bot:
-        if not is_handoff and loop_count > 0:
-            bot.resolved_by_bot += 1
-        session.flush()
+    else:
+        outcome = "paused" if req.single_step else "step_limit"
 
     return BotSimulationResponse(
-        replies=replies,
-        quick_replies=quick_replies,
-        next_state={"current_node_id": current_node_id, "captured": captured},
-        captured_lead_fields=captured,
-        is_human_handoff=is_handoff,
-        action_logs=action_logs,
+        replies=replies, quick_replies=quick_replies, captured_lead_fields=captured,
+        next_state={
+            "current_node_id": node_id, "captured": captured, "awaiting_input": awaiting_input,
+            "last_input": user_input if outcome == "paused" else "",
+            "resume_pending": outcome == "paused",
+            "completed": outcome in {"completed", "handoff_requested", "unsupported_step", "invalid_flow"},
+        },
+        is_human_handoff=is_handoff, outcome=outcome, trace=trace,
+        action_logs=[f"{entry['title']}: {entry['outcome'].replace('_', ' ')}" for entry in trace],
     )
 
 

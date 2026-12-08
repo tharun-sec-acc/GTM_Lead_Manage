@@ -13,6 +13,7 @@ import hmac
 import hashlib
 import json
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -265,7 +266,7 @@ def test_commerce_razorpay_order_and_payment_verification(rzp_db):
         db_inv = session.scalar(select(Invoice).where(Invoice.id == invoice["id"]))
         assert db_inv is not None
         assert db_inv.status == "paid"
-        assert db_inv.payment_method == "razorpay"
+        assert db_inv.payment_method == "razorpay_simulated"
         assert db_inv.paid_at is not None
 
         # Verify CRM Activity timeline is logged
@@ -376,7 +377,7 @@ def test_commerce_razorpay_refund(rzp_db):
 # 3. WEBHOOK VERIFICATION & AUTO-SETTLEMENT
 # ==============================================================================
 
-def test_razorpay_webhook_signature_and_auto_settlement(rzp_db):
+def test_razorpay_webhook_signature_and_auto_settlement(rzp_db, monkeypatch):
     """Test asynchronous Razorpay webhook handling and signature verification."""
     client = TestClient(app)
 
@@ -418,8 +419,8 @@ def test_razorpay_webhook_signature_and_auto_settlement(rzp_db):
         "payload": {
             "payment": {
                 "entity": {
-                    "id": "pay_live_captured_1122",
-                    "order_id": "order_live_3344",
+                    "id": "pay_liveCaptured1122",
+                    "order_id": "order_live3344",
                     "amount": 1180000,
                     "currency": "INR",
                     "status": "captured",
@@ -430,10 +431,39 @@ def test_razorpay_webhook_signature_and_auto_settlement(rzp_db):
     }
     body_bytes = json.dumps(payload).encode("utf-8")
 
+    order = {
+        "id": "order_live3344", "amount": 1180000, "currency": "INR", "status": "paid",
+        "notes": {"org_id": "org-rzp-a", "type": "commerce", "invoice_id": inv_id},
+    }
+    payment = {
+        "id": "pay_liveCaptured1122", "order_id": "order_live3344",
+        "status": "captured", "amount": 1180000, "currency": "INR",
+    }
+
+    def provider_response(self, url, **kwargs):
+        assert url in (
+            "https://api.razorpay.com/v1/orders/order_live3344",
+            "https://api.razorpay.com/v1/payments/pay_liveCaptured1122",
+        )
+        return httpx.Response(200, json=order if "/orders/" in url else payment, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.Client, "get", provider_response)
+
     # Generate valid X-Razorpay-Signature
     valid_wh_sig = RazorpayService.generate_webhook_signature(body_bytes, webhook_secret)
 
-    # Call webhook with valid signature
+    # A signed notification cannot substitute for the provider's actual order details.
+    order["notes"]["invoice_id"] = "another-invoice"
+    rejected = client.post(
+        "/commerce/razorpay/webhook?org_id=org-rzp-a", content=body_bytes,
+        headers={"Content-Type": "application/json", "X-Razorpay-Signature": valid_wh_sig},
+    )
+    assert rejected.status_code == 409
+    with rzp_db() as session:
+        assert session.get(Invoice, inv_id).status == "draft"
+    order["notes"]["invoice_id"] = inv_id
+
+    # Call webhook with valid signature and matching provider data.
     res = client.post(
         f"/commerce/razorpay/webhook?org_id=org-rzp-a",
         content=body_bytes,

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import UiIcon from "../../components/ui-icon";
 import { getApiBase } from "../../lib/api-config";
+import { useAuth } from "../../lib/auth-context";
 
 type Signal = {
  id: string;
@@ -25,7 +26,7 @@ type Signal = {
 type SignalStats = {
  total_signals: number;
  new_signals: number;
- resurrected_deals: number;
+ followup_tasks: number;
  leadership_triggers: number;
  filing_triggers: number;
  competitor_triggers: number;
@@ -97,10 +98,106 @@ interface RadarConfig {
  min_fit_score: number;
 }
 
+function RecordSignalForm({ onRecorded }: { onRecorded: () => void }) {
+ const { fetchWithAuth } = useAuth();
+ const [search, setSearch] = useState("");
+ const [accounts, setAccounts] = useState<{ id: string; company_name: string }[]>([]);
+ const [accountId, setAccountId] = useState("");
+ const [searchStatus, setSearchStatus] = useState("");
+ const [error, setError] = useState("");
+ const [saving, setSaving] = useState(false);
+
+ useEffect(() => {
+   const controller = new AbortController();
+   setSearchStatus("Looking up accounts…");
+   const timeout = window.setTimeout(async () => {
+     try {
+       const query = new URLSearchParams({ query: search.trim(), limit: "25" });
+       const response = await fetchWithAuth(`${getApiBase()}/crm/leads?${query}`, { signal: controller.signal });
+       if (!response.ok) throw new Error("Lookup failed");
+       const matches = await response.json();
+       if (controller.signal.aborted) return;
+       setAccounts(matches);
+       setSearchStatus(matches.length ? "" : "No accounts found.");
+     } catch {
+       if (!controller.signal.aborted) setSearchStatus("Could not load accounts.");
+     }
+   }, 250);
+   return () => {
+     window.clearTimeout(timeout);
+     controller.abort();
+   };
+ }, [search]);
+
+ const submit = async (event: FormEvent<HTMLFormElement>) => {
+   event.preventDefault();
+   const fields = new FormData(event.currentTarget);
+   setError("");
+   setSaving(true);
+   try {
+     const response = await fetchWithAuth(`${getApiBase()}/api/signals`, {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+       body: JSON.stringify({
+         lead_id: accountId,
+         signal_type: fields.get("signal_type"),
+         title: String(fields.get("title")).trim(),
+         description: String(fields.get("description")).trim(),
+         source_url: fields.get("source_url") || null,
+         publisher: String(fields.get("publisher")).trim() || null,
+       }),
+     });
+     if (!response.ok) throw new Error("Signal could not be saved");
+     onRecorded();
+   } catch {
+     setError("Could not save the signal. Check the account, details, and source link.");
+   } finally {
+     setSaving(false);
+   }
+ };
+
+ return (
+   <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, marginBottom: 22 }}>
+     <label>Find an account
+       <input value={search} onChange={(event) => { setSearch(event.target.value); setAccountId(""); setAccounts([]); }} type="search" placeholder="Company name or domain" />
+     </label>
+     <label>Account
+       <select name="account" value={accountId} onChange={(event) => setAccountId(event.target.value)} required>
+         <option value="">{searchStatus || "Choose an account"}</option>
+         {accounts.map((account) => <option key={account.id} value={account.id}>{account.company_name}</option>)}
+       </select>
+     </label>
+     <label>Type of update
+       <select name="signal_type">
+         <option value="market_update">General update</option>
+         <option value="leadership_change">Leadership change</option>
+         <option value="rfq_filing">Tender or request for quote</option>
+         <option value="funding_round">Funding</option>
+         <option value="company_expansion">Company expansion</option>
+         <option value="hiring_activity">Hiring activity</option>
+       </select>
+     </label>
+     <label>Title<input name="title" required maxLength={300} /></label>
+     <label>Source link<input name="source_url" type="url" maxLength={500} placeholder="https://" /></label>
+     <label>Publisher<input name="publisher" maxLength={120} /></label>
+     <label style={{ gridColumn: "1 / -1" }}>What happened?<textarea name="description" required rows={3} maxLength={5000} /></label>
+     <div style={{ gridColumn: "1 / -1" }}>
+       <button type="submit" disabled={saving || !accountId}>{saving ? "Saving…" : "Save signal"}</button>
+       {error && <p role="alert" style={{ color: "#9a3412" }}>{error}</p>}
+     </div>
+   </form>
+ );
+}
+
 export default function SignalRadarPage() {
+ const { fetchWithAuth, organization, user } = useAuth();
+ const canWrite = Boolean(user?.is_superadmin || (organization?.role && organization.role !== "read_only"));
+ const [showRecordForm, setShowRecordForm] = useState(false);
  const [signals, setSignals] = useState<Signal[]>([]);
  const [stats, setStats] = useState<SignalStats | null>(null);
- const [viewTab, setViewTab] = useState<"triggers" | "gstin">("gstin");
+ const [viewTab, setViewTab] = useState<"triggers" | "gstin">("triggers");
+ const [gstinFeed, setGstinFeed] = useState<"loading" | "simulation" | "not_connected" | "error">("loading");
+ const [signalError, setSignalError] = useState(false);
  const [gstinRegistrations, setGstinRegistrations] = useState<GSTINRegistration[]>([]);
  const [availableProducts, setAvailableProducts] = useState<TenantProduct[]>([]);
  const [radarConfig, setRadarConfig] = useState<RadarConfig | null>(null);
@@ -131,21 +228,20 @@ export default function SignalRadarPage() {
 
  const loadData = async () => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
  const stateQuery = selectedState !== "all" ? `&state=${encodeURIComponent(selectedState)}` : "";
  const toneQuery = `&tone=${encodeURIComponent(selectedTone)}`;
  const prodQuery = selectedProductId !== "all" ? `&product_id=${encodeURIComponent(selectedProductId)}` : "";
 
  const [resSignals, resStats, resGstin, resConfig] = await Promise.all([
- fetch(`${API}/api/signals`, { headers, cache: "no-store" }),
- fetch(`${API}/api/signals/stats`, { headers, cache: "no-store" }),
- fetch(`${API}/api/signals/gstin/feed?limit=25${stateQuery}${toneQuery}${prodQuery}`, { headers, cache: "no-store" }),
- fetch(`${API}/api/signals/gstin/config`, { headers, cache: "no-store" }),
+ fetchWithAuth(`${API}/api/signals`, { headers, cache: "no-store" }),
+ fetchWithAuth(`${API}/api/signals/stats`, { headers, cache: "no-store" }),
+ fetchWithAuth(`${API}/api/signals/gstin/feed?limit=25${stateQuery}${toneQuery}${prodQuery}`, { headers, cache: "no-store" }),
+ fetchWithAuth(`${API}/api/signals/gstin/config`, { headers, cache: "no-store" }),
  ]);
 
+ setSignalError(!resSignals.ok);
  if (resSignals.ok) {
  setSignals(await resSignals.json());
  }
@@ -154,16 +250,20 @@ export default function SignalRadarPage() {
  }
  if (resGstin.ok) {
  const gData = await resGstin.json();
+ setGstinFeed(gData.status === "simulation" ? "simulation" : "not_connected");
  setGstinRegistrations(gData.registrations || []);
  if (gData.available_products) {
  setAvailableProducts(gData.available_products);
  }
+ } else {
+ setGstinFeed("error");
  }
  if (resConfig.ok) {
  setRadarConfig(await resConfig.json());
  }
  } catch {
-      // quiet fallback
+ setSignalError(true);
+ setGstinFeed("error");
  } finally {
  setLoading(false);
  }
@@ -173,16 +273,14 @@ export default function SignalRadarPage() {
  loadData();
  const interval = setInterval(loadData, 30000);
  return () => clearInterval(interval);
- }, [selectedState, selectedTone, selectedProductId]);
+ }, [organization?.id, selectedState, selectedTone, selectedProductId]);
 
  const handleTriggerBatchScan = async () => {
  setScanning(true);
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/signals/gstin/scan`, {
+ const res = await fetchWithAuth(`${API}/api/signals/gstin/scan`, {
  method: "POST",
  headers,
  });
@@ -190,13 +288,13 @@ export default function SignalRadarPage() {
  if (res.ok) {
  const data = await res.json();
  setActionNotice(
-          ` Radar Scan Complete: Ingested ${data.scanned_count} new registrations. Auto-reached ${data.auto_reached_count} high-ICP leads!`
+          `Sample scan included ${data.scanned_count} registrations and simulated ${data.auto_reached_count} outreach actions.`
  );
  loadData();
  setTimeout(() => setActionNotice(""), 8000);
  }
  } catch {
- alert("Failed to execute live GSTIN radar scan.");
+ alert("Could not run the sample scan.");
  } finally {
  setScanning(false);
  }
@@ -205,13 +303,11 @@ export default function SignalRadarPage() {
  const handleGstinAutoReach = async (reg: GSTINRegistration, channel: string, toneOverride?: string) => {
  setGstinActioning(reg.gstin);
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
  const toneToUse = toneOverride || selectedTone;
 
- const res = await fetch(`${API}/api/signals/gstin/auto-reach`, {
+ const res = await fetchWithAuth(`${API}/api/signals/gstin/auto-reach`, {
  method: "POST",
  headers,
  body: JSON.stringify({
@@ -222,9 +318,8 @@ export default function SignalRadarPage() {
  }),
  });
  if (res.ok) {
- const resData = await res.json();
- setActionNotice(
-          ` Dispatched to ${reg.legal_name} via ${channel.toUpperCase()} (${toneToUse.toUpperCase()} tone)! Lead created & logged in CRM.`
+  setActionNotice(
+          `Sample outreach for ${reg.legal_name} recorded in CRM.`
  );
  loadData();
  if (previewModalOpen) {
@@ -232,7 +327,7 @@ export default function SignalRadarPage() {
  }
  setTimeout(() => setActionNotice(""), 7000);
  } else {
- alert("Failed to dispatch auto-reach. Check network or server logs.");
+ setActionNotice("Could not record the outreach simulation.");
  }
  } catch {
  alert("Failed to dispatch auto-reach.");
@@ -247,9 +342,7 @@ export default function SignalRadarPage() {
  setPreviewLoading(true);
 
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
  const tone = toneToPreview || selectedTone;
  const directorName = reg.key_director || reg.contact_person || "Director";
@@ -271,7 +364,7 @@ export default function SignalRadarPage() {
  language: lang,
  });
 
- const res = await fetch(`${API}/api/signals/gstin/preview-outreach?${query.toString()}`, { headers });
+ const res = await fetchWithAuth(`${API}/api/signals/gstin/preview-outreach?${query.toString()}`, { headers });
  if (res.ok) {
  setPreviewData(await res.json());
  }
@@ -286,11 +379,9 @@ export default function SignalRadarPage() {
  if (!radarConfig) return;
  setConfigSaving(true);
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/signals/gstin/config`, {
+ const res = await fetchWithAuth(`${API}/api/signals/gstin/config`, {
  method: "POST",
  headers,
  body: JSON.stringify(radarConfig),
@@ -317,40 +408,36 @@ export default function SignalRadarPage() {
  }
  };
 
- const handleAction = async (signalId: string, actionType: string) => {
+ const handleAction = async (signalId: string) => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = {
         "Content-Type": "application/json",
  Accept: "application/json",
  };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/signals/${signalId}/action`, {
+ const res = await fetchWithAuth(`${API}/api/signals/${signalId}/action`, {
  method: "POST",
  headers,
- body: JSON.stringify({ action_type: actionType }),
+ body: JSON.stringify({ action_type: "create_task" }),
  });
- if (res.ok) {
- setActionNotice("Signal actioned! Target account enrolled into Closed-Lost Trigger Resurrection sequence.");
- loadData();
- setTimeout(() => setActionNotice(""), 5000);
- }
+ if (!res.ok) throw new Error("Could not create a CRM task.");
+ setActionNotice("Follow-up added to CRM tasks.");
+ void loadData();
  } catch {
-      // quiet fallback
+ setActionNotice("Could not add the follow-up. Refresh the signals list and try again.");
  }
  };
 
  const handleDismiss = async (signalId: string) => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- await fetch(`${API}/api/signals/${signalId}/dismiss`, { method: "POST", headers });
- loadData();
+ const res = await fetchWithAuth(`${API}/api/signals/${signalId}/dismiss`, { method: "POST", headers });
+ if (!res.ok) throw new Error("Could not dismiss signal.");
+ setActionNotice("Signal dismissed.");
+ void loadData();
  } catch {
-      // quiet fallback
+ setActionNotice("Could not dismiss the signal. Refresh the list and try again.");
  }
  };
 
@@ -359,7 +446,7 @@ export default function SignalRadarPage() {
  if (filter === "leadership") return s.signal_type === "leadership_change";
  if (filter === "filings") return ["rfq_filing", "mca_gst_change", "patent_grant"].includes(s.signal_type);
  if (filter === "competitors") return ["competitor_renewal", "competitor_review"].includes(s.signal_type);
- if (filter === "resurrected") return s.status === "resurrected";
+ if (filter === "reviewed") return s.status !== "new";
  return true;
  });
 
@@ -491,17 +578,17 @@ export default function SignalRadarPage() {
         <div style={{ position: "relative", zIndex: 2, maxWidth: 860 }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 14px", borderRadius: 999, background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.35)", color: "#6ee7b7", fontSize: 11.5, fontWeight: 700, marginBottom: 10, letterSpacing: "0.06em", textTransform: "uppercase" }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#10b981", display: "inline-block", boxShadow: "0 0 8px #10b981" }} />
- National MCA21 &amp; GSTN Live Registry Surveillance
+ Sales intelligence
           </div>
           <h1 style={{ margin: "0 0 10px 0", fontSize: 28, fontWeight: 800, color: "#ffffff", letterSpacing: "-0.02em" }}>
- Real-Time GSTIN Radar &amp; Autonomous Multi-Tone Outreach
+ Market signals
           </h1>
           <p style={{ margin: 0, color: "#cbd5e1", fontSize: 14.5, lineHeight: 1.6 }}>
- Surveillance across Indian industrial corridors (Peenya, Chakan, Sriperumbudur, Sanand, Manesar). Matches new GSTIN incorporations against your catalog and dispatches personalized voice calls via Sarvam AI, WhatsApp, and email.
+ Review updates about your accounts, check their sources, and create CRM follow-ups.
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 12, position: "relative", zIndex: 2, flexWrap: "wrap" }}>
+        {viewTab === "gstin" && gstinFeed === "simulation" && <div style={{ display: "flex", gap: 12, position: "relative", zIndex: 2, flexWrap: "wrap" }}>
           <button
  type="button"
  onClick={handleTriggerBatchScan}
@@ -521,7 +608,7 @@ export default function SignalRadarPage() {
  backdropFilter: "blur(8px)",
  }}
  >
-            <span>{scanning ? <UiIcon name="clock" size={14} /> : ""}</span> {scanning ? "Scanning registries..." : "Scan GSTIN registry now"}
+            <span>{scanning ? <UiIcon name="clock" size={14} /> : ""}</span> {scanning ? "Loading samples…" : "Run sample scan"}
           </button>
           <button
  type="button"
@@ -541,13 +628,13 @@ export default function SignalRadarPage() {
  backdropFilter: "blur(8px)",
  }}
  >
- Auto-Reach Rules
+ Simulation settings
           </button>
-        </div>
+        </div>}
       </div>
 
  {actionNotice && (
-        <div
+        <div role="status"
  style={{
  background: "#ecfdf5",
  border: "1px solid #a7f3d0",
@@ -563,7 +650,7 @@ export default function SignalRadarPage() {
  boxShadow: "0 2px 8px rgba(16, 185, 129, 0.1)",
  }}
  >
-          <span style={{ fontSize: 18 }}>✓</span> {actionNotice}
+          {actionNotice}
         </div>
  )}
 
@@ -587,8 +674,8 @@ export default function SignalRadarPage() {
  boxShadow: viewTab === "gstin" ? "0 4px 12px rgba(15, 23, 42, 0.15)" : "none",
  }}
  >
- Real-Time GSTIN Radar
-          <span
+ Business registrations
+          {gstinFeed === "simulation" && <span
  style={{
  fontSize: 11.5,
  background: viewTab === "gstin" ? "#10b981" : "#e2e8f0",
@@ -598,8 +685,8 @@ export default function SignalRadarPage() {
  fontWeight: 800,
  }}
  >
- {gstinRegistrations.length} Verified
-          </span>
+ {gstinRegistrations.length} samples
+          </span>}
         </button>
 
         <button
@@ -620,15 +707,23 @@ export default function SignalRadarPage() {
  boxShadow: viewTab === "triggers" ? "0 4px 12px rgba(15, 23, 42, 0.15)" : "none",
  }}
  >
- Target Account Signals &amp; Resurrection ({signals.length})
+ Account signals ({signals.length})
         </button>
       </div>
 
  {/* =========================================================
  VIEW 1: REAL-TIME GSTIN RADAR (PRIMARY)
  ========================================================= */}
- {viewTab === "gstin" && (
+ {viewTab === "gstin" && gstinFeed !== "simulation" && (
+        <div role="status" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
+          {gstinFeed === "loading" ? "Checking registry availability…" : gstinFeed === "error" ? "Could not check registry availability. Try again in a moment." : "Live business registry data is not connected."}
+        </div>
+ )}
+ {viewTab === "gstin" && gstinFeed === "simulation" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          <div style={{ background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 12, padding: 16, color: "#9a3412" }}>
+            Development preview. Companies, contacts, product matches, and outreach outcomes are sample data.
+          </div>
  {/* Autonomous Status & Controls Ribbon */}
           <div
  style={{
@@ -662,7 +757,7 @@ export default function SignalRadarPage() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: "#0f172a" }}>
- Autonomous GST Ingestion &amp; Outreach Engine
+ Sample registrations and outreach
                     </h3>
                     <span
  style={{
@@ -676,13 +771,13 @@ export default function SignalRadarPage() {
  textTransform: "uppercase",
  }}
  >
- {radarConfig?.is_auto_reach_enabled ? "Online & Autonomous" : "Manual Dispatch"}
+ {radarConfig?.is_auto_reach_enabled ? "Batch simulation" : "Manual simulation"}
                     </span>
                   </div>
                   <p style={{ margin: "2px 0 0 0", fontSize: 13, color: "#64748b" }}>
  {radarConfig?.is_auto_reach_enabled
- ? "Automatically converting new GSTIN entities with fit score > 85% into CRM leads and reaching them immediately."
- : "Live radar feed active. Manual review mode selected for outreach dispatch."}
+ ? "A sample scan can create development leads and record simulated outreach."
+ : "Review sample registrations and try the outreach preview."}
                   </p>
                 </div>
               </div>
@@ -694,10 +789,8 @@ export default function SignalRadarPage() {
  if (!radarConfig) return;
  const updated = { ...radarConfig, is_auto_reach_enabled: !radarConfig.is_auto_reach_enabled };
  setRadarConfig(updated);
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
- await fetch(`${API}/api/signals/gstin/config`, { method: "POST", headers, body: JSON.stringify(updated) });
+ await fetchWithAuth(`${API}/api/signals/gstin/config`, { method: "POST", headers, body: JSON.stringify(updated) });
  setActionNotice(`Autonomous outreach is now ${updated.is_auto_reach_enabled ? "ENABLED" : "PAUSED"}.`);
  setTimeout(() => setActionNotice(""), 4000);
  }}
@@ -848,7 +941,7 @@ export default function SignalRadarPage() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(440px, 1fr))", gap: 20 }}>
  {gstinRegistrations.map((reg) => {
  const isActioning = gstinActioning === reg.gstin;
- const fitScore = reg.icp_fit_score || 88;
+ const fitScore = reg.icp_fit_score ?? 0;
  const isHighFit = fitScore >= 90;
 
  return (
@@ -926,7 +1019,7 @@ export default function SignalRadarPage() {
  gap: 4,
  }}
  >
- {fitScore != null ? `${fitScore}% ICP Fit` : "ICP fit not scored"}
+ {reg.matched_product_name ? "Sample product match" : "No product match"}
                         </span>
                       </div>
 
@@ -1120,7 +1213,7 @@ export default function SignalRadarPage() {
  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.2)",
  }}
  >
- 1-Click All Channels (Voice + WhatsApp + Email)
+ Simulate outreach on all channels
                       </button>
                     </div>
                   </div>
@@ -1136,12 +1229,23 @@ export default function SignalRadarPage() {
  ========================================================= */}
  {viewTab === "triggers" && (
         <>
+          {canWrite && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
+            <button type="button" aria-expanded={showRecordForm} onClick={() => setShowRecordForm(!showRecordForm)}>
+              {showRecordForm ? "Close form" : "Record a signal"}
+            </button>
+          </div>}
+          {canWrite && showRecordForm && <RecordSignalForm onRecorded={() => {
+            setShowRecordForm(false);
+            setFilter("all");
+            setActionNotice("Signal recorded. Existing signals with the same source are reused.");
+            void loadData();
+          }} /> }
  {/* KPI Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 24 }}>
             <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Active Monitored Signals</small>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Recorded signals</small>
               <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{stats ? stats.total_signals : "—"}</div>
-              <span style={{ fontSize: 12, color: "#059669", fontWeight: 600 }}>24/7 background worker active</span>
+              <span style={{ fontSize: 12, color: "#059669", fontWeight: 600 }}>In this workspace</span>
             </div>
             <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
               <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>New Unaddressed Triggers</small>
@@ -1149,14 +1253,14 @@ export default function SignalRadarPage() {
               <span style={{ fontSize: 12, color: "#64748b" }}>Requiring rep action</span>
             </div>
             <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Closed-Lost Resurrections</small>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>{stats ? stats.resurrected_deals : "—"}</div>
-              <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600 }}>Auto-engaged on trigger</span>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Follow-ups created</small>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>{stats ? stats.followup_tasks : "—"}</div>
+              <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600 }}>Added to CRM tasks</span>
             </div>
             <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
               <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Leadership &amp; Filings</small>
               <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{stats ? stats.leadership_triggers + stats.filing_triggers : "—"}</div>
-              <span style={{ fontSize: 12, color: "#64748b" }}>MCA / GST / CPPP detected</span>
+              <span style={{ fontSize: 12, color: "#64748b" }}>Recorded updates</span>
             </div>
           </div>
 
@@ -1167,7 +1271,7 @@ export default function SignalRadarPage() {
  { id: "leadership", label: "Leadership Moves" },
  { id: "filings", label: "Tenders & Filings" },
  { id: "competitors", label: "Competitor Renewals" },
- { id: "resurrected", label: "Resurrected Deals" },
+ { id: "reviewed", label: "Reviewed" },
  ].map((tab) => (
               <button
  key={tab.id}
@@ -1193,16 +1297,22 @@ export default function SignalRadarPage() {
  {/* Triggers Stream */}
  {loading ? (
             <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8" }}>
- Scanning autonomous market intelligence signals...
+ Loading account signals…
+            </div>
+ ) : signalError ? (
+            <div role="status" style={{ padding: 24, color: "#9a3412" }}>
+              Could not load account signals. Try again in a moment.
             </div>
  ) : filteredSignals.length === 0 ? (
             <div style={{ textAlign: "center", padding: "60px 20px", background: "#ffffff", borderRadius: 12, border: "1px solid #eae6df", color: "#64748b" }}>
- No market triggers detected for the selected filter.
+ No signals match this filter.
             </div>
  ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
  {filteredSignals.map((sig) => {
  const badge = getSignalBadge(sig.signal_type);
+ const sourceUrl = sig.source_url && /^https?:\/\//i.test(sig.source_url) ? sig.source_url : null;
+ const followupId = sig.action_taken === "CRM follow-up task created" && typeof sig.metadata_payload.followup_task_id === "string" ? sig.metadata_payload.followup_task_id : null;
  return (
                   <div
  key={sig.id}
@@ -1237,11 +1347,11 @@ export default function SignalRadarPage() {
                         </span>
                         <strong style={{ fontSize: 15, color: "#0f172a" }}>{sig.company_name}</strong>
                         <span style={{ fontSize: 11.5, color: "#059669", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
- {Math.round(sig.confidence_score * 100)}% Confidence · Verified
+ {sourceUrl ? "Source linked" : "No source link"}
                         </span>
  {sig.status === "resurrected" && (
                           <span style={{ fontSize: 11.5, color: "#4f46e5", background: "#eef2ff", border: "1px solid #c7d2fe", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
- Deal resurrected
+ Previously reviewed
                           </span>
  )}
                       </div>
@@ -1258,17 +1368,17 @@ export default function SignalRadarPage() {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, borderTop: "1px solid #f1f5f9", paddingTop: 12 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#64748b" }}>
                         <span>Source:</span>
- {sig.source_url ? (
-                          <a href={sig.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "underline" }}>
- {sig.publisher || "Verified source"} <UiIcon name="arrowUpRight" size={12} />
+ {sourceUrl ? (
+                          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "underline" }}>
+ {sig.publisher || "Open source"} <UiIcon name="arrowUpRight" size={12} />
                           </a>
  ) : (
-                          <span style={{ fontWeight: 600 }}>{sig.publisher || "Public Regulatory Gazette"}</span>
+                          <span style={{ fontWeight: 600 }}>{sig.publisher || "Publisher not recorded"}</span>
  )}
                       </div>
 
                       <div style={{ display: "flex", gap: 8 }}>
- {sig.status === "new" ? (
+ {sig.status === "new" && canWrite ? (
                           <>
                             <button
  type="button"
@@ -1280,15 +1390,19 @@ export default function SignalRadarPage() {
                             </button>
                             <button
  type="button"
- onClick={() => handleAction(sig.id, "resurrect_sequence")}
+ onClick={() => handleAction(sig.id)}
  style={{ padding: "7px 16px", borderRadius: 7, border: "none", background: "#4f46e5", color: "#ffffff", fontSize: 12.5, fontWeight: 650, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
  >
- 1-Click Closed-Lost Resurrection
+ Create CRM follow-up
                             </button>
                           </>
+ ) : followupId ? (
+                          <Link href={`/crm?task=${encodeURIComponent(followupId)}#open-tasks`} style={{ fontSize: 12.5, color: "#4f46e5", fontWeight: 650 }}>
+                            Open CRM follow-up
+                          </Link>
  ) : (
-                          <span style={{ fontSize: 12.5, color: "#059669", fontWeight: 650 }}>
- <UiIcon name="check" size={12} /> {sig.action_taken || "Actioned"}
+                          <span style={{ fontSize: 12.5, color: "#475569", fontWeight: 650 }}>
+                            {sig.status === "dismissed" ? "Dismissed" : sig.status === "new" ? "Needs review" : "Previously reviewed"}
                           </span>
  )}
                       </div>
@@ -1662,7 +1776,7 @@ export default function SignalRadarPage() {
                             <strong style={{ color: "#475569" }}>From: </strong>
                             <span style={{ color: "#0f172a", fontWeight: 600 }}>Enterprise &lt;enterprise@insightpilots.in&gt;</span>
                           </div>
-                          <span style={{ fontSize: 11, background: "#ecfdf5", color: "#065f46", padding: "2px 6px", borderRadius: 4, fontWeight: 700 }}>DKIM &amp; SPF Verified</span>
+                          <span style={{ fontSize: 11, background: "#ecfdf5", color: "#065f46", padding: "2px 6px", borderRadius: 4, fontWeight: 700 }}>Sample email</span>
                         </div>
                         <div>
                           <strong style={{ color: "#475569" }}>To: </strong>

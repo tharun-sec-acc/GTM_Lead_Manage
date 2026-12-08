@@ -52,6 +52,7 @@ interface TenantCredentialItem {
  name: string;
  category?: string;
  description: string;
+ status?: string;
  fields: { key: string; label: string; type: string; placeholder?: string; options?: string[] }[];
  is_configured: boolean;
  is_tenant_level: boolean;
@@ -163,7 +164,7 @@ function IntegrationsContent() {
  method: "POST",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({
- secrets: credFormValues,
+ secrets: Object.fromEntries(Object.entries(credFormValues).filter(([, value]) => value.trim())),
  settings: {},
  }),
  });
@@ -195,7 +196,7 @@ function IntegrationsContent() {
  setCredTestResult({
  provider,
  success: true,
- message: data.message || "Connection active and verified.",
+ message: data.message || "Check completed.",
  details: data,
  });
  await loadStatus();
@@ -205,6 +206,7 @@ function IntegrationsContent() {
  success: false,
  message: data.detail || "Connection failed.",
  });
+ await loadStatus();
  }
  } catch (err: any) {
  setCredTestResult({
@@ -1720,19 +1722,19 @@ function IntegrationsContent() {
  }}>
             <div>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(99, 102, 241, 0.25)", padding: "4px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, color: "#c7d2fe", marginBottom: 8, border: "1px solid rgba(165, 180, 252, 0.3)" }}>
-                <span><UiIcon name="lock" size={16} /></span> Multi-Tenant AES-256 Vault
+                <span><UiIcon name="lock" size={16} /></span> Workspace credential vault
               </div>
               <h2 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 6px 0", color: "#ffffff" }}>
- Bring Your Own API Keys (BYO Dynamic Credentials)
+ Workspace integrations
               </h2>
               <p style={{ margin: 0, fontSize: 13.5, color: "#cbd5e1", maxWidth: 780, lineHeight: 1.5 }}>
- Every customer organization can securely plug in their own Razorpay, Meta WhatsApp, Sarvam AI Voice, Apollo, Meta Ads, and Google Ads credentials. Keys are encrypted at rest with AES-256 and never shared across tenants.
+ Manage credentials for this workspace. Check saved settings and see when template access was verified with Meta.
               </p>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
               <span style={{ fontSize: 12, color: "#94a3b8" }}>Active Organization:</span>
               <span style={{ fontSize: 14, fontWeight: 700, color: "#ffffff", background: "rgba(255,255,255,0.1)", padding: "6px 14px", borderRadius: 8 }}>
- {organization?.name || "Zyrotek Enterprise"}
+ {organization?.name || "Your workspace"}
               </span>
             </div>
           </div>
@@ -1913,7 +1915,7 @@ function IntegrationsContent() {
  color: "#166534",
  border: "1px solid #bbf7d0",
  }}>
- Custom Key Active
+ {cred.status === "verified" ? "Template access verified" : "Credentials saved"}
                           </span>
  ) : cred.fallback_to_env ? (
                           <span style={{
@@ -1925,7 +1927,7 @@ function IntegrationsContent() {
  color: "#92400e",
  border: "1px solid #fde68a",
  }}>
- Managed Default
+ Managed default
                           </span>
  ) : (
                           <span style={{
@@ -1979,7 +1981,7 @@ function IntegrationsContent() {
  marginBottom: 16,
  }}>
                         <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.05em" }}>
- Encrypted Parameters (AES-256)
+ Saved credentials
                         </div>
  {cred.fields.map((f) => (
                           <div key={f.key} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
@@ -1991,7 +1993,7 @@ function IntegrationsContent() {
  ))}
  {cred.last_tested_at && (
                           <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed #cbd5e1", fontSize: 11, color: "#16a34a" }}>
- <UiIcon name="check" size={12} /> Last verified: {new Date(cred.last_tested_at).toLocaleString()}
+ <UiIcon name="check" size={12} /> Template access checked: {new Date(cred.last_tested_at).toLocaleString()}
                           </div>
  )}
  {(cred.settings?.telemetry || (cred as any).public_settings?.telemetry) && (() => {
@@ -2000,7 +2002,8 @@ function IntegrationsContent() {
      <div style={{ marginTop: 4, fontSize: 11, color: "#475569", display: "flex", gap: 10 }}>
        <span>Tests: <strong>{t.test_count ?? 0}</strong></span>
        <span>Failed: <strong style={{ color: (t.failed_count ?? 0) > 0 ? "#b91c1c" : "#16a34a" }}>{t.failed_count ?? 0}</strong></span>
-       <span>Latency: <strong>{t.last_latency_ms ?? 0}ms</strong></span>
+       <span>{t.last_mode === "provider_verified" ? "Provider reached" : t.last_mode === "credential_validated" ? "Settings only" : "Check failed"}</span>
+       {t.last_checked_at && <span>{new Date(t.last_checked_at).toLocaleString()}</span>}
      </div>
    );
  })()}
@@ -2028,7 +2031,7 @@ function IntegrationsContent() {
                       </button>
                       <button
  type="button"
- disabled={isTesting || (!cred.is_configured && !cred.fallback_to_env)}
+ disabled={isTesting || !cred.is_tenant_level}
  onClick={() => handleTestTenantCred(cred.provider)}
  style={{
  padding: "8px 14px",
@@ -2038,11 +2041,11 @@ function IntegrationsContent() {
  borderRadius: 6,
  fontSize: 12.5,
  fontWeight: 600,
- cursor: (!cred.is_configured && !cred.fallback_to_env) ? "not-allowed" : "pointer",
- opacity: (!cred.is_configured && !cred.fallback_to_env) ? 0.5 : 1,
+ cursor: !cred.is_tenant_level ? "not-allowed" : "pointer",
+ opacity: !cred.is_tenant_level ? 0.5 : 1,
  }}
  >
- {isTesting ? "Testing..." : " Test Ping"}
+ {isTesting ? "Checking…" : cred.provider === "whatsapp" ? "Verify template access" : "Check settings"}
                       </button>
                       {cred.is_tenant_level && (
                         <button
@@ -2094,7 +2097,7 @@ function IntegrationsContent() {
  Configure {editingCred.name}
                     </h3>
                     <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
- Values are encrypted using AES-256 and isolated to {organization?.name || "your organization"}.
+ Values are encrypted for {organization?.name || "your workspace"}. Leave a saved field blank to keep its current value.
                     </p>
                   </div>
                   <button
@@ -2110,11 +2113,12 @@ function IntegrationsContent() {
                   <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 20 }}>
  {editingCred.fields.map((field) => (
                       <div key={field.key}>
-                        <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 5 }}>
+                        <label htmlFor={`credential-${field.key}`} style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 5 }}>
  {field.label}
                         </label>
  {field.type === "select" ? (
                           <select
+ id={`credential-${field.key}`}
  value={credFormValues[field.key] || editingCred.settings?.[field.key] || field.options?.[0] || ""}
  onChange={(e) => setCredFormValues({ ...credFormValues, [field.key]: e.target.value })}
  style={{
@@ -2134,6 +2138,7 @@ function IntegrationsContent() {
                           </select>
  ) : (
                           <input
+ id={`credential-${field.key}`}
  type={field.type}
  placeholder={field.placeholder || editingCred.masked_credentials?.[field.key] || "Enter secret key..."}
  value={credFormValues[field.key] || ""}

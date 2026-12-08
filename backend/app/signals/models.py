@@ -72,7 +72,7 @@ class AccountSignal(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     publisher: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    confidence_score: Mapped[float] = mapped_column(Float, default=0.85, nullable=False)
+    confidence_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     # new, actioned, dismissed, resurrected
     status: Mapped[str] = mapped_column(String(30), default="new", server_default="new", nullable=False)
     action_taken: Mapped[str | None] = mapped_column(String(120), nullable=True)

@@ -110,9 +110,6 @@ function TelephonyContent() {
  const [carrierProvider, setCarrierProvider] = useState<"twilio" | "exotel" | "plivo" | "mock">("exotel");
 
   // In-Browser Softphone Controls
- const [isMuted, setIsMuted] = useState(false);
- const [isOnHold, setIsOnHold] = useState(false);
- const [, setSoftphoneToken] = useState<string | null>(null);
 
   // WebCalling Links State
  const [webCallRecipient, setWebCallRecipient] = useState("Ramesh Narayanan");
@@ -234,18 +231,6 @@ function TelephonyContent() {
  }
  };
 
- const loadSoftphoneToken = async () => {
- try {
- const res = await fetch(`${API_BASE}/telephony/token`, { method: "POST", headers });
- if (res.ok) {
- const data = await res.json();
- setSoftphoneToken(data.token);
- }
- } catch {
-      // quiet fail
- }
- };
-
  const loadLeadContext = async (leadId: string) => {
  if (!leadId) {
  setLeadContext(null);
@@ -303,7 +288,6 @@ function TelephonyContent() {
  loadCalls();
  loadSarvamMetadata();
  loadCrmLeads();
- loadSoftphoneToken();
  }, []);
 
   // Parse URL Search Parameters (e.g. ?lead=xxx&tab=sarvam_agent)
@@ -382,7 +366,7 @@ function TelephonyContent() {
  loadCalls();
  }
  } catch {
- alert("Failed to initiate call");
+ alert("Could not start the call log");
  }
  };
 
@@ -397,7 +381,7 @@ function TelephonyContent() {
  status: "completed",
  duration_seconds: callTimer,
  disposition_code: callDisposition,
- notes: callNotes || "Conversation completed via browser softphone.",
+ notes: callNotes || "Call recorded manually.",
  }),
  });
  if (res.ok) {
@@ -408,7 +392,7 @@ function TelephonyContent() {
  loadCalls();
  }
  } catch {
- alert("Failed to hang up call");
+ alert("Could not finish the call log");
  }
  };
 
@@ -652,7 +636,7 @@ function TelephonyContent() {
  Voice Calling, WebCalling &amp; Sarvam AI Agent Studio
             </h1>
             <p style={{ margin: "6px 0 0", color: "#cbd5e1", fontSize: 14, maxWidth: 880 }}>
- Lead-contextual voice automation powered by Sarvam AI across 11 Indic languages, free in-browser WebRTC click-to-call links, and PSTN carrier dialpad — automatically synchronizing meetings, tasks, and WhatsApp quotes with InsightPilots.
+ Review call history, log calls made outside the app, and open the browser conversation demo. A live call to a phone number requires a carrier.
             </p>
           </div>
 
@@ -710,7 +694,7 @@ function TelephonyContent() {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#e2e8f0" }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#38bdf8" }} />
-            <span><strong>WebCalling Gateway:</strong> OPUS 48kHz HD Audio</span>
+            <span><strong>Browser demo:</strong> Text only</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#e2e8f0" }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#f59e0b" }} />
@@ -775,7 +759,7 @@ function TelephonyContent() {
  gap: 8,
  }}
  >
-          <span><UiIcon name="phone" size={16} /></span> Carrier Voice Dialpad (Twilio/Exotel)
+          <span><UiIcon name="phone" size={16} /></span> Carrier settings and call logs
         </button>
 
         <button
@@ -1511,14 +1495,14 @@ function TelephonyContent() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
                 <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
- Agent WebRTC Softphone
+ Manual call logging
                 </h2>
                 <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
- Direct in-browser HD audio calling. No phone hardware required.
+ Record the details of a call made outside InsightPilots.
                 </p>
               </div>
               <span style={{ fontSize: 11, background: "#ecfdf5", color: "#059669", padding: "4px 10px", borderRadius: 999, fontWeight: 700, border: "1px solid #a7f3d0" }}>
- <UiIcon name="radio" size={10} /> WebRTC gateway ready
+ <UiIcon name="radio" size={10} /> Call log
               </span>
             </div>
 
@@ -1541,7 +1525,7 @@ function TelephonyContent() {
                 <div style={{ width: "100%" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                     <span style={{ fontSize: 12, background: "rgba(56, 189, 248, 0.2)", color: "#38bdf8", padding: "3px 10px", borderRadius: 999, fontWeight: 700 }}>
- CALL IN PROGRESS
+ LOGGING CALL
                     </span>
                     <span style={{ fontSize: 18, fontWeight: 800, fontFamily: "monospace", color: "#38bdf8" }}>
  <UiIcon name="timer" size={14} /> {formatTimer(callTimer)}
@@ -1551,60 +1535,7 @@ function TelephonyContent() {
                   <div style={{ fontSize: 20, fontWeight: 800, color: "#ffffff", marginBottom: 4 }}>
  {activeCall.to_number}
                   </div>
-                  <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 16 }}>
- Audio Codec: OPUS 48kHz Stereo • Latency: 16ms
-                  </div>
-
- {/* Audio Waveform Meter */}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, height: 32, marginBottom: 16 }}>
- {[20, 45, 75, 90, 60, 85, 40, 95, 70, 30, 80, 50, 90, 65, 35, 75].map((h, i) => (
-                      <div
- key={i}
- style={{
- width: 4,
- height: isOnHold ? "10%" : `${h}%`,
- background: isOnHold ? "#94a3b8" : "linear-gradient(to top, #38bdf8, #818cf8)",
- borderRadius: 4,
- transition: "height 0.1s ease",
- }}
-                      />
- ))}
-                  </div>
-
- {/* In-Call Controls */}
-                  <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-                    <button
- onClick={() => setIsMuted(!isMuted)}
- style={{
- background: isMuted ? "#ef4444" : "rgba(255,255,255,0.15)",
- color: "#fff",
- border: "none",
- borderRadius: 10,
- padding: "8px 16px",
- fontWeight: 600,
- fontSize: 13,
- cursor: "pointer",
- }}
- >
- {isMuted ? " Unmute Mic" : " Mute"}
-                    </button>
-
-                    <button
- onClick={() => setIsOnHold(!isOnHold)}
- style={{
- background: isOnHold ? "#f59e0b" : "rgba(255,255,255,0.15)",
- color: "#fff",
- border: "none",
- borderRadius: 10,
- padding: "8px 16px",
- fontWeight: 600,
- fontSize: 13,
- cursor: "pointer",
- }}
- >
- {isOnHold ? <><UiIcon name="play" size={14} /> Resume</> : <><UiIcon name="pause" size={14} /> Hold</>}
-                    </button>
-
+                  <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
                     <button
  onClick={handleHangup}
  style={{
@@ -1618,16 +1549,16 @@ function TelephonyContent() {
  cursor: "pointer",
  }}
  >
- Hang Up
+ Finish log
                     </button>
                   </div>
                 </div>
  ) : (
                 <div>
                   <div style={{ fontSize: 36, marginBottom: 8 }}><UiIcon name="mic" size={16} /></div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: "#334155" }}>Softphone Ready</div>
+                  <div style={{ fontWeight: 700, fontSize: 15, color: "#334155" }}>Ready to log a call</div>
                   <div style={{ fontSize: 13, color: "#64748b", marginTop: 4 }}>
- Enter any phone number below or click a lead to initiate an instant browser call.
+ Enter the number or select a lead before logging the call.
                   </div>
                 </div>
  )}
@@ -1637,7 +1568,7 @@ function TelephonyContent() {
  {!activeCall && (
               <div>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
- DIAL DESTINATION (PHONE NUMBER OR SIP URI)
+ PHONE NUMBER
                 </label>
                 <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
                   <input
@@ -1671,7 +1602,7 @@ function TelephonyContent() {
  gap: 6,
  }}
  >
- Call Now
+ Start call log
                   </button>
                 </div>
               </div>
@@ -1680,7 +1611,7 @@ function TelephonyContent() {
  {/* Quick-Dial CRM Leads */}
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase" }}>
- 1-Click Dial CRM Leads
+ Log a call for a lead
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                  {crmLeads.length === 0 && (
@@ -1718,7 +1649,7 @@ function TelephonyContent() {
  cursor: "pointer",
  }}
  >
- Dial
+ Log call
                     </button>
                   </div>
  ))}
@@ -1731,14 +1662,14 @@ function TelephonyContent() {
             <div style={{ marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                 <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
- Public WebCall Link Generator
+ Browser conversation demo
                 </h2>
                 <span style={{ fontSize: 11, background: "#e0f2fe", color: "#0369a1", padding: "2px 8px", borderRadius: 6, fontWeight: 700 }}>
- Zero Cost
+ Text preview
                 </span>
               </div>
               <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
- Generate unique Click-to-Call links. Prospects open the link in any mobile or desktop browser and speak to your sales rep instantly.
+ Create a link to the browser text demo. Live browser audio and phone calls are separate services.
               </p>
             </div>
 
@@ -1871,10 +1802,10 @@ function TelephonyContent() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
                 <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
- Cloud Carrier Dialpad
+ Carrier call log
                 </h2>
                 <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
- Outbound PSTN calling via Exotel Indian virtual lines or Twilio programmable trunks.
+ Log a call made with your phone carrier. This dialpad saves the number for reference.
                 </p>
               </div>
 
@@ -1974,7 +1905,7 @@ function TelephonyContent() {
  boxShadow: "0 8px 16px rgba(16, 185, 129, 0.3)",
  }}
  >
- Initiate Call
+ Start call log
                 </button>
  )}
             </div>
@@ -2036,7 +1967,7 @@ function TelephonyContent() {
  Call Vault &amp; Recordings
                 </h2>
                 <p style={{ margin: "2px 0 0", color: "#64748b", fontSize: 12 }}>
- Search, review transcripts, and listen to recordings of PSTN calls, WebCalls, and Sarvam AI Agent interactions.
+ Review recorded call activity. Transcripts and recordings appear when a provider supplies them.
                 </p>
               </div>
 

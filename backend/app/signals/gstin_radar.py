@@ -1,9 +1,4 @@
-"""Product-Aware Real-Time GSTIN New Registration Intelligence Radar & Autonomous Outreach Engine.
-
-Enables automated surveillance of MCA21/GSTN registries, matches newly incorporated enterprises
-against tenant product catalogues, and executes personalized multi-tone outreach sequences
-across Sarvam AI Indic Voice Calls, Meta Cloud WhatsApp, and Cold Email.
-"""
+"""Development sample registrations, product matching, and outreach previews."""
 
 import logging
 import random
@@ -18,7 +13,6 @@ from app.models import Lead, Product, ProductLead, now
 from app.commerce.models import ProductCatalogItem
 from app.crm.models import Activity
 from app.signals.models import GSTINRadarConfig
-from app.telephony.sarvam_service import SarvamVoiceAgentService
 
 logger = logging.getLogger(__name__)
 
@@ -803,7 +797,7 @@ def convert_gstin_to_lead_and_auto_reach(
                 "hub_location": hub,
                 "sub_sector": gstin_data.get("sub_sector"),
                 "hsn_sac_codes": gstin_data.get("hsn_sac_codes", []),
-                "auto_reach_dispatched": True,
+                "outreach_simulated": True,
                 "outreach_channel": auto_reach_channel,
                 "outreach_tone": tone,
                 "matched_product": matched_product_name,
@@ -813,11 +807,11 @@ def convert_gstin_to_lead_and_auto_reach(
         session.add(lead)
         session.flush()
         lead_id = lead.id
-        status_msg = f"Created qualified Lead [{company_name}] and dispatched {auto_reach_channel.upper()} outreach sequence ({tone} tone)."
+        status_msg = f"Created sample lead [{company_name}] and logged simulated outreach."
     else:
         lead_id = existing.id
         lead = existing
-        status_msg = f"Lead [{company_name}] already in CRM. Dispatched fresh {tone} sequence across {auto_reach_channel.upper()}."
+        status_msg = f"Logged simulated outreach on the CRM lead [{company_name}]."
 
     # 2. Link to ProductLead if matched_product_id is a valid UUID
     prod_id = match_info.get("matched_product_id")
@@ -831,7 +825,7 @@ def convert_gstin_to_lead_and_auto_reach(
                 lead_id=lead_id,
                 stage="identified",
                 priority="high",
-                sales_notes=f"Auto-matched from GSTIN radar ({fit_score}% fit). Pitch: {pitch_hook}",
+                sales_notes=f"Sample product match ({fit_score}% fit). Pitch: {pitch_hook}",
             )
             session.add(p_lead)
 
@@ -840,19 +834,10 @@ def convert_gstin_to_lead_and_auto_reach(
 
     # Channel A: Sarvam AI Voice Agent Call
     if auto_reach_channel in ("sarvam_voice", "all"):
-        sarvam_svc = SarvamVoiceAgentService()
         voice_lang = content.get("language") or language
-        call_res = sarvam_svc.initiate_voice_agent_call(
-            to_number=phone,
-            lead_name=director,
-            company_name=company_name,
-            language=voice_lang,
-            agent_persona=f"Priya ({org_name} Solutions Specialist)",
-            call_objective=f"{tone.title()} Introduction to {matched_product_name}",
-        )
         dispatches["sarvam_voice"] = {
-            "status": "initiated",
-            "call_id": call_res.get("call_id"),
+            "status": "simulated",
+            "call_id": f"sample-{uuid.uuid4()}",
             "language": voice_lang,
             "script": content["voice_script"],
         }
@@ -861,9 +846,9 @@ def convert_gstin_to_lead_and_auto_reach(
             organization_id=org_id,
             lead_id=lead_id,
             activity_type="call",
-            subject=f"Sarvam AI Voice Call Dispatched ({tone.upper()} Tone)",
+            subject=f"Sample voice call ({tone.upper()} Tone)",
             body=(
-                f"Autonomous Indic voice call initiated to {phone} ({director}).\n"
+                f"Simulated voice call to {phone} ({director}).\n"
                 f"Language: {voice_lang} | Tone: {tone.title()}\n"
                 f"Script: {content['voice_script']}"
             ),
@@ -874,7 +859,7 @@ def convert_gstin_to_lead_and_auto_reach(
     # Channel B: Meta WhatsApp Cloud Message
     if auto_reach_channel in ("whatsapp", "all"):
         dispatches["whatsapp"] = {
-            "status": "sent",
+            "status": "simulated",
             "template": "official_new_gst_incorporation_v1",
             "recipient": phone,
             "message": content["whatsapp_message"],
@@ -883,9 +868,9 @@ def convert_gstin_to_lead_and_auto_reach(
             organization_id=org_id,
             lead_id=lead_id,
             activity_type="system",
-            subject=f"Meta WhatsApp Template Dispatched ({tone.upper()} Tone)",
+            subject=f"Sample WhatsApp message ({tone.upper()} Tone)",
             body=(
-                f"Interactive WhatsApp message dispatched to {phone}.\n"
+                f"Simulated WhatsApp message to {phone}.\n"
                 f"Tone: {tone.title()} | Product: {matched_product_name}\n"
                 f"Message:\n{content['whatsapp_message']}"
             ),
@@ -896,7 +881,7 @@ def convert_gstin_to_lead_and_auto_reach(
     # Channel C: Corporate Welcome Email
     if auto_reach_channel in ("email", "all"):
         dispatches["email"] = {
-            "status": "sent",
+            "status": "simulated",
             "recipient": email,
             "subject": content["email_subject"],
             "body": content["email_body"],
@@ -905,7 +890,7 @@ def convert_gstin_to_lead_and_auto_reach(
             organization_id=org_id,
             lead_id=lead_id,
             activity_type="email",
-            subject=f"Email Pitch Sent: {content['email_subject']}",
+            subject=f"Sample email: {content['email_subject']}",
             body=(
                 f"To: {email}\n"
                 f"Tone: {tone.title()}\n\n"
@@ -918,7 +903,7 @@ def convert_gstin_to_lead_and_auto_reach(
     session.flush()
 
     return {
-        "status": "success",
+        "status": "simulation",
         "lead_id": lead_id,
         "gstin": gstin,
         "company_name": company_name,
@@ -1017,6 +1002,7 @@ def trigger_radar_batch_scan(session: Session, org_id: str) -> Dict[str, Any]:
         session.commit()
 
     return {
+        "status": "simulation",
         "scanned_count": len(registrations),
         "auto_reach_enabled": cfg.is_auto_reach_enabled,
         "auto_reached_count": auto_reached_count,

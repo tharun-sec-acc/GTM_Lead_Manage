@@ -209,9 +209,10 @@ def test_telephony_token_and_inbound_call(test_setup):
     )
     assert token_res.status_code == 200
     token_data = token_res.json()
-    assert "token" in token_data
+    assert token_data["token"] is None
+    assert token_data["audio_available"] is False
     assert token_data["identity"] == f"agent_{user_id}"
-    assert token_data["provider"] == "twilio_softphone"
+    assert token_data["provider"] == "mock"
 
     # 2. Carrier Inbound Call Webhook
     inbound_res = client.post(

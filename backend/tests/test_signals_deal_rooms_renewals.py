@@ -107,46 +107,81 @@ def test_env(tmp_path):
     app.dependency_overrides.clear()
 
 
-def test_signals_continuous_surveillance_and_resurrection(test_env):
+def test_signal_evidence_creates_one_tenant_scoped_crm_task(test_env):
     client = test_env["client"]
-    org_id = test_env["org_id"]
     lead_id = test_env["lead_id"]
-    TestingSession = test_env["TestingSession"]
-
-    # 1. Ingest market trigger signal
     payload = {
         "lead_id": lead_id,
         "signal_type": "leadership_change",
         "title": "New Chief Supply Chain Officer Appointed",
-        "description": "Ex-Maruti Suzuki executive appointed to overhaul distribution.",
-        "source_url": "https://economictimes.indiatimes.com/auto",
-        "publisher": "The Economic Times",
-        "confidence_score": 0.95,
-        "metadata_payload": {"executive_name": "Arjun Kapoor"},
+        "description": "New executive appointed to overhaul distribution.",
+        "source_url": "https://example.com/news/leadership",
+        "publisher": "Example publisher",
+        "metadata_payload": {"followup_task_id": "forged-task"},
     }
-    res = client.post("/signals", json=payload)
-    assert res.status_code == 201
-    sig_data = res.json()
-    assert sig_data["signal_type"] == "leadership_change"
-    assert sig_data["status"] == "new"
-    sig_id = sig_data["id"]
+    response = client.post("/signals", json=payload)
+    assert response.status_code == 201
+    signal = response.json()
+    signal_id = signal["id"]
+    assert signal["status"] == "new"
+    assert signal["confidence_score"] == 0.0
+    assert "followup_task_id" not in signal["metadata_payload"]
+    assert client.post("/signals", json=payload).json()["id"] == signal_id
+    assert client.post("/signals", json={**payload, "source_url": "javascript:alert(1)"}).status_code == 422
 
-    # 2. List signals
-    res = client.get("/signals")
-    assert res.status_code == 200
-    signals = res.json()
-    assert any(s["id"] == sig_id for s in signals)
+    with test_env["TestingSession"]() as session:
+        org = Organization(id="other-org", name="Other workspace", slug="other-workspace")
+        foreign_lead = Lead(
+            id="foreign-lead",
+            organization_id=org.id,
+            company_name="Private account",
+            company_key="private-account",
+        )
+        foreign_contact = Contact(id="foreign-contact", lead_id=foreign_lead.id, email="private@example.test")
+        session.add_all([org, foreign_lead, foreign_contact])
+        session.commit()
+    assert client.post("/signals", json={**payload, "lead_id": foreign_lead.id}).status_code == 404
+    assert client.post("/crm/tasks", json={
+        "title": "Review contact", "lead_id": lead_id, "contact_id": foreign_contact.id,
+    }).status_code == 404
 
-    # 3. Action signal with Closed-Lost Resurrection
-    act_res = client.post(f"/signals/{sig_id}/action", json={"action_type": "resurrect_sequence"})
-    assert act_res.status_code == 200
-    assert act_res.json()["status"] == "resurrected"
+    action_url = f"/signals/{signal_id}/action"
+    assert client.post(action_url, json={"action_type": "resurrect_sequence"}).status_code == 501
+    response = client.post(action_url, json={"action_type": "create_task", "notes": "Review next steps"})
+    assert response.status_code == 200
+    reviewed_signal = response.json()
+    assert reviewed_signal["status"] == "actioned"
+    task_id = reviewed_signal["metadata_payload"]["followup_task_id"]
+    assert client.post(action_url, json={}).json()["metadata_payload"]["followup_task_id"] == task_id
+    assert client.post(f"/signals/{signal_id}/dismiss").status_code == 409
 
-    # 4. Check stats
-    stats_res = client.get("/signals/stats")
-    assert stats_res.status_code == 200
-    stats = stats_res.json()
-    assert stats["resurrected_deals"] >= 1
+    tasks = client.get("/crm/tasks", params={"lead_id": lead_id, "status": "open"})
+    assert tasks.status_code == 200
+    task, = tasks.json()
+    assert task["id"] == task_id
+    assert task["owner_id"] == "usr-frontier-1"
+    assert payload["source_url"] in task["description"]
+    assert "Review next steps" in task["description"]
+    assert client.get("/crm/tasks", params={"task_id": task_id}).json() == [task]
+    assert client.get("/crm/tasks", params={"task_id": "unavailable"}).json() == []
+    stats = client.get("/signals/stats").json()
+    assert stats["followup_tasks"] == 1
+    assert stats["resurrected_deals"] == 0
+
+    original_tenant = app.dependency_overrides[get_tenant_context]
+
+    def other_tenant():
+        user = original_tenant().user
+        membership = OrganizationMember(organization_id=org.id, user_id=user.id, role="rep")
+        return TenantContext(user=user, organization=org, member=membership)
+
+    app.dependency_overrides[get_tenant_context] = other_tenant
+    try:
+        assert client.get("/crm/tasks", params={"task_id": task_id}).json() == []
+        assert client.get("/signals").json() == []
+        assert client.post(action_url, json={}).status_code == 404
+    finally:
+        app.dependency_overrides[get_tenant_context] = original_tenant
 
 
 def test_autonomous_deal_rooms_and_map_milestones(test_env):

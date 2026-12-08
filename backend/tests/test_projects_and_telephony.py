@@ -109,7 +109,7 @@ def test_telephony_voice_calling(proj_db):
     )
     assert res_call.status_code == 201
     call = res_call.json()
-    assert call["status"] == "in_progress"
+    assert call["status"] == "logging"
     call_id = call["id"]
 
     # 2. Hangup Call with Duration & Automated Transcript/Sentiment
@@ -126,9 +126,9 @@ def test_telephony_voice_calling(proj_db):
     ended_call = res_hangup.json()
     assert ended_call["status"] == "completed"
     assert ended_call["duration_seconds"] == 142
-    assert ended_call["sentiment"] == "positive"
-    assert ended_call["recording_url"] is not None
-    assert "Prospect" in ended_call["transcript"]
+    assert ended_call["sentiment"] is None
+    assert ended_call["recording_url"] is None
+    assert ended_call["transcript"] is None
 
 
 def test_analytics_bi_overview(proj_db):

@@ -94,7 +94,7 @@ def test_carrier_voice_calling_lifecycle(telephony_db):
     )
     assert dial_res.status_code == 201
     call = dial_res.json()
-    assert call["status"] == "in_progress"
+    assert call["status"] == "logging"
     assert call["to_number"] == "+91-98450-11223"
     call_id = call["id"]
 
@@ -114,9 +114,9 @@ def test_carrier_voice_calling_lifecycle(telephony_db):
     assert ended["status"] == "completed"
     assert ended["duration_seconds"] == 185
     assert ended["disposition_code"] == "connected_interested"
-    assert ended["sentiment"] == "positive"
-    assert ended["recording_url"] is not None
-    assert "Prospect" in ended["transcript"]
+    assert ended["sentiment"] is None
+    assert ended["recording_url"] is None
+    assert ended["transcript"] is None
 
 
 def test_webcalling_link_generation_and_session(telephony_db):
@@ -363,7 +363,8 @@ def test_telephony_tenant_integrations_vault(telephony_db):
     tw_test = client.post("/tenant-integrations/twilio/test", headers=headers)
     assert tw_test.status_code == 200
     assert tw_test.json()["success"] is True
-    assert "Twilio Voice API credentials validated" in tw_test.json()["message"]
+    assert tw_test.json()["verification_mode"] == "credential_validated"
+    assert "No provider connection was tested" in tw_test.json()["message"]
 
     # 3. Save and Test Exotel India Credentials
     ex_save = client.post(
@@ -382,4 +383,5 @@ def test_telephony_tenant_integrations_vault(telephony_db):
     ex_test = client.post("/tenant-integrations/exotel/test", headers=headers)
     assert ex_test.status_code == 200
     assert ex_test.json()["success"] is True
-    assert "Exotel India Cloud Telephony validated" in ex_test.json()["message"]
+    assert ex_test.json()["verification_mode"] == "credential_validated"
+    assert "No provider connection was tested" in ex_test.json()["message"]

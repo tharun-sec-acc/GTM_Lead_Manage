@@ -54,6 +54,13 @@ def list_calls(db: Session, org_id: str) -> list[CallRecord]:
 
 
 def initiate_call(db: Session, org_id: str, user_id: str, data: CallInitiate) -> CallRecord:
+    """Start a manual call log without connecting to a carrier or audio session."""
+    from app.models import Lead
+
+    if data.lead_id and not db.scalar(select(Lead.id).where(
+        Lead.id == data.lead_id, Lead.organization_id == org_id,
+    )):
+        raise HTTPException(status_code=404, detail="Lead not found.")
     setting = get_settings(db, org_id)
     call = CallRecord(
         organization_id=org_id,
@@ -63,7 +70,7 @@ def initiate_call(db: Session, org_id: str, user_id: str, data: CallInitiate) ->
         direction="outbound",
         from_number=setting.phone_number,
         to_number=data.to_number.strip(),
-        status="in_progress",
+        status="logging",
     )
     db.add(call)
     db.commit()
@@ -86,38 +93,23 @@ def end_call(db: Session, org_id: str, call_id: str, data: CallUpdate) -> CallRe
     if data.notes:
         call.notes = data.notes
 
-    # If call was completed with conversation duration, provide automated speech intelligence
-    if call.duration_seconds > 0:
-        call.recording_url = f"/audio/recordings/call_{call.id}.mp3"
-        call.transcript = (
-            f"Rep: Hi, thank you for taking my call regarding your sales workflow.\n"
-            f"Prospect: Thanks for reaching out. We are currently evaluating automated outreach and CRM pipeline management.\n"
-            f"Rep: InsightPilots combines prospecting, CPQ quotes, and delivery seamlessly.\n"
-            f"Prospect: Send over a proposal for our team to review this week."
-        )
-        call.ai_summary = "Prospect engaged positively regarding CRM automation and requested a formal proposal."
-        call.sentiment = "positive"
-        if not call.disposition_code:
-            call.disposition_code = "connected_interested"
-
     db.commit()
     db.refresh(call)
     return call
 
 
 def get_telephony_token(db: Session, org_id: str, user_id: str) -> dict:
-    """Generate authenticated WebRTC token for in-browser softphone audio streaming."""
+    """Report whether this workspace can obtain a real browser calling token."""
     setting = get_settings(db, org_id)
-    # Generates standard WebRTC client token with 1-hour expiration
-    expires_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
     return {
-        "token": f"webrtc_tok_{org_id[:8]}_{user_id[:8]}_{int(datetime.now(timezone.utc).timestamp())}",
+        "token": None,
         "identity": f"agent_{user_id}",
         "phone_number": setting.phone_number,
-        "provider": "twilio_softphone" if setting.provider in ["twilio", "mock"] else setting.provider,
-        "recording_enabled": setting.auto_record,
-        "transcription_enabled": setting.auto_transcribe,
-        "expires_at": expires_at,
+        "provider": setting.provider,
+        "audio_available": False,
+        "recording_enabled": False,
+        "transcription_enabled": False,
+        "expires_at": None,
     }
 
 

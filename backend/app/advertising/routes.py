@@ -9,6 +9,7 @@ import json
 import logging
 import uuid
 from html import escape
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -94,6 +95,7 @@ def list_providers(ctx: TenantContext = Depends(get_tenant_context)):
             "app_configured": providers.meta_app_configured(),
             "capabilities": ["campaign_reporting", "lead_ads", "daily_insights"],
             "writes_supported": False,
+            "simulation_enabled": settings.provider_simulation_active,
             "requires": [
                 "A Meta app with Marketing API access",
                 "A system-user or user access token with ads_read + leads_retrieval",
@@ -106,6 +108,7 @@ def list_providers(ctx: TenantContext = Depends(get_tenant_context)):
             "app_configured": providers.google_app_configured(),
             "capabilities": ["campaign_reporting", "lead_form_submissions"],
             "writes_supported": False,
+            "simulation_enabled": settings.provider_simulation_active,
             "requires": [
                 "Google Ads developer token with API access level approved",
                 "OAuth client for offline access",
@@ -332,12 +335,20 @@ def record_metrics(
 # --------------------------------- reports --------------------------------
 
 
+def _validate_report_dates(start: date | None, end: date | None) -> None:
+    if start and end and start > end:
+        raise HTTPException(status_code=422, detail="Report start must be on or before report end.")
+
+
 @router.get("/reports/campaigns")
 def campaign_report(
+    start: date | None = None,
+    end: date | None = None,
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    return service.campaign_report(session, ctx.organization)
+    _validate_report_dates(start, end)
+    return service.campaign_report(session, ctx.organization, start, end)
 
 
 @router.get("/reports/summary")
@@ -346,12 +357,16 @@ def report_summary(
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    report = service.campaign_report(session, ctx.organization)
+    end = service.now().date()
+    start = end - timedelta(days=days - 1)
+    report = service.campaign_report(session, ctx.organization, start, end)
     return {
         "window_days": days,
+        "cohort": report["cohort"],
         "totals": report["totals"],
-        "channels": service.channel_summary(session, ctx.organization),
-        "submissions": service.submission_summary(session, ctx.organization),
+        "currencies": report["currencies"],
+        "channels": service.channel_summary(session, ctx.organization, start, end),
+        "submissions": service.submission_summary(session, ctx.organization, start, end),
         "attribution_model": report["attribution_model"],
         "caveat": report["caveat"],
     }
@@ -359,57 +374,43 @@ def report_summary(
 
 @router.get("/funnel")
 def advertising_revenue_funnel(
+    start: date | None = None,
+    end: date | None = None,
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    """End-to-end Advertising-to-Revenue funnel using observed campaign, CRM, and invoice records."""
-    from app.commerce.models import Invoice
-    from app.crm.models import Opportunity
-
-    report = service.campaign_report(session, ctx.organization)
+    _validate_report_dates(start, end)
+    report = service.campaign_report(session, ctx.organization, start, end)
     totals = report["totals"]
-    impressions = int(totals.get("impressions", 0))
-    clicks = int(totals.get("clicks", 0))
-    spend_inr = round(float(totals.get("spend_cents", 0)) / 100.0, 2)
-    captured_leads = int(totals.get("submissions", totals.get("provider_leads", 0)))
-    qualified_leads = int(totals.get("qualified_leads", 0))
-    opportunities = int(totals.get("opportunities", 0))
-    won_deals = int(totals.get("won_deals", 0))
-    won_revenue_inr = round(float(totals.get("won_revenue_cents", 0)) / 100.0, 2)
+    inr = next((item for item in report["currencies"] if item["currency"] == "INR"), {})
 
-    # Also cross-check settled invoices for the tenant
-    paid_invoices_inr = round(
-        sum(
-            float(inv.amount or 0)
-            for inv in session.scalars(
-                select(Invoice).where(Invoice.organization_id == ctx.org_id, Invoice.status == "paid")
-            ).all()
-        ),
-        2,
-    )
-    ctr_pct = round((clicks / impressions) * 100.0, 2) if impressions > 0 else 0.0
-    cpc_inr = round(spend_inr / clicks, 2) if clicks > 0 else 0.0
-    cpl_inr = round(spend_inr / captured_leads, 2) if captured_leads > 0 else 0.0
-    roas = round(won_revenue_inr / spend_inr, 2) if spend_inr > 0 else 0.0
+    def major_units(key: str):
+        value = inr.get(key)
+        return round(value / 100, 2) if value is not None else None
 
     return {
         "funnel": {
-            "impressions": impressions,
-            "clicks": clicks,
-            "captured_leads": captured_leads,
-            "qualified_leads": qualified_leads,
-            "opportunities": opportunities,
-            "won_deals": won_deals,
+            "impressions": totals["impressions"],
+            "clicks": totals["clicks"],
+            "captured_leads": totals["crm_leads"],
+            "qualified_leads": totals["qualified_leads"],
+            "opportunities": totals["opportunities"],
+            "won_deals": totals["won_deals"],
+            "converted_customers": totals["won_customers"],
+            "recorded_paid_invoices": totals["recorded_paid_invoices"],
         },
         "economics": {
-            "spend_inr": spend_inr,
-            "won_revenue_inr": won_revenue_inr,
-            "settled_invoices_inr": paid_invoices_inr,
-            "ctr_pct": ctr_pct,
-            "cpc_inr": cpc_inr,
-            "cpl_inr": cpl_inr,
-            "roas": roas,
+            "spend_inr": major_units("spend_cents"),
+            "won_revenue_inr": major_units("won_value_cents"),
+            "settled_invoices_inr": major_units("recorded_paid_value_cents"),
+            "ctr_pct": inr.get("ctr_pct"),
+            "cpc_inr": major_units("cost_per_click_cents"),
+            "cpl_inr": major_units("cost_per_lead_cents"),
+            "roas": inr.get("recorded_paid_roas"),
         },
+        "currencies": report["currencies"],
+        "cohort": report["cohort"],
+        "caveat": report["caveat"],
         "data_source": "observed_records",
     }
 
@@ -745,89 +746,49 @@ def simulate_webhook(
     ctx: TenantContext = Depends(require_role("manager")),
     session: Session = Depends(get_db),
 ):
-    """Simulates an incoming lead callback from Meta or Google Ads to test CRM ingestion pipelines."""
+    """Create a labeled sample capture in this development workspace."""
+    if not settings.provider_simulation_active:
+        raise HTTPException(status_code=503, detail="Lead simulation is limited to development workspaces.")
     org = session.get(Organization, ctx.org_id)
     if not org:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
 
-    if data.provider == "google":
-        form, _ = service.resolve_or_create_google_form(
-            session,
-            form_id=data.form_id or "google-ext-simulated",
-            matched_org=org,
-            campaign_id=data.campaign_id,
+    form_id = data.form_id or f"sample-{data.provider}-form"
+    form = session.scalar(select(LeadCaptureForm).where(
+        LeadCaptureForm.organization_id == org.id,
+        LeadCaptureForm.provider == data.provider,
+        LeadCaptureForm.provider_form_id == form_id,
+    ).limit(1))
+    if form is None:
+        form = LeadCaptureForm(
+            organization_id=org.id, name=f"{data.provider.title()} sample lead form",
+            slug=f"sample-{uuid.uuid4().hex[:12]}", provider=data.provider,
+            provider_form_id=form_id, is_active=True,
         )
-        fields = {
-            "name": data.lead_name,
-            "email": data.lead_email,
-            "phone": data.lead_phone,
-            "company": data.company_name,
-            "title": data.job_title,
-        }
-        lead_id = f"gsim_{uuid.uuid4().hex[:12]}"
-        submission = service.record_submission(
-            session,
-            org,
-            provider="google",
-            fields=fields,
-            form=form,
-            provider_submission_id=lead_id,
-            provider_form_id=form.provider_form_id if form else None,
-            campaign_external_id=data.campaign_id or "camp_google_001",
-            source="google_ads_simulator",
-            payload={"simulated": True, "provider": "google"},
-        )
-        return {
-            "status": "success",
-            "message": "Simulated Google Ads Lead Form webhook processed successfully.",
-            "lead_id": submission.lead_id,
-            "form_id": form.provider_form_id if form else None,
-            "form_name": form.name if form else None,
-        }
-    else:
-        form, _ = service.resolve_or_create_meta_form(
-            session, form_id=data.form_id or "meta-sim-form-01"
-        )
-        if form is None:
-            form = LeadCaptureForm(
-                organization_id=org.id,
-                name="Meta Lead Form Simulated",
-                slug=f"meta-sim-{uuid.uuid4().hex[:6]}",
-                provider="meta",
-                provider_form_id="meta-sim-form-01",
-                is_active=True,
-            )
-            session.add(form)
-            session.commit()
-            session.refresh(form)
-
-        fields = {
-            "name": data.lead_name,
-            "email": data.lead_email,
-            "phone": data.lead_phone,
-            "company": data.company_name,
-            "title": data.job_title,
-        }
-        leadgen_id = f"msim_{uuid.uuid4().hex[:12]}"
-        submission = service.record_submission(
-            session,
-            org,
-            provider="meta",
-            fields=fields,
-            form=form,
-            provider_submission_id=leadgen_id,
-            provider_form_id=form.provider_form_id,
-            campaign_external_id=data.campaign_id or "camp_meta_001",
-            source="meta_ads_simulator",
-            payload={"simulated": True, "provider": "meta"},
-        )
-        return {
-            "status": "success",
-            "message": "Simulated Meta Ads Lead webhook processed successfully.",
-            "lead_id": submission.lead_id,
-            "form_id": form.provider_form_id,
-            "form_name": form.name,
-        }
+        session.add(form)
+        session.flush()
+    submission = service.record_submission(
+        session,
+        org,
+        provider=data.provider,
+        fields={
+            "name": data.lead_name, "email": data.lead_email, "phone": data.lead_phone,
+            "company": data.company_name, "title": data.job_title,
+        },
+        form=form,
+        provider_submission_id=f"sample-{uuid.uuid4().hex}",
+        provider_form_id=form.provider_form_id,
+        campaign_external_id=data.campaign_id,
+        source=f"{data.provider}_ads_simulator",
+        payload={"simulated": True, "provider": data.provider},
+    )
+    return {
+        "status": "success",
+        "message": "Sample lead recorded in this development workspace.",
+        "lead_id": submission.lead_id,
+        "form_id": form.provider_form_id,
+        "form_name": form.name,
+    }
 
 
 @webhook_router.get("/meta")

@@ -14,6 +14,7 @@ interface ProviderInfo {
  app_configured: boolean;
  capabilities: string[];
  writes_supported: boolean;
+ simulation_enabled?: boolean;
  requires: string[];
 }
 
@@ -46,22 +47,41 @@ interface CampaignRow {
  won_value_cents: number;
  cost_per_lead_cents: number | null;
  cost_per_qualified_lead_cents: number | null;
+ paid_values_by_currency: Record<string, number>;
+ won_values_by_currency: Record<string, number>;
+ recorded_paid_roas: number | null;
  roas: number | null;
+}
+
+interface CurrencyReport {
+ currency: string;
+ spend_cents: number;
+ won_value_cents: number;
+ recorded_paid_value_cents: number;
+ ctr_pct: number | null;
+ cost_per_click_cents: number | null;
+ cost_per_mille_cents: number | null;
+ cost_per_lead_cents: number | null;
+ cost_per_qualified_lead_cents: number | null;
+ cost_per_won_customer_cents: number | null;
+ recorded_paid_roas: number | null;
 }
 
 interface CampaignReport {
  campaigns: CampaignRow[];
  totals: {
- spend_cents: number;
- provider_leads: number;
- crm_leads: number;
- qualified_leads: number;
- opportunities: number;
- won_deals: number;
- won_value_cents: number;
- cost_per_lead_cents: number | null;
- cost_per_qualified_lead_cents: number | null;
+  impressions: number;
+  clicks: number;
+  provider_leads: number;
+  crm_leads: number;
+  qualified_leads: number;
+  opportunities: number;
+  won_deals: number;
+  won_customers: number;
+  recorded_paid_invoices: number;
  };
+ currencies: CurrencyReport[];
+ cohort: { start: string | null; end: string | null };
  attribution_model: string;
  caveat: string;
 }
@@ -145,6 +165,8 @@ export default function AdvertisingPage() {
  const [providers, setProviders] = useState<ProviderInfo[]>([]);
  const [connections, setConnections] = useState<Connection[]>([]);
  const [report, setReport] = useState<CampaignReport | null>(null);
+ const [dateDraft, setDateDraft] = useState({ start: "", end: "" });
+ const [dateRange, setDateRange] = useState({ start: "", end: "" });
  const [forms, setForms] = useState<CaptureForm[]>([]);
  const [loading, setLoading] = useState(true);
  const [busy, setBusy] = useState<string | null>(null);
@@ -199,15 +221,23 @@ export default function AdvertisingPage() {
 
  const load = useCallback(async () => {
  try {
+ const query = new URLSearchParams();
+ if (dateRange.start) query.set("start", dateRange.start);
+ if (dateRange.end) query.set("end", dateRange.end);
  const [providersRes, connectionsRes, reportRes, formsRes] = await Promise.all([
  fetchWithAuth(`${API_BASE}/advertising/providers`),
  fetchWithAuth(`${API_BASE}/advertising/connections`),
- fetchWithAuth(`${API_BASE}/advertising/reports/campaigns`),
+ fetchWithAuth(`${API_BASE}/advertising/reports/campaigns?${query}`),
  fetchWithAuth(`${API_BASE}/advertising/forms`),
  ]);
  if (providersRes.ok) setProviders(await providersRes.json());
  if (connectionsRes.ok) setConnections(await connectionsRes.json());
- if (reportRes.ok) setReport(await reportRes.json());
+ if (reportRes.ok) {
+   setReport(await reportRes.json());
+ } else {
+   setReport(null);
+   throw new Error("Could not load campaign performance.");
+ }
  if (formsRes.ok) setForms(await formsRes.json());
  setError(null);
  } catch {
@@ -215,7 +245,7 @@ export default function AdvertisingPage() {
  } finally {
  setLoading(false);
  }
- }, [fetchWithAuth]);
+ }, [fetchWithAuth, dateRange]);
 
  useEffect(() => {
  load();
@@ -487,21 +517,61 @@ export default function AdvertisingPage() {
         </div>
  )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 20 }}>
- {[
- { label: "Ad spend", value: money(totals?.spend_cents ?? 0) },
- { label: "Provider leads", value: totals?.provider_leads ?? 0 },
- { label: "CRM leads", value: totals?.crm_leads ?? 0 },
- { label: "Qualified", value: totals?.qualified_leads ?? 0 },
- { label: "Cost / lead", value: money(totals?.cost_per_lead_cents ?? null) },
- { label: "Won revenue", value: money(totals?.won_value_cents ?? 0) },
- ].map((tile) => (
-          <div key={tile.label} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "14px 16px" }}>
-            <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748b" }}>{tile.label}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: "#0f172a", marginTop: 6 }}>{tile.value}</div>
+      <section style={{ ...panel, background: "linear-gradient(135deg, #fff, #f4f7ff)" }} aria-label="Advertising revenue funnel">
+        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
+          <div>
+            <h2 style={{ margin: "0 0 6px", fontSize: 21 }}>Advertising revenue funnel</h2>
+            <p style={subtle}>{report?.cohort?.start || report?.cohort?.end ? `${report.cohort.start || "Earliest record"} to ${report.cohort.end || "Latest record"}` : "All recorded activity"}</p>
           </div>
- ))}
-      </div>
+          <form onSubmit={event => { event.preventDefault(); setDateRange(dateDraft); }} style={{ display: "flex", alignItems: "end", flexWrap: "wrap", gap: 8 }}>
+            <label>From<input type="date" max={dateDraft.end || undefined} value={dateDraft.start} onChange={e => setDateDraft({ ...dateDraft, start: e.target.value })} /></label>
+            <label>Through<input type="date" min={dateDraft.start || undefined} value={dateDraft.end} onChange={e => setDateDraft({ ...dateDraft, end: e.target.value })} /></label>
+            <button type="submit">Apply dates</button>
+            {(dateRange.start || dateRange.end) && <button type="button" className="secondary" onClick={() => {
+              const allTime = { start: "", end: "" };
+              setDateDraft(allTime);
+              setDateRange(allTime);
+            }}>All time</button>}
+          </form>
+        </div>
+        {totals && (
+          <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 10 }}>
+            {[
+              ["Ad impressions", totals.impressions], ["Ad clicks", totals.clicks],
+              ["Captured CRM leads", totals.crm_leads], ["Qualified leads", totals.qualified_leads],
+              ["Opportunities", totals.opportunities], ["Won customers", totals.won_customers],
+            ].map(([label, value]) => (
+              <div key={label} style={{ background: "#fff", border: "1px solid #dce5f7", borderRadius: 12, padding: 14 }}>
+                <dt style={{ fontSize: 12, color: "#475569" }}>{label}</dt>
+                <dd style={{ margin: "4px 0 0", fontSize: 24, color: "#122440", fontWeight: 700 }}>{Number(value || 0).toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {(report?.currencies || []).length > 0 && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 255px), 1fr))", gap: 12 }}>
+            {report?.currencies.map(currency => (
+              <div key={currency.currency} style={{ padding: 14, border: "1px solid #dce5f7", background: "#fff", borderRadius: 12 }}>
+                <h3 style={{ marginTop: 0, fontSize: 15 }}>{currency.currency} performance</h3>
+                <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 7, fontSize: 13 }}>
+                  {[
+                    ["Ad spend", money(currency.spend_cents, currency.currency)],
+                    ["Won deal value", money(currency.won_value_cents, currency.currency)],
+                    ["Recorded paid invoices", money(currency.recorded_paid_value_cents, currency.currency)],
+                    ["Paid invoice value / spend", currency.recorded_paid_roas == null ? "—" : `${currency.recorded_paid_roas}×`],
+                    ["Click-through rate", currency.ctr_pct == null ? "—" : `${currency.ctr_pct}%`],
+                    ["Cost per click", money(currency.cost_per_click_cents, currency.currency)],
+                    ["Cost per thousand impressions", money(currency.cost_per_mille_cents, currency.currency)],
+                    ["Cost per provider lead", money(currency.cost_per_lead_cents, currency.currency)],
+                    ["Cost per won customer", money(currency.cost_per_won_customer_cents, currency.currency)],
+                  ].map(([label, value]) => <React.Fragment key={label}><dt>{label}</dt><dd style={{ margin: 0, textAlign: "right", fontWeight: 650 }}>{value}</dd></React.Fragment>)}
+                </dl>
+              </div>
+            ))}
+          </div>
+        )}
+        {report?.caveat && <p style={{ ...subtle, marginBottom: 0 }}>{report.caveat}</p>}
+      </section>
 
       <div style={panel}>
         <h2 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>Connected accounts</h2>
@@ -694,13 +764,13 @@ export default function AdvertisingPage() {
           </div>
         </div>
 
- {/* Live Simulator Test Trigger */}
+ {providers.some(provider => provider.simulation_enabled) && canManage && (
         <div style={{ border: "1px dashed #94a3b8", borderRadius: 10, padding: "16px 18px", background: "#fff" }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
- 1-Click End-to-End Webhook Ingestion Simulator
+ Sample lead capture
           </div>
           <p style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>
- Simulate a live payload from Google or Meta Ads to verify that lead parsing, CRM creation, and attribution pipeline run end-to-end.
+ Create a sample lead in this development workspace to check capture and routing.
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 12 }}>
@@ -784,6 +854,7 @@ export default function AdvertisingPage() {
             </div>
  )}
         </div>
+ )}
       </div>
 
       <div style={panel}>
@@ -802,7 +873,8 @@ export default function AdvertisingPage() {
                   <th style={th}>CRM leads</th>
                   <th style={th}>Qualified</th>
                   <th style={th}>Opps</th>
-                  <th style={th}>Won</th>
+                  <th style={th}>Won deal value</th>
+                  <th style={th}>Recorded paid invoices</th>
                   <th style={th}>CPL</th>
                   <th style={th}>Cost / qualified</th>
                 </tr>
@@ -821,7 +893,8 @@ export default function AdvertisingPage() {
                     <td style={td}>{campaign.crm_leads}</td>
                     <td style={td}>{campaign.qualified_leads}</td>
                     <td style={td}>{campaign.opportunities}</td>
-                    <td style={td}>{money(campaign.won_value_cents, campaign.currency)}</td>
+                    <td style={td}>{Object.entries(campaign.won_values_by_currency || {}).map(([code, value]) => money(value, code)).join(" · ") || "—"}</td>
+                    <td style={td}>{Object.entries(campaign.paid_values_by_currency || {}).map(([code, value]) => money(value, code)).join(" · ") || "—"}</td>
                     <td style={td}>{money(campaign.cost_per_lead_cents, campaign.currency)}</td>
                     <td style={td}>{money(campaign.cost_per_qualified_lead_cents, campaign.currency)}</td>
                   </tr>

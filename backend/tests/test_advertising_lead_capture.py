@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 
+from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -235,7 +236,7 @@ def test_campaign_rows_and_metrics_drive_cpl(client, test_db):
     assert report.status_code == 200
     body = report.json()
     spring = next(row for row in body["campaigns"] if row["external_id"] == "C1")
-    assert spring["cost_per_lead_cents"] == 160000 // 15
+    assert spring["cost_per_lead_cents"] == round(160000 / 15, 2)
     assert spring["crm_leads"] == 0
     assert "not proof" in body["caveat"]
     assert body["attribution_model"]
@@ -520,7 +521,10 @@ def test_campaign_to_won_revenue_attribution(client):
     client.post(
         f"/advertising/connections/{connection['id']}/campaigns",
         headers=auth(owner["access_token"]),
-        json={"campaigns": [{"external_id": "C_REV", "name": "Revenue campaign"}]},
+        json={"campaigns": [
+            {"external_id": "C_REV", "name": "Revenue campaign", "currency": "INR"},
+            {"external_id": "C_NEXT", "name": "Later touch", "currency": "USD"},
+        ]},
     )
     form = create_form(client, owner, slug="revenue-form")
     submit = client.post(
@@ -566,6 +570,51 @@ def test_campaign_to_won_revenue_attribution(client):
     assert row["opportunities"] == 1
     assert row["won_deals"] == 1
     assert row["won_value_cents"] == 250000
+
+
+
+    # A later capture for the same lead cannot count the same opportunity twice.
+    touches = client.post(f"/public/forms/{form['slug']}/submit", json={
+        "name": "Deal Maker", "email": "deal@example.com", "company": "Deal Co",
+        "consent": True, "campaign_id": "C_NEXT",
+    })
+    assert touches.status_code == 201, touches.text
+    headers = auth(owner["access_token"])
+    paid = client.post("/commerce/invoices", headers=headers, json={
+        "customer_name": "Deal Co", "customer_email": "deal@example.com", "deal_id": opportunity_id,
+        "amount": 1200, "tax_amount": 216, "currency": "INR",
+    })
+    assert paid.status_code == 201, paid.text
+    assert client.post(f"/commerce/invoices/{paid.json()['id']}/pay", headers=headers).status_code == 200
+
+    unrelated = client.post("/commerce/invoices", headers=headers, json={
+        "customer_name": "An unrelated buyer", "customer_email": "other@example.com", "amount": 1000, "currency": "INR",
+    })
+    assert unrelated.status_code == 201, unrelated.text
+    assert client.post(f"/commerce/invoices/{unrelated.json()['id']}/pay", headers=headers).status_code == 200
+
+    same_day = date.today().isoformat()
+    for campaign, spend in ((row, 20000), (next(c for c in report["campaigns"] if c["external_id"] == "C_NEXT"), 3000)):
+        recorded = client.post(f"/advertising/campaigns/{campaign['id']}/metrics", headers=headers, json={
+            "rows": [{"metric_date": same_day, "spend_cents": spend, "impressions": 100, "clicks": 12, "leads": 2}],
+        })
+        assert recorded.status_code == 200, recorded.text
+
+    response = client.get("/advertising/reports/campaigns", headers=headers, params={"start": same_day, "end": same_day})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["totals"]["won_customers"] == 1
+    assert data["totals"]["recorded_paid_invoices"] == 1
+    assert data["totals"]["spend_cents"] is None
+    currencies = {group["currency"]: group for group in data["currencies"]}
+    assert currencies["INR"]["recorded_paid_value_cents"] == 141600
+    assert currencies["INR"]["recorded_paid_roas"] == 7.08
+    assert currencies["USD"]["recorded_paid_value_cents"] == 0
+    assert currencies["INR"]["ctr_pct"] == 12
+    assert client.get("/advertising/funnel", headers=headers).json()["funnel"]["impressions"] == 200
+    previous = client.get("/advertising/reports/campaigns", headers=headers, params={"end": "2020-01-01"}).json()
+    assert previous["totals"]["impressions"] == 0
+    assert previous["totals"]["won_customers"] == 0
 
 
 # ------------------------------ tenant isolation --------------------------
@@ -705,7 +754,9 @@ def test_meta_webhook_unmapped_form_auto_created(client, monkeypatch):
     assert auto_form["provider"] == "meta"
 
 
-def test_webhook_simulator_endpoint(client):
+def test_webhook_simulator_endpoint(client, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "allow_provider_simulation", True)
     owner = register(client, "sim-user@tenant.com", "Simulator Org")
 
     # Simulate Google Ads lead form
@@ -752,3 +803,6 @@ def test_webhook_simulator_endpoint(client):
     lead_m = client.get(f"/crm/leads/{data_m['lead_id']}", headers=auth(owner["access_token"])).json()
     assert lead_m["email"] == "deepa@globalretail.co"
     assert lead_m["company_name"] == "Global Retail India"
+    monkeypatch.setattr(settings, "environment", "production")
+    blocked = client.post("/advertising/simulate-webhook", headers=auth(owner["access_token"]), json={"provider": "meta"})
+    assert blocked.status_code == 503

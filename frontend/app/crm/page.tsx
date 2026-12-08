@@ -67,6 +67,7 @@ interface PipelineMetrics {
 interface Task {
  id: string;
  title: string;
+ description: string | null;
  status: string;
  priority: string;
  due_at: string | null;
@@ -123,6 +124,8 @@ export default function CrmPage() {
  const [summary, setSummary] = useState<Summary | null>(null);
  const [metrics, setMetrics] = useState<PipelineMetrics | null>(null);
  const [tasks, setTasks] = useState<Task[]>([]);
+ const [linkedTask, setLinkedTask] = useState(false);
+ const [taskLoadFailed, setTaskLoadFailed] = useState(false);
  const [leads, setLeads] = useState<CrmLead[]>([]);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState<string | null>(null);
@@ -217,11 +220,14 @@ export default function CrmPage() {
 
  const loadBoard = async (id: string) => {
  if (!id) return;
+ const taskId = new URLSearchParams(window.location.search).get("task");
+ setLinkedTask(Boolean(taskId));
+ const taskQuery = taskId ? `task_id=${encodeURIComponent(taskId)}` : "status=open&limit=25";
  const [oppsRes, summaryRes, metricsRes, tasksRes, leadsRes, forecastRes, risksRes, perfRes] = await Promise.all([
  fetchWithAuth(`${API_BASE}/crm/opportunities?pipeline_id=${id}&limit=300`),
  fetchWithAuth(`${API_BASE}/crm/summary`),
  fetchWithAuth(`${API_BASE}/crm/pipeline-summary?pipeline_id=${id}`),
- fetchWithAuth(`${API_BASE}/crm/tasks?status=open&limit=25`),
+ fetchWithAuth(`${API_BASE}/crm/tasks?${taskQuery}`),
  fetchWithAuth(`${API_BASE}/crm/leads?limit=200`),
  fetchWithAuth(`${API_BASE}/crm/forecast`),
  fetchWithAuth(`${API_BASE}/crm/deal-risks`),
@@ -230,7 +236,8 @@ export default function CrmPage() {
  if (oppsRes.ok) setOpportunities(await oppsRes.json());
  if (summaryRes.ok) setSummary(await summaryRes.json());
  if (metricsRes.ok) setMetrics(await metricsRes.json());
- if (tasksRes.ok) setTasks(await tasksRes.json());
+ setTaskLoadFailed(!tasksRes.ok);
+ setTasks(tasksRes.ok ? await tasksRes.json() : []);
  if (leadsRes.ok) setLeads(await leadsRes.json());
  if (forecastRes.ok) setForecast(await forecastRes.json());
  if (risksRes.ok) {
@@ -628,9 +635,10 @@ export default function CrmPage() {
  )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
-        <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
-          <h2 style={{ margin: "0 0 12px 0", fontSize: 15, fontWeight: 700, color: "#1e293b" }}>Open tasks</h2>
-          <form onSubmit={addTask} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <div id="open-tasks" tabIndex={-1} style={{ scrollMarginTop: 88, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+          <h2 style={{ margin: "0 0 12px 0", fontSize: 15, fontWeight: 700, color: "#1e293b" }}>{linkedTask ? "Linked follow-up" : "Open tasks"}</h2>
+          {linkedTask && <a href="/crm#open-tasks" style={{ fontSize: 13, color: "#4f46e5", display: "inline-block", marginBottom: 12 }}>View all open tasks</a>}
+          {!linkedTask && <form onSubmit={addTask} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             <input
  value={newTask}
  onChange={(event) => setNewTask(event.target.value)}
@@ -641,24 +649,25 @@ export default function CrmPage() {
             <button type="submit" disabled={!canWrite} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: canWrite ? "#4f46e5" : "#e2e8f0", color: canWrite ? "#fff" : "#64748b", fontSize: 13, fontWeight: 600, cursor: canWrite ? "pointer" : "default" }}>
  Add
             </button>
-          </form>
+          </form>}
           <div style={{ display: "grid", gap: 8 }}>
  {tasks.map((task) => (
               <div key={task.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, borderBottom: "1px solid #f1f5f9", paddingBottom: 8 }}>
                 <div>
                   <div style={{ fontSize: 13, color: "#0f172a", fontWeight: 600 }}>{task.title}</div>
                   <div style={{ fontSize: 11, color: "#94a3b8" }}>
- {task.priority} priority · due {shortDate(task.due_at)}
+ {linkedTask ? (task.status === "done" ? "Completed" : task.status === "cancelled" ? "Cancelled" : "Open") : `${task.priority} priority · due ${shortDate(task.due_at)}`}
                   </div>
+                  {linkedTask && task.description && <p style={{ color: "#475569", fontSize: 13, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{task.description}</p>}
                 </div>
- {canWrite && (
+ {canWrite && task.status === "open" && (
                   <button onClick={() => completeTask(task)} style={{ padding: "5px 10px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", color: "#334155", fontWeight: 600, fontSize: 11, cursor: "pointer" }}>
  Done
                   </button>
  )}
               </div>
  ))}
- {!tasks.length && <div style={{ fontSize: 12, color: "#94a3b8" }}>No open tasks.</div>}
+ {!tasks.length && <div role="status" style={{ fontSize: 12, color: "#64748b" }}>{taskLoadFailed ? "Could not load tasks." : loading ? "Loading tasks…" : linkedTask ? "This follow-up is unavailable." : "No open tasks."}</div>}
           </div>
         </div>
 

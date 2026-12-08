@@ -10,6 +10,7 @@ import EmailComposerModal from "../../../components/email-composer-modal";
 import UiIcon from "../../../components/ui-icon";
 import { fetchOpportunities, type OpportunitySignalItem } from "../../../lib/market-intelligence";
 import { getApiBase } from "../../../lib/api-config";
+import { useAuth } from "../../../lib/auth-context";
 
 const API = getApiBase();
 type Contact = {
@@ -62,6 +63,7 @@ function date(value: string | null) {
 
 export default function LeadProfilePage() {
  const params = useParams<{ id: string }>();
+ const { fetchWithAuth } = useAuth();
  const [profile, setProfile] = useState<Profile | null>(null);
  const [error, setError] = useState("");
  const [contactName, setContactName] = useState("");
@@ -85,16 +87,53 @@ export default function LeadProfilePage() {
  const [resyncingFinancials, setResyncingFinancials] = useState(false);
  const [resyncNotice, setResyncNotice] = useState("");
  const [selectedDocModal, setSelectedDocModal] = useState<any>(null);
+ const [reviewSaving, setReviewSaving] = useState(false);
+ const [reviewError, setReviewError] = useState("");
+
+ const approveDocument = async (event: React.FormEvent<HTMLFormElement>) => {
+   event.preventDefault();
+   if (!selectedDocModal || reviewSaving) return;
+   const raw = new FormData(event.currentTarget);
+   const values: Record<string, string | number | null> = {};
+   for (const field of ["total_amount", "outstanding_amount", "tax_amount", "invoice_number", "gstin", "pan"]) {
+     if (!raw.has(field)) continue;
+     const value = String(raw.get(field)).trim();
+     values[field] = field.endsWith("_amount") ? (value === "" ? null : Number(value)) : value;
+   }
+   setReviewSaving(true);
+   setReviewError("");
+   try {
+     const response = await fetchWithAuth(`${API}/api/ocr/documents/${encodeURIComponent(selectedDocModal.id)}/approve-review`, {
+       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ extracted_data: values }),
+     });
+     if (!response.ok) {
+       const result = await response.json().catch(() => ({}));
+       setReviewError(typeof result.detail === "string" ? result.detail : "Could not approve this document.");
+       return;
+     }
+     setSelectedDocModal(null);
+     setOcrResult(null);
+     setResyncNotice("Document reviewed and saved.");
+     loadOcrDocs();
+     loadFinancialSummary();
+     reloadProfile();
+   } catch {
+     setReviewError("Could not approve this document.");
+   } finally {
+     setReviewSaving(false);
+   }
+ };
+
 
  const loadOcrDocs = () => {
- fetch(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/documents`)
+ fetchWithAuth(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/documents`)
  .then((res) => (res.ok ? res.json() : []))
  .then((data) => setOcrDocs(data || []))
  .catch(() => {});
  };
 
  const loadFinancialSummary = () => {
- fetch(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/financial-summary`)
+ fetchWithAuth(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/financial-summary`)
  .then((res) => (res.ok ? res.json() : null))
  .then((data) => {
  if (data) setFinancialSummary(data);
@@ -118,7 +157,7 @@ export default function LeadProfilePage() {
  }
 
  try {
- const res = await fetch(`${API}/api/ocr/scan-batch`, {
+ const res = await fetchWithAuth(`${API}/api/ocr/scan-batch`, {
  method: "POST",
  body: formData,
  });
@@ -145,12 +184,12 @@ export default function LeadProfilePage() {
  setResyncingFinancials(true);
  setResyncNotice("");
  try {
- const res = await fetch(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/resync`, {
+ const res = await fetchWithAuth(`${API}/api/ocr/lead/${encodeURIComponent(params.id)}/resync`, {
  method: "POST",
  });
  if (res.ok) {
  const data = await res.json();
- setResyncNotice("Autonomous agent successfully updated lead financials!");
+ setResyncNotice("Reviewed invoice totals refreshed.");
  loadFinancialSummary();
  loadOcrDocs();
  reloadProfile();
@@ -461,7 +500,7 @@ export default function LeadProfilePage() {
  background: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "#dc2626" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "#d97706" : "#16a34a",
  color: "#ffffff"
  }}>
- {((financialSummary?.financial_health || lead.extra?.sme_financial_health) || "healthy_settled").replace(/_/g, " ").toUpperCase()}
+ {((financialSummary?.financial_health || lead.extra?.sme_financial_health) || "awaiting_review").replace(/_/g, " ").toUpperCase()}
               </span>
             </div>
             <div style={{ fontSize: 13, color: "#334155", display: "flex", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
@@ -774,13 +813,13 @@ export default function LeadProfilePage() {
  {financialSummary?.total_invoiced || profile.lead.revenue || profile.lead.extra?.total_invoiced || "₹ 0.00"}
             </div>
             <small style={{ color: "#4f46e5", fontWeight: 600, fontSize: 11.5, display: "block", marginTop: 3 }}>
- Auto-synced to Lead Revenue
+ From reviewed invoice records
             </small>
           </div>
 
  {/* Card 3: Tax & Identifiers */}
           <div style={{ padding: "14px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10 }}>
-            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>VERIFIED TAX COMPLIANCE</small>
+            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>TAX IDENTIFIERS</small>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginTop: 4 }}>
  GSTIN: <code style={{ color: "#166534", fontWeight: 800 }}>{financialSummary?.gstin || profile.lead.extra?.gstin || "Pending Scan"}</code>
             </div>
@@ -801,11 +840,11 @@ export default function LeadProfilePage() {
  background: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#fee2e2" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#fef3c7" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "#dbeafe" : "#dcfce7",
  color: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#991b1b" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#92400e" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "#1e40af" : "#166534",
  }}>
- {((financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) || "healthy_settled").replace(/_/g, " ").toUpperCase()}
+ {((financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) || "awaiting_review").replace(/_/g, " ").toUpperCase()}
               </span>
             </div>
             <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>
- {ocrDocs.length} attachment{ocrDocs.length === 1 ? "" : "s"} audited
+ {ocrDocs.length} attachment{ocrDocs.length === 1 ? "" : "s"}
             </div>
           </div>
         </div>
@@ -822,10 +861,10 @@ export default function LeadProfilePage() {
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="send" size={16} /></span>
-                <strong style={{ fontSize: 14, color: "#0f172a" }}>Batch Multi-Document &amp; Invoice Ingestion</strong>
+                <strong style={{ fontSize: 14, color: "#0f172a" }}>Upload financial documents</strong>
               </div>
               <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
- Select single or multiple files (.pdf, .png, .jpg, .jpeg, .tiff, .bmp, .webp). Tesseract OCR runs across all pages, parses Indian GSTIN, invoice amounts, and syncs lead financials.
+ Select single or multiple files (.pdf, .png, .jpg, .jpeg, .tiff, .bmp, .webp). Review extracted values before using invoices in the customer ledger.
               </p>
             </div>
 
@@ -884,10 +923,10 @@ export default function LeadProfilePage() {
  {ocrResult && (
             <div style={{ marginTop: 14, padding: "12px 16px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, fontSize: 12.5, color: "#166534" }}>
               <div style={{ fontWeight: 800, marginBottom: 4 }}>
- Ingestion Complete: {ocrResult.processed_count || 1} document(s) parsed via Tesseract OCR
+ {ocrResult.processed_count ?? 0} document(s) saved for review
               </div>
               <div style={{ fontSize: 12, color: "#15803d" }}>
- Lead revenue, outstanding balance, and GSTIN/PAN records were automatically synchronized.
+ Review invoice amounts before they are included in financial totals.
               </div>
             </div>
  )}
@@ -900,13 +939,13 @@ export default function LeadProfilePage() {
  Attached SME Documents &amp; Invoices Ledger ({ocrDocs.length})
             </h4>
             <span style={{ fontSize: 11.5, color: "#64748b" }}>
- Autonomous ledger extraction with multi-format OCR
+ Review extracted document details
             </span>
           </div>
 
  {ocrDocs.length === 0 ? (
             <div style={{ padding: 28, textAlign: "center", color: "#94a3b8", fontSize: 13, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
- No invoices or financial attachments scanned yet for this company. Upload documents above to begin autonomous ledger tracking.
+ No invoices or financial attachments scanned yet for this company. Upload a document to start a review.
             </div>
  ) : (
             <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 }}>
@@ -920,7 +959,7 @@ export default function LeadProfilePage() {
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Total Invoiced</th>
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Outstanding</th>
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Status</th>
-                    <th style={{ padding: "10px 14px", fontWeight: 700 }}>Confidence</th>
+                    <th style={{ padding: "10px 14px", fontWeight: 700 }}>Review</th>
                     <th style={{ padding: "10px 14px", fontWeight: 700, textAlign: "right" }}>Action</th>
                   </tr>
                 </thead>
@@ -928,7 +967,7 @@ export default function LeadProfilePage() {
  {ocrDocs.map((doc: any) => {
  const data = doc.extracted_data || {};
  const isOverdue = data.is_overdue || false;
- const paymentStatus = data.payment_status || "unpaid";
+ const paymentStatus = doc.status === "needs_review" ? "Needs review" : (data.payment_status || "reviewed");
  return (
                       <tr key={doc.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                         <td style={{ padding: "10px 14px" }}>
@@ -970,12 +1009,12 @@ export default function LeadProfilePage() {
                           </span>
                         </td>
                         <td style={{ padding: "10px 14px", color: "#166534", fontWeight: 600 }}>
- ✓ {((doc.confidence_score || 0.95) * 100).toFixed(0)}%
+ ✓ {doc.status === "needs_review" ? "Pending" : "Reviewed"}
                         </td>
                         <td style={{ padding: "10px 14px", textAlign: "right" }}>
                           <button
  type="button"
- onClick={() => setSelectedDocModal(doc)}
+ onClick={() => { setReviewError(""); setSelectedDocModal(doc); }}
  style={{
  padding: "4px 8px",
  fontSize: 11.5,
@@ -1166,7 +1205,7 @@ export default function LeadProfilePage() {
                 </span>
               </div>
               <small style={{ color: "#64748b", display: "block", marginTop: 4 }}>
- Scanned &amp; Extracted on {new Date(selectedDocModal.created_at).toLocaleString()} · OCR Confidence: {((selectedDocModal.confidence_score || 0.95) * 100).toFixed(0)}%
+ Scanned &amp; Extracted on {new Date(selectedDocModal.created_at).toLocaleString()} · {selectedDocModal.status === "needs_review" ? "Needs review" : "Reviewed"}
               </small>
             </div>
             <button
@@ -1188,6 +1227,25 @@ export default function LeadProfilePage() {
             </button>
           </div>
 
+          {selectedDocModal.status === "needs_review" && (
+            <form key={selectedDocModal.id} onSubmit={approveDocument} style={{ marginBottom: 20, padding: 16, border: "1px solid #dbe5f5", borderRadius: 10, background: "#f5f9ff" }}>
+              <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Review extracted values</h3>
+              <p style={{ color: "#475569", fontSize: 13 }}>Compare these fields with the original document. Approved invoices contribute to the customer ledger.</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 155px), 1fr))", gap: 10 }}>
+                {([["invoice_number", "Invoice number"], ["total_amount", "Invoice total"], ["outstanding_amount", "Outstanding"], ["tax_amount", "Tax"], ["gstin", "GSTIN"], ["pan", "PAN"]] as const).map(([name, label]) => (
+                  <label key={name}>{label}
+                    <input name={name} type={name.endsWith("_amount") ? "number" : "text"}
+                      min={name.endsWith("_amount") ? "0" : undefined} step={name.endsWith("_amount") ? "0.01" : undefined}
+                      required={name === "total_amount" && selectedDocModal.document_type === "invoice"}
+                      defaultValue={selectedDocModal.extracted_data?.[name] ?? ""}
+                    />
+                  </label>
+                ))}
+              </div>
+              <button disabled={reviewSaving} type="submit" style={{ marginTop: 12 }}>{reviewSaving ? "Saving…" : "Approve document"}</button>
+              {reviewError && <p role="alert" style={{ color: "#b91c1c" }}>{reviewError}</p>}
+            </form>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 20 }}>
  {/* Extracted Structured Data */}
             <div style={{ background: "#f8fafc", padding: 16, borderRadius: 8, border: "1px solid #e2e8f0" }}>

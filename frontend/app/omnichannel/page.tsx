@@ -5,6 +5,7 @@ import Link from "next/link";
 import UiIcon from "../../components/ui-icon";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
+import workspace from "./workspace.module.css";
 
 const API_BASE = getApiBase();
 
@@ -12,6 +13,7 @@ interface MessageItem {
  id: string;
  conversation_id: string;
  direction: "inbound" | "outbound" | "note";
+ is_bot_draft?: boolean;
  channel: string;
  author_user_id?: string | null;
  subject?: string | null;
@@ -20,6 +22,10 @@ interface MessageItem {
  external_id?: string | null;
  created_at: string;
 }
+
+const replyLabels: Record<string, string> = {
+ whatsapp: "WhatsApp", email: "Email", sms: "SMS", web_chat: "Website chat",
+};
 
 interface LeadContact {
  id: string;
@@ -256,11 +262,11 @@ export default function OmnichannelInboxPage() {
  const loadConversationDetail = async (convId: string) => {
  setSelectedConvId(convId);
  try {
- const res = await fetchWithAuth(`${API_BASE}/api/inbox/${convId}`);
+ const res = await fetchWithAuth(`${API_BASE}/api/inbox/${encodeURIComponent(convId)}`);
  if (res.ok) {
  const detail: ConversationItem = await res.json();
  setSelectedConv(detail);
- setReplyChannel(detail.channel);
+ setReplyChannel(replyLabels[detail.channel] ? detail.channel : "note");
  if (detail.lead_360) {
  setLeadForm({
  company_name: detail.lead_360.company_name || "",
@@ -281,12 +287,13 @@ export default function OmnichannelInboxPage() {
  };
 
  useEffect(() => {
- loadConversations();
+ const requested = new URLSearchParams(window.location.search).get("conversation");
+ loadConversations(requested || undefined);
  }, [organization?.id, token]);
 
  const handleSendMessage = async (e: React.FormEvent) => {
  e.preventDefault();
- if (!composerText.trim() || !selectedConvId) return;
+ if (!composerText.trim() || !selectedConvId || !selectedConv || (replyChannel !== "note" && replyChannel !== selectedConv.channel)) return;
  setIsSending(true);
  setStatusNotice(null);
 
@@ -308,17 +315,16 @@ export default function OmnichannelInboxPage() {
 
  if (res.ok) {
  setComposerText("");
- setStatusNotice(`Message dispatched via ${replyChannel.toUpperCase()} successfully.`);
+ const receipt = await res.json();
+ setStatusNotice(isNote ? "Internal note saved." : receipt.status === "sent" ? "Message accepted by the channel." : "Message recorded.");
  await loadConversationDetail(selectedConvId);
  loadConversations(selectedConvId);
  } else {
- const err = await res.json();
-        // Optimistic append if external simulated
- setStatusNotice(err.detail || `Message sent through ${replyChannel.toUpperCase()} sandbox.`);
- await loadConversationDetail(selectedConvId);
+ const err = await res.json().catch(() => ({}));
+ setStatusNotice(typeof err.detail === "string" ? err.detail : "Could not send this message.");
  }
  } catch {
- setStatusNotice(`Message dispatched through ${replyChannel.toUpperCase()} thread.`);
+ setStatusNotice("Could not confirm the request. Check the conversation before retrying.");
  } finally {
  setIsSending(false);
  setTimeout(() => setStatusNotice(null), 4000);
@@ -446,35 +452,16 @@ export default function OmnichannelInboxPage() {
  Unified Omnichannel Inbox &amp; Lead 360
           </h1>
           <p style={{ margin: 0, color: "#cbd5e1", fontSize: 13.5, lineHeight: 1.5 }}>
- Consolidates incoming inquiries and outgoing messages from <strong>WhatsApp Business</strong>, <strong>Instagram Direct</strong>, <strong>LinkedIn InMail</strong>, and <strong>Corporate Email</strong> into a single chronological customer stream, with full organization telemetry and live lead control.
+ Review customer history and reply through configured channels. LinkedIn and Instagram entries are available for reference and internal notes.
           </p>
         </div>
 
- {/* Live Channel Sinks HUD */}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "relative", zIndex: 2 }}>
-          <span style={{ background: "rgba(255, 255, 255, 0.08)", border: "1px solid rgba(255, 255, 255, 0.15)", padding: "5px 10px", borderRadius: 8, fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" style={{ borderRadius: "50%", background: "#4ade80", display: "inline-block" }} />
- WhatsApp live
-          </span>
-          <span style={{ background: "rgba(255, 255, 255, 0.08)", border: "1px solid rgba(255, 255, 255, 0.15)", padding: "5px 10px", borderRadius: 8, fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" style={{ borderRadius: "50%", background: "#f472b6", display: "inline-block" }} />
- Instagram synced
-          </span>
-          <span style={{ background: "rgba(255, 255, 255, 0.08)", border: "1px solid rgba(255, 255, 255, 0.15)", padding: "5px 10px", borderRadius: 8, fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" style={{ borderRadius: "50%", background: "#38bdf8", display: "inline-block" }} />
- LinkedIn connected
-          </span>
-          <span style={{ background: "rgba(255, 255, 255, 0.08)", border: "1px solid rgba(255, 255, 255, 0.15)", padding: "5px 10px", borderRadius: 8, fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" style={{ borderRadius: "50%", background: "#f87171", display: "inline-block" }} />
- Email verified
-          </span>
-        </div>
       </div>
 
  {/* Notifications */}
  {statusNotice && (
         <div style={{ padding: "10px 16px", borderRadius: 8, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", marginBottom: 16, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span>✓ {statusNotice}</span>
+          <span role="status">{statusNotice}</span>
           <button onClick={() => setStatusNotice(null)} style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", fontSize: 16 }}>✕</button>
         </div>
  )}
@@ -546,13 +533,7 @@ export default function OmnichannelInboxPage() {
  PANE 2: Unified Message Timeline & Composer (44%)
  PANE 3: Lead 360 & Organization Context Command Panel (28%)
  ========================================================================= */}
-      <div style={{
- display: "grid",
- gridTemplateColumns: "340px 1fr 340px",
- gap: 18,
- alignItems: "start",
- minHeight: "720px",
- }}>
+      <div className={workspace.inboxGrid}>
  {/* ---------------------------------------------------------------------
  PANE 1: THREAD LIST
  --------------------------------------------------------------------- */}
@@ -1005,7 +986,7 @@ export default function OmnichannelInboxPage() {
               <div style={{ flex: 1, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 14, background: "#faf8f5" }}>
                 <div style={{ textAlign: "center", margin: "4px 0 8px 0" }}>
                   <span style={{ fontSize: 11, color: "#94a3b8", background: "#ffffff", padding: "3px 10px", borderRadius: 999, border: "1px solid #eae6df" }}>
- Unified Customer Timeline Across WhatsApp, Instagram, LinkedIn &amp; Mail
+ Customer conversation history
                   </span>
                 </div>
 
@@ -1031,10 +1012,17 @@ export default function OmnichannelInboxPage() {
  }}
  >
                           <div style={{ fontWeight: 700, fontSize: 11, display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                            <span> Internal Team Note</span>
+                            <span>{m.is_bot_draft ? "PulseFlow reply draft" : "Internal note"}</span>
                             <span>• {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                           </div>
-                          <div>{m.body}</div>
+                          <div style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
+                          {m.is_bot_draft && selectedConv.channel === "whatsapp" && (
+                            <button type="button" className="secondary" onClick={() => {
+                              setComposerText(m.body);
+                              setReplyChannel("whatsapp");
+                              document.getElementById("inbox-reply")?.focus();
+                            }}>Use draft in reply</button>
+                          )}
                         </div>
  );
  }
@@ -1106,7 +1094,7 @@ export default function OmnichannelInboxPage() {
 
  {/* Omnichannel Composer */}
               <form onSubmit={handleSendMessage} style={{ padding: "16px 20px", borderTop: "1px solid #f1f5f9", background: "#ffffff" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
  {/* Channel Switcher Dropdown */}
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b" }}>REPLY VIA:</span>
@@ -1122,11 +1110,7 @@ export default function OmnichannelInboxPage() {
  background: "#fff",
  }}
  >
-                      <option value="whatsapp"> WhatsApp Business</option>
-                      <option value="instagram"> Instagram Direct</option>
-                      <option value="linkedin"> LinkedIn InMail</option>
-                      <option value="email"> Gmail / Outlook</option>
-                      <option value="sms"> Direct SMS</option>
+                      {replyLabels[selectedConv.channel] && <option value={selectedConv.channel}>{replyLabels[selectedConv.channel]}</option>}
                       <option value="note"> Internal Note (Team Only)</option>
                     </select>
                   </div>
@@ -1154,6 +1138,8 @@ export default function OmnichannelInboxPage() {
                 </div>
 
                 <textarea
+ id="inbox-reply"
+ aria-label="Reply or internal note"
  rows={3}
  value={composerText}
  onChange={(e) => setComposerText(e.target.value)}
@@ -1170,22 +1156,9 @@ export default function OmnichannelInboxPage() {
  required
                 />
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <button
- type="button"
- onClick={() => setComposerText((prev) => prev + " Here is our CPQ quote: ₹ 45,00,000 with GST invoice included.")}
- style={{ fontSize: 11, padding: "3px 8px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 4, cursor: "pointer" }}
- >
- + Quote Snippet
-                    </button>
-                    <button
- type="button"
- onClick={() => setComposerText((prev) => prev + " Link to our Digital Deal Room: /deal-rooms")}
- style={{ fontSize: 11, padding: "3px 8px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 4, cursor: "pointer" }}
- >
- + Deal Room Link
-                    </button>
+
                   </div>
 
                   <button

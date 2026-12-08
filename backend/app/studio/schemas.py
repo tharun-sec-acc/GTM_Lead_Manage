@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # -----------------------------------------------------------------------------
@@ -37,6 +37,11 @@ class WhatsAppTemplateUpdate(BaseModel):
     buttons: Optional[List[WhatsAppButton]] = None
 
 
+class WhatsAppTemplateSubmission(BaseModel):
+    body_examples: list[str] = Field(default_factory=list, max_length=30)
+    header_example: str | None = Field(default=None, max_length=100)
+
+
 class WhatsAppTemplateResponse(BaseModel):
     id: str
     organization_id: str
@@ -55,6 +60,17 @@ class WhatsAppTemplateResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+    @model_validator(mode="after")
+    def hide_simulated_approval(self):
+        if not self.meta_template_id or not (
+            self.meta_template_id.isascii() and self.meta_template_id.isdecimal()
+        ):
+            self.meta_status = "draft"
+            self.meta_template_id = None
+            self.quality_rating = "UNKNOWN"
+        return self
 
 
 # -----------------------------------------------------------------------------
@@ -109,10 +125,34 @@ class CustomEmailTemplateResponse(BaseModel):
 
 class BotFlowNode(BaseModel):
     id: str
-    type: Literal["trigger", "message", "question", "condition", "ai_agent", "handoff", "booking", "webhook"]
+    type: Literal["trigger", "message", "question", "condition", "switch", "ai_agent", "handoff", "booking", "webhook"]
     title: str
     data: Dict[str, Any]
     next_node_id: Optional[str] = None
+
+
+def _validate_bot_links(nodes: list[BotFlowNode]) -> list[BotFlowNode]:
+    ids = {node.id for node in nodes}
+    if len(ids) != len(nodes) or any(not node.id.strip() or not node.title.strip() for node in nodes):
+        raise ValueError("Every step needs a unique ID and a name.")
+    for node in nodes:
+        targets = [node.next_node_id]
+        if node.type in {"condition", "switch"}:
+            branches = node.data.get("branches") or []
+            if not isinstance(branches, list) or any(not isinstance(branch, dict) for branch in branches):
+                raise ValueError("Branches must be a list of rules.")
+            if any(not branch.get("next_node_id") for branch in branches):
+                raise ValueError(f"Choose a step for each branch on {node.title}.")
+            targets.extend(branch.get("next_node_id") for branch in branches)
+            targets.append(node.data.get("default_node_id"))
+        if any(target is not None and (not isinstance(target, str) or target not in ids) for target in targets):
+            raise ValueError(f"A link from {node.title} points to a missing step.")
+        if node.type == "question":
+            field = node.data.get("save_to_field", "notes")
+            options = node.data.get("options") or []
+            if not isinstance(field, str) or not isinstance(options, list):
+                raise ValueError(f"Check the answer field and options on {node.title}.")
+    return nodes
 
 
 class PulseBotFlowCreate(BaseModel):
@@ -120,8 +160,13 @@ class PulseBotFlowCreate(BaseModel):
     trigger_keyword: str
     trigger_type: str = "keyword"
     description: Optional[str] = None
-    nodes: List[BotFlowNode] = Field(default_factory=list)
+    nodes: List[BotFlowNode] = Field(default_factory=list, max_length=100)
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def validate_links(self):
+        _validate_bot_links(self.nodes)
+        return self
 
 
 class PulseBotFlowUpdate(BaseModel):
@@ -129,8 +174,14 @@ class PulseBotFlowUpdate(BaseModel):
     trigger_keyword: Optional[str] = None
     trigger_type: Optional[str] = None
     description: Optional[str] = None
-    nodes: Optional[List[BotFlowNode]] = None
+    nodes: Optional[List[BotFlowNode]] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def validate_links(self):
+        if self.nodes is not None:
+            _validate_bot_links(self.nodes)
+        return self
 
 
 class PulseBotFlowResponse(BaseModel):
@@ -156,8 +207,9 @@ class PulseBotFlowResponse(BaseModel):
 # -----------------------------------------------------------------------------
 
 class BotSimulationRequest(BaseModel):
-    message: str
+    message: str = Field(max_length=4000)
     session_state: Optional[Dict[str, Any]] = None
+    single_step: bool = False
     contact_name: Optional[str] = "Tharun JS"
     company_name: Optional[str] = "VRL Logistics Ltd"
 
@@ -168,6 +220,14 @@ class BotReplyItem(BaseModel):
     media_url: Optional[str] = None
 
 
+class BotTraceStep(BaseModel):
+    node_id: str
+    node_type: str
+    title: str
+    outcome: str
+    next_node_id: Optional[str] = None
+
+
 class BotSimulationResponse(BaseModel):
     replies: List[BotReplyItem]
     quick_replies: List[str] = Field(default_factory=list)
@@ -175,6 +235,8 @@ class BotSimulationResponse(BaseModel):
     captured_lead_fields: Dict[str, Any]
     is_human_handoff: bool = False
     action_logs: List[str] = Field(default_factory=list)
+    outcome: str = "completed"
+    trace: list[BotTraceStep] = Field(default_factory=list)
 
 
 # -----------------------------------------------------------------------------

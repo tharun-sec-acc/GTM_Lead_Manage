@@ -56,6 +56,10 @@ class WhatsAppTemplate(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
+    @property
+    def linked_to_meta(self) -> bool:
+        return bool(self.meta_template_id and self.meta_template_id.isascii() and self.meta_template_id.isdecimal())
+
 
 class CustomEmailTemplate(Base):
     """Visual drag & drop custom email template with block hierarchy."""

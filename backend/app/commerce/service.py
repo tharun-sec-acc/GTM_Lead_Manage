@@ -12,7 +12,7 @@ from app.config import settings
 from app.commerce.models import ProductCatalogItem, Quote, QuoteItem, ProposalContract, Invoice, PaymentLink
 from app.commerce.razorpay import RazorpayService
 from app.tenant_integrations.service import get_tenant_credential
-from app.crm.models import Activity
+from app.crm.models import Activity, Opportunity
 from app.commerce.schemas import (
     ProductCreate,
     QuoteCreate,
@@ -197,6 +197,14 @@ def list_invoices(db: Session, org_id: str) -> list[Invoice]:
 
 
 def create_invoice(db: Session, org_id: str, data: InvoiceCreate) -> Invoice:
+    if data.quote_id and not db.scalar(select(Quote.id).where(
+        Quote.id == data.quote_id, Quote.organization_id == org_id,
+    )):
+        raise HTTPException(404, "Quote not found.")
+    if data.deal_id and not db.scalar(select(Opportunity.id).where(
+        Opportunity.id == data.deal_id, Opportunity.organization_id == org_id,
+    )):
+        raise HTTPException(404, "Opportunity not found.")
     invoice_num = generate_number("INV")
     total_amount = data.amount + data.tax_amount
     invoice = Invoice(
@@ -456,7 +464,7 @@ def verify_razorpay_payment(
             raise HTTPException(409, "Invoice is already paid.")
         invoice.status = "paid"
         invoice.paid_at = datetime.now(timezone.utc)
-        invoice.payment_method = "razorpay"
+        invoice.payment_method = "razorpay" if rzp.is_configured else "razorpay_simulated"
         settled_amount = invoice.total_amount
 
         if invoice.quote_id:
@@ -703,9 +711,8 @@ def process_razorpay_webhook_event(
         raise HTTPException(400, "Razorpay webhook workspace mismatch.")
     creds = get_tenant_credential(db, tenant_org_id, "razorpay")
     webhook_secret = creds.get("webhook_secret", "")
-    if not RazorpayService(creds.get("key_id", ""), creds.get("key_secret", "")).verify_webhook_signature(
-        body_bytes, signature_header, webhook_secret,
-    ):
+    rzp = RazorpayService(creds.get("key_id", ""), creds.get("key_secret", ""))
+    if not rzp.verify_webhook_signature(body_bytes, signature_header, webhook_secret):
         raise HTTPException(400, "Invalid Razorpay webhook signature.")
 
     event_type = payload.get("event")
@@ -719,16 +726,17 @@ def process_razorpay_webhook_event(
         return {"received": True, "event": event_type, "status": "ignored"}
 
     payment_id = payment_entity.get("id")
-    if payment_entity.get("status") == "captured" and payment_id:
-        amount, currency = payment_entity.get("amount"), payment_entity.get("currency")
-    elif event_type == "order.paid" and order_entity.get("status") == "paid":
-        amount, currency = order_entity.get("amount_paid"), order_entity.get("currency")
-    else:
+    order_id = payment_entity.get("order_id")
+    if payment_entity.get("status") != "captured" or not payment_id or not order_id:
         return {"received": True, "event": event_type, "status": "ignored"}
-    if amount != round(float(invoice.total_amount) * 100) or currency != invoice.currency.upper():
-        raise HTTPException(409, "Razorpay payment amount or currency does not match the invoice.")
-
+    if not rzp.is_configured:
+        raise HTTPException(503, "A verified Razorpay workspace connection is required for settlement.")
     if invoice.status != "paid":
+        rzp.require_captured_payment(
+            order_id, payment_id,
+            {"org_id": tenant_org_id, "invoice_id": invoice.id, "type": "commerce"},
+            round(float(invoice.total_amount) * 100), invoice.currency or "INR",
+        )
         invoice.status = "paid"
         invoice.paid_at = datetime.now(timezone.utc)
         invoice.payment_method = "razorpay"

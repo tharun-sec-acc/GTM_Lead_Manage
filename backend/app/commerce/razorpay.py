@@ -58,11 +58,20 @@ class RazorpayService:
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(502, "Razorpay payment verification is unavailable.") from exc
         if (
-            payment_data.get("order_id") != order_id
+            not isinstance(order_data, dict)
+            or not isinstance(payment_data, dict)
+            or order_data.get("id") != order_id
+            or payment_data.get("id") != payment_id
+            or payment_data.get("order_id") != order_id
+            or order_data.get("amount") != amount
+            or order_data.get("currency") != currency.upper()
+            or order_data.get("status") != "paid"
             or payment_data.get("status") != "captured"
+            or payment_data.get("amount_refunded", 0) != 0
             or payment_data.get("amount") != amount
             or payment_data.get("currency") != currency.upper()
-            or any((order_data.get("notes") or {}).get(key) != value for key, value in notes.items())
+            or not isinstance(order_data.get("notes"), dict)
+            or any(order_data["notes"].get(key) != value for key, value in notes.items())
         ):
             raise HTTPException(409, "This captured payment does not match the requested purchase.")
 

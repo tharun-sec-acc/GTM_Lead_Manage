@@ -1,9 +1,9 @@
-from datetime import datetime, timezone, timedelta
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.crm.models import CrmTask
 from app.models import Lead
-from app.signals.models import AccountSignal, now
+from app.signals.models import AccountSignal
 from app.signals.schemas import SignalActionRequest, SignalCreate, SignalStats
 
 
@@ -16,7 +16,7 @@ def list_signals(
     limit: int = 50,
 ) -> list[dict]:
     query = select(AccountSignal, Lead.company_name).outerjoin(
-        Lead, AccountSignal.lead_id == Lead.id
+        Lead, and_(AccountSignal.lead_id == Lead.id, Lead.organization_id == org_id)
     ).where(AccountSignal.organization_id == org_id)
 
     if signal_type:
@@ -53,6 +53,23 @@ def list_signals(
 
 
 def create_signal(session: Session, org_id: str, payload: SignalCreate) -> AccountSignal:
+    lead = session.scalar(
+        select(Lead).where(Lead.id == payload.lead_id, Lead.organization_id == org_id).with_for_update()
+    )
+    if not lead:
+        raise LookupError("Company not found.")
+    if payload.source_url:
+        previous = session.scalar(
+            select(AccountSignal).where(
+                AccountSignal.organization_id == org_id,
+                AccountSignal.lead_id == lead.id,
+                AccountSignal.signal_type == payload.signal_type,
+                AccountSignal.source_url == payload.source_url,
+            ).order_by(AccountSignal.created_at).limit(1)
+        )
+        if previous:
+            return previous
+
     signal = AccountSignal(
         organization_id=org_id,
         lead_id=payload.lead_id,
@@ -62,7 +79,7 @@ def create_signal(session: Session, org_id: str, payload: SignalCreate) -> Accou
         source_url=payload.source_url,
         publisher=payload.publisher,
         confidence_score=payload.confidence_score,
-        metadata_payload=payload.metadata_payload,
+        metadata_payload={key: value for key, value in payload.metadata_payload.items() if key != "followup_task_id"},
         status="new",
     )
     session.add(signal)
@@ -72,29 +89,42 @@ def create_signal(session: Session, org_id: str, payload: SignalCreate) -> Accou
 
 
 def action_signal(
-    session: Session, org_id: str, signal_id: str, req: SignalActionRequest
+    session: Session, org_id: str, signal_id: str, req: SignalActionRequest, user_id: str
 ) -> AccountSignal | None:
     signal = session.scalar(
         select(AccountSignal).where(
             AccountSignal.id == signal_id, AccountSignal.organization_id == org_id
-        )
+        ).with_for_update()
     )
     if not signal:
         return None
+    if signal.action_taken == "CRM follow-up task created" and signal.metadata_payload.get("followup_task_id"):
+        return signal
+    if signal.status != "new":
+        raise ValueError("This signal has already been reviewed.")
 
-    if req.action_type == "resurrect_sequence":
-        signal.status = "resurrected"
-        signal.action_taken = "Enrolled in Closed-Lost Trigger Resurrection Sequence"
-    elif req.action_type == "launch_outreach":
-        signal.status = "actioned"
-        signal.action_taken = "Launched Evidence-Grounded Cold Sequence"
-    elif req.action_type == "notify_rep":
-        signal.status = "actioned"
-        signal.action_taken = "Notified Account Executive via Slack & Email"
-    else:
-        signal.status = "actioned"
-        signal.action_taken = req.notes or "Actioned"
+    lead = session.scalar(select(Lead).where(Lead.id == signal.lead_id, Lead.organization_id == org_id))
+    if not lead:
+        return None
 
+    details = [signal.description]
+    if signal.source_url:
+        details.append(f"Source: {signal.source_url}")
+    if req.notes:
+        details.append(req.notes)
+    task = CrmTask(
+        organization_id=org_id,
+        lead_id=lead.id,
+        title=f"Review signal: {signal.title}"[:300],
+        description="\n\n".join(details),
+        owner_id=user_id,
+        created_by_id=user_id,
+    )
+    session.add(task)
+    session.flush()
+    signal.status = "actioned"
+    signal.action_taken = "CRM follow-up task created"
+    signal.metadata_payload = {**signal.metadata_payload, "followup_task_id": task.id}
     session.commit()
     session.refresh(signal)
     return signal
@@ -104,10 +134,12 @@ def dismiss_signal(session: Session, org_id: str, signal_id: str) -> AccountSign
     signal = session.scalar(
         select(AccountSignal).where(
             AccountSignal.id == signal_id, AccountSignal.organization_id == org_id
-        )
+        ).with_for_update()
     )
-    if not signal:
-        return None
+    if not signal or signal.status == "dismissed":
+        return signal
+    if signal.status != "new":
+        raise ValueError("This signal has already been reviewed.")
     signal.status = "dismissed"
     session.commit()
     session.refresh(signal)
@@ -146,10 +178,18 @@ def get_signal_stats(session: Session, org_id: str) -> SignalStats:
         )
     ) or 0
 
+    followups = session.scalar(
+        select(func.count(AccountSignal.id)).where(
+            AccountSignal.organization_id == org_id,
+            AccountSignal.action_taken == "CRM follow-up task created",
+        )
+    ) or 0
+
     return SignalStats(
         total_signals=total,
         new_signals=new_count,
         resurrected_deals=resurrected,
+        followup_tasks=followups,
         leadership_triggers=leadership,
         filing_triggers=filings,
         competitor_triggers=competitor,

@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class CallInitiate(BaseModel):
@@ -36,6 +36,12 @@ class CallResponse(BaseModel):
     ended_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @model_validator(mode="after")
+    def hide_placeholder_audio(self):
+        if self.recording_url == f"/audio/recordings/call_{self.id}.mp3":
+            self.recording_url = self.transcript = self.ai_summary = self.sentiment = None
+        return self
 
 
 class TelephonySettingUpdate(BaseModel):

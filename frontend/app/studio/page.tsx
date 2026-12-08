@@ -6,6 +6,7 @@ import UiIcon from "../../components/ui-icon";
 import AICoBuilderModal from "../../components/ai-co-builder";
 import { getApiBase } from "../../lib/api-config";
 import { useAuth } from "../../lib/auth-context";
+import workspace from "./workspace.module.css";
 
 interface WhatsAppButton {
  type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER";
@@ -24,7 +25,7 @@ interface WhatsAppTemplate {
  body_text: string;
  footer_text?: string | null;
  buttons: WhatsAppButton[];
- meta_status: "draft" | "approved" | "in_review" | "rejected";
+ meta_status: string;
  meta_template_id?: string | null;
  quality_rating: string;
  created_at: string;
@@ -49,7 +50,7 @@ interface CustomEmailTemplate {
 
 interface BotNode {
  id: string;
- type: "trigger" | "message" | "question" | "condition" | "ai_agent" | "handoff" | "booking" | "webhook";
+ type: "trigger" | "message" | "question" | "condition" | "switch" | "ai_agent" | "handoff" | "booking" | "webhook";
  title: string;
  data: Record<string, any>;
  next_node_id?: string | null;
@@ -75,8 +76,150 @@ interface ChatMessage {
  time: string;
 }
 
+function NodeSettings({ node, nodes, update }: { node: BotNode; nodes: BotNode[]; update: (node: BotNode) => void }) {
+ const setField = (key: string, value: unknown) => update({ ...node, data: { ...node.data, [key]: value } });
+ const options = nodes.map(item => <option key={item.id} value={item.id}>{item.title}</option>);
+ const branches: { operator?: string; value?: string; next_node_id?: string }[] = node.data.branches || [];
+ const branching = node.type === "condition" || node.type === "switch";
+ const changeBranch = (index: number, edit: Partial<(typeof branches)[number]>) =>
+   setField("branches", branches.map((branch, position) => position === index ? { ...branch, ...edit } : branch));
+
+ return (
+   <details style={{ marginTop: 10 }}>
+     <summary>Edit step</summary>
+     <label>Step name<input value={node.title} onChange={event => update({ ...node, title: event.target.value })} /></label>
+     {["message", "handoff", "question", "booking"].includes(node.type) && (() => {
+       const key = node.type === "question" ? "question" : node.type === "booking" ? "calendar_link" : "message";
+       const label = node.type === "question" ? "Prompt" : node.type === "booking" ? "Booking link" : "Reply text";
+       return <label>{label}<textarea rows={2} value={node.data[key] || ""} onChange={event => setField(key, event.target.value)} /></label>;
+     })()}
+     {node.type === "question" && (
+       <>
+         <label>Answer format
+           <select value={node.data.input_type || "text"} onChange={event => setField("input_type", event.target.value)}>
+             <option value="text">Text</option><option value="email">Email address</option><option value="phone">International phone</option>
+             <option value="date">Date</option><option value="choice">One of the listed options</option>
+           </select>
+         </label>
+         <label>Save answer as<input value={node.data.save_to_field || ""} onChange={event => setField("save_to_field", event.target.value)} /></label>
+         <label>Reply options, separated by commas<input value={(node.data.options || []).join(",")} onChange={event => setField("options", event.target.value.split(","))} /></label>
+       </>
+     )}
+     {branching && (
+       <>
+         <label>Variable to check<input placeholder="Customer message if blank" value={node.data.field || ""} onChange={event => setField("field", event.target.value)} /></label>
+         {branches.map((branch, index) => (
+           <fieldset key={index} style={{ border: "1px solid #cbd5e1", margin: "12px 0", borderRadius: 8 }}>
+             <legend>Branch {index + 1}</legend>
+             <label>Match
+               <select value={branch.operator || "contains"} onChange={event => changeBranch(index, { operator: event.target.value })}>
+                 <option value="contains">Contains</option><option value="equals">Equals</option>
+                 <option value="is_set">Has a value</option><option value="is_empty">Is empty</option>
+               </select>
+             </label>
+             {!["is_set", "is_empty"].includes(branch.operator || "") && (
+               <label>Compare with<input value={branch.value || ""} onChange={event => changeBranch(index, { value: event.target.value })} /></label>
+             )}
+             <label>Go to
+               <select value={branch.next_node_id || ""} onChange={event => changeBranch(index, { next_node_id: event.target.value })}>
+                 <option value="">Select a step</option>{options}
+               </select>
+             </label>
+             <button type="button" className="secondary" onClick={() => setField("branches", branches.filter((_, position) => position !== index))}>Remove branch</button>
+           </fieldset>
+         ))}
+         <button type="button" className="secondary" onClick={() => setField("branches", [...branches, { operator: "equals", value: "", next_node_id: "" }])}>Add branch</button>
+       </>
+     )}
+     {node.type !== "handoff" && (
+       <label>{branching ? "Otherwise go to" : "Next step"}
+         <select value={(branching ? node.data.default_node_id : undefined) || node.next_node_id || ""} onChange={event => {
+           const target = event.target.value || null;
+           update({ ...node, next_node_id: target, data: branching ? { ...node.data, default_node_id: target } : node.data });
+         }}>
+           <option value="">End flow</option>{options}
+         </select>
+       </label>
+     )}
+   </details>
+ );
+}
+
+function InboxReplyDraft({ botId }: { botId: string }) {
+ const { fetchWithAuth, organization } = useAuth();
+ const [conversations, setConversations] = useState<{ id: string; lead_id: string | null; lead_name: string | null; subject: string | null }[]>([]);
+ const [conversationId, setConversationId] = useState("");
+ const [message, setMessage] = useState("");
+ const [feedback, setFeedback] = useState("");
+ const [submittedId, setSubmittedId] = useState("");
+ const [saving, setSaving] = useState(false);
+
+ useEffect(() => {
+   const controller = new AbortController();
+   setFeedback("Looking up WhatsApp conversations…");
+   void fetchWithAuth("/api/inbox?channel=whatsapp&status=open&limit=100", { signal: controller.signal })
+     .then(async response => {
+       if (!response.ok) throw new Error();
+       const items = (await response.json()) as typeof conversations;
+       if (controller.signal.aborted) return;
+       const linkedItems = items.filter(item => item.lead_id);
+       setConversations(linkedItems);
+       setFeedback(linkedItems.length ? "" : "There are no open WhatsApp conversations linked to accounts.");
+     })
+     .catch(() => { if (!controller.signal.aborted) setFeedback("Could not load WhatsApp conversations."); });
+   return () => controller.abort();
+ }, [organization?.id]);
+
+ async function addDraft(event: React.FormEvent<HTMLFormElement>) {
+   event.preventDefault();
+   if (!message.trim() || !conversationId) return;
+   setFeedback("");
+   setSubmittedId("");
+   setSaving(true);
+   try {
+     const response = await fetchWithAuth(
+       `/api/studio/bots/${botId}/prepare-reply?conversation_id=${encodeURIComponent(conversationId)}`,
+       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: message.trim() }) },
+     );
+     const data = await response.json().catch(() => ({}));
+     if (!response.ok) {
+       setFeedback(typeof data.detail === "string" ? data.detail : "Could not save the draft.");
+     } else if (data.note_id) {
+       setFeedback("Draft saved as an internal note.");
+       setSubmittedId(conversationId);
+       setMessage("");
+     } else {
+       setFeedback("This bot did not produce a reply to save.");
+     }
+   } catch {
+     setFeedback("Could not save the draft.");
+   } finally {
+     setSaving(false);
+   }
+ }
+
+ return (
+   <form onSubmit={addDraft} style={{ marginTop: 20, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+     <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>Prepare an inbox reply</h3>
+     <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>Save the bot’s draft as an internal note for your team to review.</p>
+     <label>WhatsApp conversation
+       <select required value={conversationId} onChange={event => setConversationId(event.target.value)}>
+         <option value="">Choose a conversation</option>
+         {conversations.map(item => <option key={item.id} value={item.id}>{item.lead_name || "Account"}{item.subject ? ` · ${item.subject}` : ""}</option>)}
+       </select>
+     </label>
+     <label>Customer message<textarea required maxLength={4000} rows={2} value={message} onChange={event => setMessage(event.target.value)} /></label>
+     <button type="submit" disabled={saving || !conversationId || !message.trim()}>{saving ? "Saving…" : "Save to inbox"}</button>
+     {feedback && <p role="status" style={{ marginBottom: 0 }}>{feedback}</p>}
+     {submittedId && <Link href={`/omnichannel?conversation=${encodeURIComponent(submittedId)}`}>Open the conversation</Link>}
+   </form>
+ );
+}
+
 function StudioContent() {
- const { fetchWithAuth } = useAuth();
+ const { fetchWithAuth, organization, user } = useAuth();
+ const canManageMeta = Boolean(user?.is_superadmin || ["owner", "admin", "manager"].includes(organization?.role || ""));
+ const canPrepareReply = canManageMeta || organization?.role === "rep";
  const [activeTab, setActiveTab] = useState<"whatsapp" | "email" | "bots" | "broadcast">("whatsapp");
 
   // Data States
@@ -89,7 +232,25 @@ function StudioContent() {
 
   // Selected for editing
  const [selectedWa, setSelectedWa] = useState<WhatsAppTemplate | null>(null);
+ const [bodyExamples, setBodyExamples] = useState<Record<number, string>>({});
+ const [headerExample, setHeaderExample] = useState("");
+ const [metaBusy, setMetaBusy] = useState(false);
+ const [metaNotice, setMetaNotice] = useState("");
+ const waLinked = Boolean(selectedWa?.meta_template_id);
+ const waSaved = Boolean(selectedWa && !selectedWa.id.startsWith("draft_") &&
+   JSON.stringify(selectedWa) === JSON.stringify(waTemplates.find(item => item.id === selectedWa.id)));
+ const bodyPlaceholderNumbers = Array.from(new Set(
+   Array.from((selectedWa?.body_text || "").matchAll(/\{\{([1-9][0-9]?)\}\}/g), match => Number(match[1]))
+ )).sort((a, b) => a - b);
+ useEffect(() => {
+   setBodyExamples({});
+   setHeaderExample("");
+   setMetaNotice("");
+ }, [selectedWa?.id, organization?.id]);
  const [selectedEmail, setSelectedEmail] = useState<CustomEmailTemplate | null>(null);
+ const [emailChecks, setEmailChecks] = useState<{ warnings: string[]; variables_detected: string[]; open_tracking_note: string } | null>(null);
+ const [checkingEmail, setCheckingEmail] = useState(false);
+ useEffect(() => setEmailChecks(null), [selectedEmail]);
  const [selectedBot, setSelectedBot] = useState<PulseBotFlow | null>(null);
 
   // Email Preview Device Mode
@@ -100,7 +261,9 @@ function StudioContent() {
  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
  const [userInput, setUserInput] = useState<string>("");
  const [botSessionState, setBotSessionState] = useState<Record<string, any>>({});
- const [actionLogs, setActionLogs] = useState<string[]>([]);
+ const [trace, setTrace] = useState<{ node_id: string; title: string; outcome: string; next_node_id?: string | null }[]>([]);
+ const [previewOutcome, setPreviewOutcome] = useState("");
+ const [singleStep, setSingleStep] = useState(false);
  const [quickReplies, setQuickReplies] = useState<string[]>([]);
  const [isSimulating, setIsSimulating] = useState<boolean>(false);
 
@@ -115,12 +278,6 @@ function StudioContent() {
  const [newBotName, setNewBotName] = useState<string>("");
  const [newBotKeyword, setNewBotKeyword] = useState<string>("");
  const [newBotDesc, setNewBotDesc] = useState<string>("");
-
-  // Broadcast campaign modal
- const [showBroadcastModal, setShowBroadcastModal] = useState<boolean>(false);
- const [broadcastSegment, setBroadcastSegment] = useState<string>("all_leads");
- const [broadcastChannel, setBroadcastChannel] = useState<"whatsapp" | "email">("whatsapp");
- const [broadcastSuccessNotice, setBroadcastSuccessNotice] = useState<string | null>(null);
 
   // AI Co-Pilot Modal
  const [showAiModal, setShowAiModal] = useState<boolean>(false);
@@ -175,17 +332,23 @@ function StudioContent() {
  ]);
  setQuickReplies([bot.trigger_keyword, "TALK TO SALES", "PRICING"]);
  setBotSessionState({});
- setActionLogs([`Attached flow '${bot.name}' (Trigger Keyword: ${bot.trigger_keyword})`]);
+ setTrace([]);
+ setPreviewOutcome("");
  };
 
  const handleSendSimulatedMessage = async (msgToSend?: string) => {
- const text = msgToSend || userInput.trim();
- if (!text || !selectedBot) return;
+ const text = msgToSend ?? userInput.trim();
+ if ((!text && msgToSend !== "") || !selectedBot || isSimulating) return;
+ const saved = bots.find(item => item.id === selectedBot.id);
+ if (!saved || JSON.stringify(saved.nodes) !== JSON.stringify(selectedBot.nodes)) {
+   setNotice("Save the flow before testing these steps.");
+   return;
+ }
 
  setUserInput("");
  const newChat: ChatMessage[] = [
  ...chatMessages,
- { sender: "user", text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) },
+ ...(text ? [{ sender: "user" as const, text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }] : []),
  ];
  setChatMessages(newChat);
  setIsSimulating(true);
@@ -197,6 +360,7 @@ function StudioContent() {
  body: JSON.stringify({
  message: text,
  session_state: botSessionState,
+ single_step: singleStep,
  contact_name: "Tharun JS",
  company_name: "Apex Logistics Ltd",
  }),
@@ -214,9 +378,10 @@ function StudioContent() {
  setChatMessages([...newChat, ...incomingMessages]);
  setQuickReplies(data.quick_replies || []);
  setBotSessionState(data.next_state || {});
- if (data.action_logs) {
- setActionLogs((prev) => [...prev, ...data.action_logs]);
- }
+ setTrace(data.trace || []);
+ setPreviewOutcome(data.outcome || "");
+ } else {
+ setNotice("Could not run the preview. Save the flow before testing.");
  }
  } catch {
  setChatMessages((prev) => [
@@ -250,8 +415,11 @@ function StudioContent() {
  isDraft ? [saved, ...prev.filter((t) => t.id !== selectedWa.id)] : prev.map((t) => (t.id === saved.id ? saved : t))
  );
  setSelectedWa(saved);
- setNotice(`<UiIcon name="check" size={12} /> WhatsApp template [${saved.name}] saved.`);
+ setNotice(`Saved ${saved.name}.`);
  setTimeout(() => setNotice(null), 5000);
+ } else {
+ const data = await res.json().catch(() => ({}));
+ setMetaNotice(typeof data.detail === "string" ? data.detail : "Could not save this template.");
  }
  } catch {
  setNotice("Failed to save WhatsApp template.");
@@ -260,19 +428,46 @@ function StudioContent() {
  }
  };
 
- const handleSubmitToMeta = async (id: string) => {
- try {
- const res = await fetchWithAuth(`/api/studio/whatsapp-templates/${id}/submit-meta`, { method: "POST" });
- if (res.ok) {
- const updated = await res.json();
- setWaTemplates((prev) => prev.map((t) => (t.id === id ? updated : t)));
- if (selectedWa?.id === id) setSelectedWa(updated);
- setNotice(` Template [${updated.name}] submitted and approved by Meta Cloud API!`);
- setTimeout(() => setNotice(null), 5000);
- }
- } catch {
- setNotice("Failed to submit to Meta API.");
- }
+ const runMetaOperation = async (template: WhatsAppTemplate, refresh: boolean) => {
+   setMetaBusy(true);
+   setMetaNotice("");
+   try {
+     const action = refresh ? "refresh-meta" : "submit-meta";
+     const res = await fetchWithAuth(`/api/studio/whatsapp-templates/${template.id}/${action}`, {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+       body: refresh ? undefined : JSON.stringify({
+         body_examples: bodyPlaceholderNumbers.map(number => bodyExamples[number] || ""),
+         header_example: headerExample || null,
+       }),
+     });
+     const data = await res.json().catch(() => ({}));
+     if (!res.ok) {
+       setMetaNotice(typeof data.detail === "string" ? data.detail : "Could not update the template’s Meta status.");
+       return;
+     }
+     setWaTemplates(previous => previous.map(item => item.id === data.id ? data : item));
+     setSelectedWa(previous => previous?.id === data.id ? data : previous);
+     setMetaNotice(refresh ? "Review status refreshed from Meta." : "Meta received the template. See its review status below.");
+   } catch {
+     setMetaNotice("Could not reach the template service.");
+   } finally {
+     setMetaBusy(false);
+   }
+ };
+
+ const checkEmail = async (template: CustomEmailTemplate) => {
+   setCheckingEmail(true);
+   setEmailChecks(null);
+   try {
+     const res = await fetchWithAuth(`/api/studio/email-templates/${template.id}/qa-check`, { method: "POST" });
+     if (!res.ok) throw new Error();
+     setEmailChecks(await res.json());
+   } catch {
+     setNotice("Could not check the saved email template.");
+   } finally {
+     setCheckingEmail(false);
+   }
  };
 
  const handleSaveEmailTemplate = async () => {
@@ -329,6 +524,9 @@ function StudioContent() {
  setSelectedBot(saved);
  setNotice(`<UiIcon name="check" size={12} /> PulseFlow bot [${saved.name}] saved.`);
  setTimeout(() => setNotice(null), 5000);
+ } else {
+ const error = await res.json().catch(() => ({}));
+ setNotice(typeof error.detail === "string" ? error.detail : "Check the step names and connections.");
  }
  } catch {
  setNotice("Failed to save bot flow.");
@@ -390,7 +588,7 @@ function StudioContent() {
  setNewBotName("");
  setNewBotKeyword("");
  setNewBotDesc("");
- setNotice(` PulseFlow Bot [${created.name}] created and online!`);
+ setNotice(` PulseFlow Bot [${created.name}] saved.`);
  setTimeout(() => setNotice(null), 5000);
  }
  } catch {
@@ -411,6 +609,8 @@ function StudioContent() {
  options: ["Option A", "Option B", "Option C"],
  save_to_field: "lead_preference",
  };
+ } else if (newNodeType === "condition" || newNodeType === "switch") {
+ dataPayload = { branches: [] };
  } else if (newNodeType === "ai_agent") {
  dataPayload = { agent_role: "Technical Solution Architect" };
  } else if (newNodeType === "booking") {
@@ -427,11 +627,10 @@ function StudioContent() {
  next_node_id: null,
  };
 
-    // Link previous last node to this one
- const updatedNodes = [...selectedBot.nodes];
- if (updatedNodes.length > 0) {
- updatedNodes[updatedNodes.length - 1].next_node_id = newId;
- }
+ const lastIndex = selectedBot.nodes.length - 1;
+ const updatedNodes = selectedBot.nodes.map((node, index) =>
+   index === lastIndex && !node.next_node_id && node.type !== "handoff" ? { ...node, next_node_id: newId } : node,
+ );
  updatedNodes.push(newNode);
 
  setSelectedBot({ ...selectedBot, nodes: updatedNodes });
@@ -447,7 +646,7 @@ function StudioContent() {
  id: `draft_${Date.now()}`,
  ...res.generated_content,
  meta_status: "draft",
- quality_rating: "GREEN",
+ quality_rating: "UNKNOWN",
  created_at: new Date().toISOString(),
  };
  setWaTemplates([newTmpl, ...waTemplates]);
@@ -511,7 +710,7 @@ function StudioContent() {
  OmniFlow Studio: Email Custom Builder, WhatsApp Meta Templates &amp; PulseFlow Bot OS
           </h1>
           <p style={{ color: "#94a3b8", fontSize: 13.5, margin: 0, lineHeight: 1.5 }}>
- All-in-one conversational automation suite: visual drag-and-drop email builder, official Meta-approved WhatsApp template studio, 24/7 conversational bot workflows with live smartphone emulator, and omnichannel broadcasts.
+ Create email and WhatsApp templates, submit WhatsApp drafts to Meta, and preview bot conversations.
           </p>
         </div>
 
@@ -653,7 +852,7 @@ function StudioContent() {
  }}
  >
           <span><UiIcon name="rocket" size={16} /></span>
-          <span>Campaign &amp; Broadcast Dispatcher</span>
+          <span>Outreach</span>
         </button>
       </div>
 
@@ -661,7 +860,7 @@ function StudioContent() {
  TAB 1: WHATSAPP META TEMPLATE BUILDER & SMARTPHONE MOCKUP
  ===================================================================== */}
  {activeTab === "whatsapp" && (
-        <div style={{ display: "grid", gridTemplateColumns: "310px 1fr 370px", gap: 24, alignItems: "start" }}>
+        <div className={workspace.threeColumns}>
  {/* List of Templates */}
           <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -681,7 +880,7 @@ function StudioContent() {
  {"type": "URL", "text": "View Portal", "url": "https://insightpilots.demo"},
  ],
  meta_status: "draft",
- quality_rating: "GREEN",
+ quality_rating: "UNKNOWN",
  created_at: new Date().toISOString(),
  };
  setWaTemplates([newT, ...waTemplates]);
@@ -729,7 +928,7 @@ function StudioContent() {
  textTransform: "uppercase",
  }}
  >
- {t.meta_status}
+ {t.meta_status === "in_review" ? "In review" : t.meta_status.replaceAll("_", " ")}
                     </span>
                   </div>
                   <div style={{ fontSize: 11.5, color: "#64748b" }}>
@@ -743,19 +942,19 @@ function StudioContent() {
  {/* Editor Form */}
  {selectedWa && (
             <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
- Meta WhatsApp HSM Template Editor
+ WhatsApp template editor
                   </h3>
                   <span style={{ fontSize: 12.5, color: "#64748b" }}>
- Conforms strictly to Meta Cloud API guidelines for verified high-deliverability messaging
+ Draft a message and check its review status with Meta.
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
  type="button"
- disabled={saving}
+ disabled={saving || metaBusy || waLinked}
  onClick={handleSaveWaTemplate}
  style={{
  padding: "8px 14px",
@@ -770,28 +969,42 @@ function StudioContent() {
  >
  {saving ? "Saving..." : "Save Template"}
                   </button>
- {selectedWa.meta_status === "draft" && (
-                    <button
- type="button"
- onClick={() => handleSubmitToMeta(selectedWa.id)}
- style={{
- padding: "8px 16px",
- background: "#25d366",
- color: "#ffffff",
- border: "none",
- borderRadius: 8,
- fontSize: 12.5,
- fontWeight: 700,
- cursor: "pointer",
- }}
- >
- Submit to Meta 
-                    </button>
- )}
+                  {canManageMeta && <button
+                    type="button"
+                    disabled={metaBusy || saving || (!waLinked && !waSaved)}
+                    onClick={() => void runMetaOperation(selectedWa, waLinked)}
+                  >
+                    {metaBusy ? "Checking with Meta…" : waLinked ? "Refresh Meta status" : "Submit to Meta"}
+                  </button>}
                 </div>
               </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 14, marginBottom: 20, fontSize: 13 }}>
+                <strong>{waLinked ? "Meta review status" : "Local draft"}</strong>
+                {waLinked ? (
+                  <p style={{ marginBottom: 0 }}>
+                    {selectedWa.meta_status === "in_review" ? "In review" : selectedWa.meta_status.replaceAll("_", " ")}.
+                    {selectedWa.quality_rating !== "UNKNOWN" ? ` Quality rating from Meta: ${selectedWa.quality_rating}.` : ""}
+                    {" "}Edit submitted templates in WhatsApp Manager.
+                  </p>
+                ) : (
+                  <p>Save the draft before submitting. Add sample values for numbered placeholders and connect a WhatsApp Business Account in <Link href="/settings/integrations">Integrations</Link>.</p>
+                )}
+                {canManageMeta && !waLinked && (
+                  <>
+                    {selectedWa.header_type === "TEXT" && selectedWa.header_content?.includes("{{1}}") && (
+                      <label>Sample header value<input value={headerExample} onChange={(event) => setHeaderExample(event.target.value)} maxLength={100} /></label>
+                    )}
+                    {bodyPlaceholderNumbers.map(number => (
+                      <label key={number}>Sample body value {number}
+                        <input value={bodyExamples[number] || ""} onChange={(event) => setBodyExamples(previous => ({ ...previous, [number]: event.target.value }))} maxLength={100} />
+                      </label>
+                    ))}
+                  </>
+                )}
+                {metaNotice && <p role="status" style={{ marginBottom: 0 }}>{metaNotice}</p>}
+              </div>
+              <fieldset disabled={waLinked || metaBusy} style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
+              <div className={workspace.templateFields}>
                 <div>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
  Template Key (snake_case)
@@ -799,6 +1012,7 @@ function StudioContent() {
                   <input
  type="text"
  value={selectedWa.name}
+ disabled={!selectedWa.id.startsWith("draft_")}
  onChange={(e) => setSelectedWa({ ...selectedWa, name: e.target.value.toLowerCase().replace(/\s+/g, "_") })}
  style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
                   />
@@ -824,7 +1038,7 @@ function StudioContent() {
                 <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
  Header Media Format (Optional)
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "180px 1fr", gap: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12 }}>
                   <select
  value={selectedWa.header_type}
  onChange={(e) => setSelectedWa({ ...selectedWa, header_type: e.target.value as any })}
@@ -911,8 +1125,8 @@ function StudioContent() {
                       <select
  value={b.type}
  onChange={(e) => {
- const updated = [...selectedWa.buttons];
- updated[idx].type = e.target.value as any;
+ const updated = selectedWa.buttons.map(button => ({ ...button }));
+ updated[idx].type = e.target.value as WhatsAppButton["type"];
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
  style={{ width: 130, padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
@@ -926,7 +1140,7 @@ function StudioContent() {
  placeholder="Button Text"
  value={b.text}
  onChange={(e) => {
- const updated = [...selectedWa.buttons];
+ const updated = selectedWa.buttons.map(button => ({ ...button }));
  updated[idx].text = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
@@ -938,7 +1152,7 @@ function StudioContent() {
  placeholder="https://..."
  value={b.url || ""}
  onChange={(e) => {
- const updated = [...selectedWa.buttons];
+ const updated = selectedWa.buttons.map(button => ({ ...button }));
  updated[idx].url = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
@@ -951,7 +1165,7 @@ function StudioContent() {
  placeholder="+91-..."
  value={b.phone_number || ""}
  onChange={(e) => {
- const updated = [...selectedWa.buttons];
+ const updated = selectedWa.buttons.map(button => ({ ...button }));
  updated[idx].phone_number = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
@@ -986,6 +1200,7 @@ function StudioContent() {
  )}
                 </div>
               </div>
+              </fieldset>
             </div>
  )}
 
@@ -1018,7 +1233,7 @@ function StudioContent() {
                       <span>InsightPilots Enterprise</span>
                       <span style={{ fontSize: 11 }}><UiIcon name="dot" size={16} /></span>
                     </div>
-                    <div style={{ fontSize: 10.5, color: "#bbf7d0" }}>Official Verified Business</div>
+                    <div style={{ fontSize: 10.5, color: "#bbf7d0" }}>Template preview</div>
                   </div>
                 </div>
 
@@ -1108,7 +1323,7 @@ function StudioContent() {
  TAB 2: CUSTOM VISUAL DRAG & DROP EMAIL BUILDER
  ===================================================================== */}
  {activeTab === "email" && selectedEmail && (
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", gap: 24, alignItems: "start" }}>
+        <div className={workspace.twoColumns}>
  {/* Email Template Selector & Block Palette */}
           <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -1278,16 +1493,7 @@ function StudioContent() {
  >
  {showHtmlCode ? "Visual Editor" : "View HTML Source"}
                 </button>
-                <button
- type="button"
- onClick={() => {
- setNotice(" Test email dispatched successfully to your inbox!");
- setTimeout(() => setNotice(null), 4000);
- }}
- style={{ padding: "6px 14px", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12.5, fontWeight: 700, color: "#334155", cursor: "pointer" }}
- >
- Send Test Email
-                </button>
+
                 <button
  type="button"
  disabled={saving}
@@ -1296,7 +1502,21 @@ function StudioContent() {
  >
  {saving ? "Saving..." : "Save Template"}
                 </button>
+                <button
+                  type="button" className="secondary"
+                  disabled={checkingEmail || !selectedEmail || selectedEmail.id.startsWith("draft_") ||
+                    JSON.stringify(selectedEmail) !== JSON.stringify(emailTemplates.find(item => item.id === selectedEmail.id))}
+                  onClick={() => void checkEmail(selectedEmail)}
+                >{checkingEmail ? "Checking…" : "Check saved email"}</button>
               </div>
+            {emailChecks && <section aria-label="Email quality checks" style={{ padding: 14, border: "1px solid #e2e8f0", borderRadius: 10, margin: "12px 0" }}>
+              <h3 style={{ margin: "0 0 8px" }}>Email quality checks</h3>
+              {emailChecks.warnings.length ? <ul>{emailChecks.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul> : <p>No issues found in these checks.</p>}
+              <p>Variables found: {emailChecks.variables_detected.join(", ") || "None"}</p>
+              <p>Links are checked for valid formatting. Destination availability is unchecked.</p>
+              <p>{emailChecks.open_tracking_note}</p>
+            </section>}
+
             </div>
 
  {/* Subject Line & Preheader Inputs */}
@@ -1445,7 +1665,7 @@ function StudioContent() {
  TAB 3: PULSEFLOW BOT BUILDER & LIVE WHATSAPP CHAT EMULATOR
  ===================================================================== */}
  {activeTab === "bots" && selectedBot && (
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 370px", gap: 24, alignItems: "start" }}>
+        <div className={workspace.threeColumns}>
  {/* Bot Selector */}
           <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -1569,21 +1789,24 @@ function StudioContent() {
 
  {node.type === "ai_agent" && (
                     <div style={{ fontSize: 12.5, color: "#4338ca", background: "#eef2ff", padding: 10, borderRadius: 6, border: "1px solid #c7d2fe" }}>
-                       <strong>Autonomous RAG Agent:</strong> Answers contextual inquiries using verified catalog facts.
+                       <strong>Sample knowledge reply:</strong> Shows a scripted reply for review.
                     </div>
  )}
 
  {node.type === "handoff" && (
                     <div style={{ fontSize: 12.5, color: "#991b1b", background: "#fef2f2", padding: 10, borderRadius: 6, border: "1px solid #fecaca" }}>
-                       <strong>Live SDR Takeover:</strong> Transfers chat live to Omnichannel Inbox.
+                       <strong>Live SDR Takeover:</strong> Shows a handoff message in the preview.
                     </div>
  )}
 
  {node.type === "booking" && (
                     <div style={{ fontSize: 12.5, color: "#166534", background: "#f0fdf4", padding: 10, borderRadius: 6, border: "1px solid #bbf7d0" }}>
-                       <strong>Dynamic Calendar Booking:</strong> Embeds instant meeting slot selection card.
+                       <strong>Booking preview:</strong> Shows the booking link included in the draft.
                     </div>
  )}
+                  <NodeSettings node={node} nodes={selectedBot.nodes} update={updated => {
+                    setSelectedBot({ ...selectedBot, nodes: selectedBot.nodes.map(item => item.id === updated.id ? updated : item) });
+                  }} />
                 </div>
  ))}
             </div>
@@ -1612,8 +1835,8 @@ function StudioContent() {
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 30, height: 30, borderRadius: "50%", background: "#128c7e", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12 }}><UiIcon name="cpu" size={16} /></div>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>PulseFlow Bot Live Test</div>
-                    <div style={{ fontSize: 10, color: "#bbf7d0" }}>Online • Real-Time Engine</div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>Bot conversation preview</div>
+                    <div style={{ fontSize: 10, color: "#bbf7d0" }}>Simulated conversation</div>
                   </div>
                 </div>
                 <button
@@ -1714,6 +1937,22 @@ function StudioContent() {
                 </button>
               </div>
             </div>
+            <details open style={{ marginTop: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+              <summary>Preview debugger</summary>
+              <label><input type="checkbox" checked={singleStep} onChange={event => setSingleStep(event.target.checked)} /> Run one step at a time</label>
+              {previewOutcome === "paused" && <button type="button" className="secondary" disabled={isSimulating} onClick={() => void handleSendSimulatedMessage("")}>Continue preview</button>}
+              {previewOutcome && <p role="status">{previewOutcome.replaceAll("_", " ")}</p>}
+              {trace.length > 0 && <ol>{trace.map((step, index) => (
+                <li key={`${step.node_id}:${index}`}>{step.title || step.node_id} · {step.outcome.replaceAll("_", " ")}
+                  {step.next_node_id && <span> → {selectedBot.nodes.find(item => item.id === step.next_node_id)?.title || step.next_node_id}</span>}
+                </li>
+              ))}</ol>}
+              <h4>Captured variables</h4>
+              {Object.keys(botSessionState.captured || {}).length ? (
+                <dl>{Object.entries(botSessionState.captured || {}).map(([key, value]) => <React.Fragment key={key}><dt>{key}</dt><dd>{String(value)}</dd></React.Fragment>)}</dl>
+              ) : <p>No answers captured yet.</p>}
+            </details>
+            {canPrepareReply && <InboxReplyDraft key={`${organization?.id}:${selectedBot.id}`} botId={selectedBot.id} />}
           </div>
         </div>
  )}
@@ -1722,65 +1961,14 @@ function StudioContent() {
  TAB 4: BROADCAST & CAMPAIGN DISPATCHER
  ===================================================================== */}
  {activeTab === "broadcast" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 28, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, flexWrap: "wrap", gap: 14 }}>
-            <div>
-              <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
- Omnichannel Audience Broadcast &amp; Blast Engine
-              </h2>
-              <p style={{ fontSize: 14, color: "#475569", margin: 0 }}>
- Schedule batch outreach across verified Meta WhatsApp Business Cloud and corporate Google/Microsoft mailboxes.
-              </p>
-            </div>
-            <button
- type="button"
- onClick={() => setShowBroadcastModal(true)}
- style={{
- padding: "10px 22px",
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
- color: "#ffffff",
- border: "none",
- borderRadius: 8,
- fontSize: 13.5,
- fontWeight: 700,
- cursor: "pointer",
- boxShadow: "0 4px 12px rgba(15, 23, 42, 0.2)",
- }}
- >
- + Launch Audience Broadcast
-            </button>
+        <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24 }}>
+          <h2 style={{ marginTop: 0 }}>Send from your workspace</h2>
+          <p style={{ color: "#475569" }}>Use your connected mailbox for email campaigns or open a customer conversation to reply on WhatsApp.</p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link href="/followups" className="button-link">Open email campaigns</Link>
+            <Link href="/omnichannel" className="button-link secondary">Open conversations</Link>
           </div>
-
- {broadcastSuccessNotice && (
-            <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 13.5, fontWeight: 650 }}>
- <UiIcon name="check" size={12} /> {broadcastSuccessNotice}
-            </div>
- )}
-
- {/* Telemetry Stats Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 28 }}>
-            <div style={{ padding: 18, background: "#faf8f5", borderRadius: 12, border: "1px solid #eae6df" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>TOTAL AUDIENCE DISPATCHED</div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>1,420</div>
-              <div style={{ fontSize: 12, color: "#166534", marginTop: 4, fontWeight: 600 }}>98.4% Verified Delivery Rate</div>
-            </div>
-            <div style={{ padding: 18, background: "#faf8f5", borderRadius: 12, border: "1px solid #eae6df" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>OPEN / READ RECEIPT RATE</div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>74.2%</div>
-              <div style={{ fontSize: 12, color: "#4338ca", marginTop: 4, fontWeight: 600 }}>1,054 Read Receipts</div>
-            </div>
-            <div style={{ padding: 18, background: "#faf8f5", borderRadius: 12, border: "1px solid #eae6df" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>BOT ENGAGEMENTS &amp; REPLIES</div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: "#0284c7", marginTop: 4 }}>412</div>
-              <div style={{ fontSize: 12, color: "#0369a1", marginTop: 4, fontWeight: 600 }}>39.1% High Interaction</div>
-            </div>
-            <div style={{ padding: 18, background: "#faf8f5", borderRadius: 12, border: "1px solid #eae6df" }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>WON PIPELINE IMPACT</div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: "#10b981", marginTop: 4 }}>₹ 18.2 Cr</div>
-              <div style={{ fontSize: 12, color: "#15803d", marginTop: 4, fontWeight: 600 }}>14 Converted Opportunities</div>
-            </div>
-          </div>
-        </div>
+        </section>
  )}
 
  {/* CREATE NEW BOT MODAL */}
@@ -1870,9 +2058,11 @@ function StudioContent() {
  >
                   <option value="message"> Text Message</option>
                   <option value="question"> Qualification Question</option>
+                  <option value="condition"> Conditional branch</option>
+                  <option value="switch"> Multiple branches</option>
                   <option value="ai_agent"> AI Knowledge Agent</option>
                   <option value="booking"> Calendar Slot Booking</option>
-                  <option value="handoff"> Live SDR Handoff</option>
+                  <option value="handoff"> Team handoff preview</option>
                 </select>
               </div>
 
@@ -1912,69 +2102,6 @@ function StudioContent() {
  style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "#0284c7", color: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  Append Node
-              </button>
-            </div>
-          </div>
-        </div>
- )}
-
- {/* LAUNCH BROADCAST MODAL */}
- {showBroadcastModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.6)", backdropFilter: "blur(4px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, width: "100%", maxWidth: 540, padding: 24, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
- Launch Batch Audience Broadcast
-            </h3>
-            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "#64748b" }}>
- Select target audience segment and channel to dispatch personalized campaign.
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Target Audience Segment</label>
-                <select
- value={broadcastSegment}
- onChange={(e) => setBroadcastSegment(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
- >
-                  <option value="all_leads">All CRM Target Accounts (1,420 contacts)</option>
-                  <option value="gstin_high_icp">High-ICP Newly Registered GSTINs (85%+ fit score)</option>
-                  <option value="closed_lost">Closed-Lost Trigger Resurrections</option>
-                  <option value="upcoming_renewals">Upcoming 60-Day ARR Contract Renewals</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Dispatch Channel</label>
-                <select
- value={broadcastChannel}
- onChange={(e) => setBroadcastChannel(e.target.value as any)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
- >
-                  <option value="whatsapp"> Meta WhatsApp Official Template</option>
-                  <option value="email"> Custom Visual Email</option>
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
-              <button
- type="button"
- onClick={() => setShowBroadcastModal(false)}
- style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
- >
- Cancel
-              </button>
-              <button
- type="button"
- onClick={() => {
- setShowBroadcastModal(false);
- setBroadcastSuccessNotice(`Broadcast scheduled to ${broadcastSegment === "all_leads" ? "1,420 contacts" : "targeted cohort"} via ${broadcastChannel.toUpperCase()}!`);
- setTimeout(() => setBroadcastSuccessNotice(null), 6000);
- }}
- style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)", color: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
- >
- Confirm &amp; Dispatch Now 
               </button>
             </div>
           </div>

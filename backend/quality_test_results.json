@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T09:07:14.448912+00:00",
+  "generated_at": "2026-12-08T14:27:15.017052+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -436,7 +436,7 @@
     "tests/test_signals_deal_rooms_renewals.py::test_renewals_pipeline_and_automated_qbr": "passed",
     "tests/test_signals_deal_rooms_renewals.py::test_predictive_revenue_forecast_and_deal_slippage": "passed",
     "tests/test_signals_deal_rooms_renewals.py::test_ask_solwer_revops_analyst_natural_language": "passed",
-    "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_and_autonomous_lead_update": "passed",
+    "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_and_autonomous_lead_update": "failed",
     "tests/test_sme_ocr_agent.py::test_batch_multi_document_ocr_and_cumulative_aggregation": "passed",
     "tests/test_sme_ocr_agent.py::test_overdue_invoice_risk_detection": "passed",
     "tests/test_sme_ocr_agent.py::test_resync_and_telemetry_endpoints": "passed",
@@ -485,6 +485,7 @@
     "tests/test_zoho_crm.py::test_sync_meeting_intelligence_to_zoho": "passed",
     "tests/test_zoho_crm.py::test_run_inbound_sync_and_upsert": "passed",
     "tests/test_zoho_crm.py::test_api_zoho_connection_endpoints": "passed",
-    "tests/test_zoho_crm.py::test_api_zoho_mappings_endpoint": "passed"
+    "tests/test_zoho_crm.py::test_api_zoho_mappings_endpoint": "passed",
+    "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_requires_review_before_lead_update": "passed"
   }
 }

@@ -91,6 +91,7 @@ def serialize_message(message: ConversationMessage) -> dict:
         "conversation_id": message.conversation_id,
         "direction": message.direction,
         "channel": message.channel,
+        "is_bot_draft": message.direction == "note" and (message.provider_payload or {}).get("origin") == "pulseflow",
         "author_user_id": message.author_user_id,
         "subject": message.subject,
         "body": message.body,
@@ -340,6 +341,7 @@ def create_conversation(
     priority: str = "normal",
     tags: list | None = None,
     channel_account_id: str | None = None,
+    team: str | None = None,
 ) -> Conversation:
     if channel not in VALID_CHANNELS:
         raise ValueError(f"Unknown channel '{channel}'.")
@@ -350,6 +352,7 @@ def create_conversation(
         subject=subject,
         external_thread_id=external_thread_id,
         assignee_id=assignee_id,
+        team=team,
         priority=priority,
         tags=tags or [],
         channel_account_id=channel_account_id,
@@ -440,7 +443,7 @@ def ingest_inbound(
 
 
 def record_note(
-    session: Session, conversation: Conversation, *, body: str, user_id: str | None
+    session: Session, conversation: Conversation, *, body: str, user_id: str | None, bot_draft: bool = False,
 ) -> ConversationMessage:
     message = ConversationMessage(
         organization_id=conversation.organization_id,
@@ -450,6 +453,7 @@ def record_note(
         author_user_id=user_id,
         body=body,
         status="note",
+        provider_payload={"origin": "pulseflow"} if bot_draft else {},
     )
     session.add(message)
     session.commit()
@@ -518,12 +522,18 @@ def send_outbound(
     template_name: str | None = None,
 ) -> ConversationMessage:
     """Send (or record, for web chat) an outbound reply."""
+    if conversation.channel not in {"web_chat", "email", "whatsapp", "sms"}:
+        raise ChannelNotConfigured("This conversation supports internal notes. Outbound replies are unavailable for its channel.")
+    if organization.id != conversation.organization_id:
+        raise ValueError("Conversation not found in this workspace.")
     if not settings.conversation_send_enabled:
         raise SendingDisabled(
             "Outbound messaging is disabled by configuration (CONVERSATION_SEND_ENABLED=false)."
         )
 
     lead = session.get(Lead, conversation.lead_id) if conversation.lead_id else None
+    if lead and lead.organization_id != organization.id:
+        raise ValueError("Conversation contact not found in this workspace.")
     recipient = None
     if conversation.channel != "web_chat":
         recipient = _recipient(conversation, lead)
@@ -580,6 +590,8 @@ def send_outbound(
             else:
                 result = client.send_text(recipient or "", body)
             message.external_id = result.get("message_id")
+            if not message.external_id:
+                raise ProviderError("WhatsApp did not return a message reference.")
             message.status = "sent"
             message.sent_at = now()
             account.last_used_at = now()

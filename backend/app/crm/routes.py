@@ -733,9 +733,17 @@ def get_sales_performance(
 # ---------------------------------- tasks --------------------------------
 
 
+def _task_contacts(org_id: str):
+    return select(Contact).join(Lead, Lead.id == Contact.lead_id).where(
+        Lead.organization_id == org_id,
+        or_(Contact.organization_id == org_id, Contact.organization_id.is_(None)),
+    )
+
+
 @router.get("/tasks")
 def list_tasks(
     status_filter: str | None = Query(default=None, alias="status"),
+    task_id: str | None = None,
     owner_id: str | None = None,
     lead_id: str | None = None,
     opportunity_id: str | None = None,
@@ -745,6 +753,8 @@ def list_tasks(
     session: Session = Depends(get_db),
 ):
     query = select(CrmTask).where(CrmTask.organization_id == ctx.org_id)
+    if task_id:
+        query = query.where(CrmTask.id == task_id)
     if status_filter:
         query = query.where(CrmTask.status == status_filter)
     if owner_id:
@@ -766,9 +776,13 @@ def list_tasks(
 
     lead_ids = {r.lead_id for r in rows if r.lead_id}
     contact_ids = {r.contact_id for r in rows if getattr(r, "contact_id", None)}
-    leads_map = {l.id: l for l in session.scalars(select(Lead).where(Lead.id.in_(lead_ids))).all()} if lead_ids else {}
-    from app.models import Contact
-    contacts_map = {c.id: c for c in session.scalars(select(Contact).where(Contact.id.in_(contact_ids))).all()} if contact_ids else {}
+    leads_map = {l.id: l for l in session.scalars(select(Lead).where(Lead.id.in_(lead_ids), Lead.organization_id == ctx.org_id)).all()} if lead_ids else {}
+    contacts_map = {}
+    if contact_ids:
+        contacts_map = {
+            contact.id: contact
+            for contact in session.scalars(_task_contacts(ctx.org_id).where(Contact.id.in_(contact_ids)))
+        }
 
     result = []
     for row in rows:
@@ -796,6 +810,10 @@ def create_task(
         _require_lead(session, ctx, data.lead_id, claim=True)
     if data.opportunity_id:
         _require_opportunity(session, ctx, data.opportunity_id)
+    if data.contact_id and not session.scalar(
+        _task_contacts(ctx.org_id).where(Contact.id == data.contact_id)
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Contact not found.")
     try:
         service.validate_owner(session, ctx.organization, data.owner_id)
     except ValueError as exc:

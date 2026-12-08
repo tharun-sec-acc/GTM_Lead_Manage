@@ -118,7 +118,7 @@ def create_test_invoice_image(
     return buf.getvalue()
 
 
-def test_single_invoice_ocr_and_autonomous_lead_update(client, test_db):
+def test_single_invoice_ocr_requires_review_before_lead_update(client, test_db):
     tenant = auth_user(client, "finance@tata.sme", "Tata SME Supply")
 
     # Seed an SME Lead
@@ -158,7 +158,24 @@ def test_single_invoice_ocr_and_autonomous_lead_update(client, test_db):
     assert res_data["extracted_data"]["total_amount"] == 145000.0
     assert res_data["extracted_data"]["outstanding_amount"] == 45000.0
 
-    # Verify autonomous synchronization on the Lead entity
+    assert res_data["review_status"] == "needs_review"
+    with test_db() as db:
+        assert db.get(Lead, lead_id).revenue is None
+
+    unreadable = client.post("/api/ocr/scan-invoice", headers=tenant["headers"],
+                             data={"lead_id": lead_id}, files={"file": ("empty.pdf", b"", "application/pdf")})
+    assert unreadable.status_code == 200
+    assert unreadable.json()["review_status"] == "needs_review"
+    assert unreadable.json()["extracted_data"].get("total_amount") is None
+    missing_total = client.post(f"/api/ocr/documents/{unreadable.json()['document_id']}/approve-review",
+                                headers=tenant["headers"], json={"extracted_data": {}})
+    assert missing_total.status_code == 422
+
+    approval = client.post(f"/api/ocr/documents/{res_data['document_id']}/approve-review", headers=tenant["headers"],
+                           json={"extracted_data": {}})
+    assert approval.status_code == 200, approval.text
+
+    # Verify synchronization after approval.
     with test_db() as db:
         updated_lead = db.get(Lead, lead_id)
         assert updated_lead is not None
@@ -180,7 +197,7 @@ def test_single_invoice_ocr_and_autonomous_lead_update(client, test_db):
         # Autonomous timeline activity
         activities = db.query(Activity).filter(Activity.lead_id == lead_id).all()
         assert len(activities) >= 1
-        assert any("Autonomous Financial Agent" in a.subject for a in activities)
+        assert any("Reviewed invoice totals" in a.subject for a in activities)
 
 
 def test_batch_multi_document_ocr_and_cumulative_aggregation(client, test_db):
@@ -228,11 +245,11 @@ def test_batch_multi_document_ocr_and_cumulative_aggregation(client, test_db):
     assert batch_data["status"] == "success"
     assert batch_data["processed_count"] == 2
 
-    # Verify cumulative totals in response
-    summary = batch_data["financial_summary"]
-    assert summary["invoices_count"] == 2
-    assert summary["cumulative_total_invoiced"] == 150000.0
-    assert summary["cumulative_outstanding"] == 50000.0
+    assert all(doc["review_status"] == "needs_review" for doc in batch_data["documents"])
+    for doc in batch_data["documents"]:
+        approved = client.post(f"/api/ocr/documents/{doc['id']}/approve-review", headers=tenant["headers"],
+                               json={"extracted_data": {}})
+        assert approved.status_code == 200, approved.text
 
     # Verify Lead record
     with test_db() as db:
@@ -275,7 +292,11 @@ def test_overdue_invoice_risk_detection(client, test_db):
     data = response.json()
     assert data["extracted_data"]["is_overdue"] is True
 
-    # Verify risk status
+    approved = client.post(f"/api/ocr/documents/{data['document_id']}/approve-review", headers=tenant["headers"],
+                           json={"extracted_data": {}})
+    assert approved.status_code == 200, approved.text
+
+    # Verify risk status after review.
     with test_db() as db:
         updated_lead = db.get(Lead, lead_id)
         assert updated_lead.extra.get("sme_financial_health") in ["overdue_risk", "critical_overdue"]
@@ -303,12 +324,16 @@ def test_resync_and_telemetry_endpoints(client, test_db):
         outstanding_amount="Rs. 0.00",
         due_date="15/10/2027",
     )
-    client.post(
+    scan = client.post(
         "/api/ocr/scan-invoice",
         headers=tenant["headers"],
         data={"lead_id": lead_id, "document_type": "invoice"},
         files={"file": ("sync_invoice.png", doc_bytes, "image/png")},
     )
+
+    approved = client.post(f"/api/ocr/documents/{scan.json()['document_id']}/approve-review", headers=tenant["headers"],
+                           json={"extracted_data": {}})
+    assert approved.status_code == 200, approved.text
 
     # 1. Test Resync endpoint
     resync_res = client.post(

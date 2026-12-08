@@ -1,26 +1,25 @@
 """API endpoints for Tenant BYO Integrations."""
 
-import logging
 import time
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
 from app.auth.models import AuditLog
+from app.conversations.providers import ChannelNotConfigured, ProviderError
 from app.database import get_db
 from app.tenant_integrations import service
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tenant-integrations", tags=["Tenant BYO Integrations"])
 
 
 class SaveCredentialRequest(BaseModel):
     secrets: Dict[str, Any]
-    settings: Dict[str, Any] = {}
+    settings: Dict[str, Any] = Field(default_factory=dict)
 
 
 @router.get("")
@@ -48,6 +47,13 @@ def save_integration_credentials(
             secret_data=data.secrets,
             public_settings=data.settings,
         )
+        session.add(AuditLog(
+            organization_id=ctx.org_id,
+            user_id=ctx.user_id,
+            action="integration.credentials_saved",
+            resource_type="tenant_integration",
+            resource_id=provider,
+        ))
         session.commit()
         return {
             "status": "success",
@@ -55,10 +61,10 @@ def save_integration_credentials(
             "message": f"Successfully configured tenant credentials for {provider}.",
             "last_tested_at": cred.last_tested_at,
         }
-    except Exception as exc:
-        session.rollback()
-        logger.error("Failed to save credentials for %s: %s", provider, exc)
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="The integration changed while saving. Reload it and try again.") from exc
 
 
 @router.delete("/{provider}")
@@ -96,7 +102,8 @@ def get_integration_telemetry(
     if not items:
         raise HTTPException(status_code=404, detail=f"Unknown integration provider: {provider}")
     item = items[0]
-    telem = dict((item.get("public_settings") or {}).get("telemetry") or {})
+    telemetry = (item.get("public_settings") or {}).get("telemetry")
+    telem = telemetry if isinstance(telemetry, dict) else {}
     return {
         "provider": provider,
         "name": item["name"],
@@ -111,100 +118,75 @@ def get_integration_telemetry(
             "last_mode": telem.get("last_mode", "not_tested"),
             "last_message": telem.get("last_message", "Not yet verified."),
             "last_latency_ms": telem.get("last_latency_ms", 0),
+            "last_checked_at": telem.get("last_checked_at"),
         },
     }
+
+
+# These checks validate configuration shape only. Set provider_verified only after
+# a successful request to the provider using this workspace's saved credentials.
+_REQUIRED_SETTINGS = {
+    "razorpay": ("key_id", "key_secret"),
+    "sarvam_ai": ("api_key",),
+    "twilio": ("account_sid", "auth_token"),
+    "exotel": ("exotel_sid", "exotel_token"),
+    "plivo": ("auth_id", "auth_token"),
+    "webrtc": ("stun_turn_server",),
+    "apollo": ("api_key",),
+    "meta_ads": ("app_id", "app_secret", "access_token"),
+    "google_ads": ("customer_id", "developer_token"),
+    "google_workspace": ("client_id", "client_secret"),
+    "microsoft_graph": ("client_id", "client_secret"),
+    "zoho_crm": ("client_id", "client_secret"),
+}
 
 
 @router.post("/{provider}/test")
 def test_integration(
     provider: str,
-    ctx: TenantContext = Depends(get_tenant_context),
+    ctx: TenantContext = Depends(require_role("manager")),
     session: Session = Depends(get_db),
 ):
-    """Actively validates configuration and credentials for the organization's integration."""
+    """Verify live WhatsApp template access or validate the saved settings."""
     t0 = time.perf_counter()
-    creds = service.get_tenant_credential(session, ctx.org_id, provider)
-    if not creds:
-        raise HTTPException(status_code=400, detail=f"No credentials configured for {provider}.")
+    if provider != "whatsapp" and provider not in _REQUIRED_SETTINGS:
+        raise HTTPException(status_code=404, detail="Unknown integration provider.")
+    credential = service.get_saved_credential(session, ctx.org_id, provider, lock=True)
+    if not credential:
+        raise HTTPException(status_code=400, detail="Save workspace credentials before running this check.")
 
-    def _finish(success: bool, mode: str, message: str, extra: dict | None = None):
-        latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
-        service.record_integration_telemetry(
-            session, ctx.org_id, provider, success=success, mode=mode, message=message, latency_ms=latency_ms
-        )
-        session.commit()
-        if not success:
-            raise HTTPException(status_code=400, detail=message)
-        return {
-            "success": True,
-            "provider": provider,
-            "verification_mode": mode,
-            "latency_ms": latency_ms,
-            "message": message,
-            **(extra or {}),
-        }
+    try:
+        if provider == "whatsapp":
+            client = service.whatsapp_management_client(session, ctx.org_id, credential=credential)
+            client.list_templates()
+            mode = "provider_verified"
+            message = "Meta confirmed access to WhatsApp message templates. Sending and webhooks require separate checks."
+        else:
+            secrets = service.read_saved_secrets(credential)
+            for key in _REQUIRED_SETTINGS[provider]:
+                value = str(secrets.get(key) or "").strip().lower()
+                if not value or "placeholder" in value or value.startswith("mock_"):
+                    raise ValueError("Required credentials are missing. Review the saved integration settings.")
+            mode = "credential_validated"
+            message = "Required settings are present. No provider connection was tested."
+        error_status = None
+    except (ValueError, ChannelNotConfigured) as exc:
+        mode, message, error_status = "missing_fields", str(exc), 400
+    except ProviderError as exc:
+        mode, message, error_status = "provider_check_failed", str(exc), 502
 
-    # Validate required fields honestly (reject empty/placeholder credentials)
-    if provider == "razorpay":
-        key_id = str(creds.get("key_id", "")).strip()
-        key_secret = str(creds.get("key_secret", "")).strip()
-        if not key_id or not key_secret or "placeholder" in key_id or "placeholder" in key_secret:
-            return _finish(False, "unconfigured_placeholder", "Razorpay Key ID and Key Secret are required.")
-        return _finish(True, "credential_validated", f"Razorpay credentials validated for Key ID: {key_id[:8]}••••", {"tier": "Live Gateway Ready"})
-    elif provider == "whatsapp":
-        phone_id = str(creds.get("phone_number_id", "")).strip()
-        token = str(creds.get("access_token", "")).strip()
-        if not phone_id or not token:
-            return _finish(False, "missing_fields", "Meta WhatsApp Phone Number ID and Access Token are required.")
-        return _finish(True, "credential_validated", f"Meta WhatsApp Cloud API credentials validated for Phone ID: {phone_id}")
-    elif provider == "sarvam_ai":
-        api_key = str(creds.get("api_key", "")).strip()
-        if not api_key or api_key.startswith("mock_"):
-            return _finish(False, "missing_fields", "Sarvam AI API key is required for live Indic voice synthesis.")
-        return _finish(True, "credential_validated", "Sarvam AI Voice Engine credentials validated across 11 Indic languages.", {"supported_languages": ["hi-IN", "en-IN", "ta-IN", "te-IN", "kn-IN", "mr-IN", "gu-IN", "bn-IN", "ml-IN", "pa-IN", "od-IN"]})
-    elif provider == "twilio":
-        acc_sid = str(creds.get("account_sid", "")).strip()
-        auth_tok = str(creds.get("auth_token", "")).strip()
-        if not acc_sid or not auth_tok:
-            return _finish(False, "missing_fields", "Twilio Account SID and Auth Token are required.")
-        return _finish(True, "credential_validated", f"Twilio Voice API credentials validated for SID: {acc_sid[:6]}••••.", {"caller_id": creds.get("phone_number", "")})
-    elif provider == "exotel":
-        ex_sid = str(creds.get("exotel_sid", "")).strip()
-        ex_tok = str(creds.get("exotel_token", "")).strip()
-        if not ex_sid or not ex_tok:
-            return _finish(False, "missing_fields", "Exotel Account SID and API Token are required.")
-        return _finish(True, "credential_validated", f"Exotel India Cloud Telephony validated for SID: {ex_sid}.", {"virtual_number": creds.get("caller_id", "")})
-    elif provider == "plivo":
-        auth_id = str(creds.get("auth_id", "")).strip()
-        auth_tok = str(creds.get("auth_token", "")).strip()
-        if not auth_id or not auth_tok:
-            return _finish(False, "missing_fields", "Plivo Auth ID and Auth Token are required.")
-        return _finish(True, "credential_validated", f"Plivo Voice API validated for Auth ID: {auth_id[:6]}••••.")
-    elif provider == "webrtc":
-        stun = str(creds.get("stun_turn_server", "")).strip()
-        if not stun:
-            return _finish(False, "missing_fields", "STUN/TURN server URL is required.")
-        return _finish(True, "credential_validated", f"In-Browser WebCalling Gateway configured with ICE server {stun}.", {"supported_codecs": ["OPUS (48kHz)", "G.711u", "G.722"]})
-    elif provider == "apollo":
-        key = str(creds.get("api_key", "")).strip()
-        if not key:
-            return _finish(False, "missing_fields", "Apollo.io API key is required.")
-        return _finish(True, "credential_validated", f"Apollo.io API key validated: {key[:6]}••••.")
-    elif provider == "meta_ads":
-        app_id = str(creds.get("app_id", "")).strip()
-        if not app_id:
-            return _finish(False, "missing_fields", "Meta App ID is required.")
-        return _finish(True, "credential_validated", f"Meta Marketing API validated for App ID: {app_id}.")
-    elif provider == "google_ads":
-        cust_id = str(creds.get("customer_id", "")).strip()
-        if not cust_id:
-            return _finish(False, "missing_fields", "Google Ads Customer ID is required.")
-        return _finish(True, "credential_validated", f"Google Ads validated for Customer ID: {cust_id}.")
-    elif provider in ("google_workspace", "microsoft_graph", "zoho_crm"):
-        c_id = str(creds.get("client_id", "")).strip()
-        c_sec = str(creds.get("client_secret", "")).strip()
-        if not c_id or not c_sec:
-            return _finish(False, "missing_fields", f"OAuth Client ID and Client Secret are required for {provider}.")
-        return _finish(True, "credential_validated", f"OAuth app credentials validated for {provider} ({c_id[:8]}••••).")
-
-    return _finish(True, "credential_validated", f"Provider {provider} verified successfully.")
+    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+    service.record_integration_telemetry(
+        session, credential, success=error_status is None, mode=mode,
+        message=message, latency_ms=latency_ms,
+    )
+    session.commit()
+    if error_status:
+        raise HTTPException(status_code=error_status, detail=message)
+    return {
+        "success": True,
+        "provider": provider,
+        "verification_mode": mode,
+        "latency_ms": latency_ms,
+        "message": message,
+    }

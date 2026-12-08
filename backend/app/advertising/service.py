@@ -16,12 +16,14 @@ import hmac
 import logging
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
 
 import httpx
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.advertising.models import (
     VALID_PROVIDERS,
@@ -41,17 +43,19 @@ from app.advertising.providers import (
     ProviderNotConfigured,
 )
 from app.auth.models import Organization
-from app.auth.security import decrypt_token, encrypt_token
+from app.auth.security import decrypt_token, encrypt_token, to_utc
+from app.commerce.models import Invoice, Quote
 from app.crm.models import Opportunity
 from app.models import Lead
 from app.studio.models import TenantIntegrationCredential
 
 logger = logging.getLogger(__name__)
 
-ATTRIBUTION_MODEL = "last-touch lead source"
+ATTRIBUTION_MODEL = "First matched campaign capture"
 ATTRIBUTION_CAVEAT = (
-    "Campaign attribution links each captured lead to the campaign that produced it. "
-    "It shows correlation between spend and revenue, not proof that the campaign caused the sale."
+    "A lead is credited once to its earliest unambiguous campaign capture. "
+    "The date range filters daily ad activity and the captured lead cohort. CRM and paid invoice outcomes reflect current records. "
+    "Paid invoice records include manual entries. The association is not proof that ads caused the sale."
 )
 
 
@@ -914,116 +918,223 @@ def process_meta_leadgen(
 # ------------------------------- reporting --------------------------------
 
 
-def _funnel_for_campaign(session: Session, organization: Organization, campaign: AdCampaign) -> dict:
-    lead_ids = list(
-        session.scalars(
-            select(AttributionTouchpoint.lead_id)
-            .where(
-                AttributionTouchpoint.organization_id == organization.id,
-                AttributionTouchpoint.campaign_external_id == campaign.external_id,
-            )
-            .distinct()
-        ).all()
-    )
-    qualified = 0
-    opportunities = 0
-    won_count = 0
-    won_value_cents = 0
-    if lead_ids:
-        qualified = int(
-            session.scalar(
-                select(func.count(Lead.id)).where(
-                    Lead.id.in_(lead_ids), Lead.qualification_status == "qualified"
-                )
-            )
-            or 0
-        )
-        rows = session.scalars(
-            select(Opportunity).where(
-                Opportunity.organization_id == organization.id,
-                Opportunity.lead_id.in_(lead_ids),
-            )
-        ).all()
-        opportunities = len(rows)
-        for opportunity in rows:
-            if opportunity.status == "won":
-                won_count += 1
-                won_value_cents += int(opportunity.amount_cents or 0)
-    return {
-        "crm_leads": len(lead_ids),
-        "qualified_leads": qualified,
-        "opportunities": opportunities,
-        "won_deals": won_count,
-        "won_value_cents": won_value_cents,
-    }
-
-
-def campaign_report(session: Session, organization: Organization) -> dict:
-    """Spend, provider leads and CRM outcomes per campaign, with attribution caveat."""
-    campaigns = list(
-        session.scalars(
-            select(AdCampaign)
-            .where(AdCampaign.organization_id == organization.id)
-            .order_by(AdCampaign.spend_cents.desc(), AdCampaign.name)
-        ).all()
-    )
-    rows = []
+def _attributed_leads(
+    session: Session, org_id: str, campaigns: list[AdCampaign], start: date | None, end: date | None,
+) -> dict[str, tuple[str, datetime, bool]]:
+    """Assign a lead to its earliest unambiguous paid campaign capture."""
+    by_id: dict[str, list[AdCampaign]] = defaultdict(list)
     for campaign in campaigns:
-        funnel = _funnel_for_campaign(session, organization, campaign)
-        spend = int(campaign.spend_cents or 0)
-        provider_leads = int(campaign.provider_leads or 0)
-        rows.append(
-            {
-                **serialize_campaign(campaign),
-                **funnel,
-                "cost_per_lead_cents": (spend // provider_leads) if provider_leads else None,
-                "cost_per_qualified_lead_cents": (
-                    spend // funnel["qualified_leads"] if funnel["qualified_leads"] else None
-                ),
-                "roas": round(funnel["won_value_cents"] / spend, 2) if spend else None,
-            }
-        )
+        by_id[campaign.external_id].append(campaign)
 
-    totals = {
-        "spend_cents": sum(row["spend_cents"] for row in rows),
-        "provider_leads": sum(row["provider_leads"] for row in rows),
-        "crm_leads": sum(row["crm_leads"] for row in rows),
-        "qualified_leads": sum(row["qualified_leads"] for row in rows),
-        "opportunities": sum(row["opportunities"] for row in rows),
-        "won_deals": sum(row["won_deals"] for row in rows),
-        "won_value_cents": sum(row["won_value_cents"] for row in rows),
+    first_seen: set[str] = set()
+    attributed = {}
+    touches = session.execute(
+        select(AttributionTouchpoint, Lead.qualification_status)
+        .join(Lead, (Lead.id == AttributionTouchpoint.lead_id) & (Lead.organization_id == org_id))
+        .where(
+            AttributionTouchpoint.organization_id == org_id,
+            AttributionTouchpoint.campaign_external_id.in_(by_id),
+            or_(AttributionTouchpoint.source.is_(None), AttributionTouchpoint.source.not_in((
+                "google_ads_simulator", "meta_ads_simulator",
+            ))),
+        )
+        .order_by(AttributionTouchpoint.captured_at, AttributionTouchpoint.id)
+    )
+    source_providers = {
+        "facebook": "meta", "instagram": "meta", "meta": "meta",
+        "google": "google", "adwords": "google",
     }
-    totals["cost_per_lead_cents"] = (
-        totals["spend_cents"] // totals["provider_leads"] if totals["provider_leads"] else None
-    )
-    totals["cost_per_qualified_lead_cents"] = (
-        totals["spend_cents"] // totals["qualified_leads"] if totals["qualified_leads"] else None
-    )
+    for touch, qualification in touches:
+        if touch.lead_id in first_seen:
+            continue
+        provider = (
+            touch.channel if touch.channel in {"meta", "google"}
+            else source_providers.get((touch.source or "").strip().lower())
+        )
+        candidates = [
+            campaign for campaign in by_id[touch.campaign_external_id]
+            if provider is None or campaign.provider == provider
+        ]
+        if len(candidates) != 1:
+            continue
+
+        first_seen.add(touch.lead_id)
+        captured = to_utc(touch.captured_at)
+        if captured is None or (start and captured.date() < start) or (end and captured.date() > end):
+            continue
+        attributed[touch.lead_id] = (candidates[0].id, captured, qualification == "qualified")
+    return attributed
+
+
+def _rate(numerator: int, denominator: int, scale: int = 1) -> float | None:
+    return round(scale * numerator / denominator, 2) if denominator else None
+
+
+def _campaign_rates(totals: dict) -> dict:
     return {
-        "campaigns": rows,
+        "ctr_pct": _rate(totals["clicks"], totals["impressions"], 100),
+        "cost_per_click_cents": _rate(totals["spend_cents"], totals["clicks"]),
+        "cost_per_mille_cents": _rate(totals["spend_cents"], totals["impressions"], 1000),
+        "cost_per_lead_cents": _rate(totals["spend_cents"], totals["provider_leads"]),
+        "cost_per_qualified_lead_cents": _rate(totals["spend_cents"], totals["qualified_leads"]),
+        "cost_per_won_customer_cents": _rate(totals["spend_cents"], totals["won_customers"]),
+        "recorded_paid_roas": _rate(
+            totals.get("paid_value_in_campaign_currency_cents", totals["recorded_paid_value_cents"]),
+            totals["spend_cents"],
+        ),
+    }
+
+
+def campaign_report(
+    session: Session, organization: Organization, start: date | None = None, end: date | None = None,
+) -> dict:
+    """Report daily ad results and current CRM outcomes for the capture cohort."""
+    org_id = organization.id
+    campaigns = session.scalars(select(AdCampaign).where(
+        AdCampaign.organization_id == org_id,
+    ).order_by(AdCampaign.spend_cents.desc(), AdCampaign.name, AdCampaign.id)).all()
+
+    metric_fields = ("spend_cents", "impressions", "clicks", "provider_leads", "conversions")
+    count_fields = ("crm_leads", "qualified_leads", "opportunities", "won_deals", "won_customers", "recorded_paid_invoices")
+    daily = {}
+    if start or end:
+        metric_query = select(
+            AdMetric.campaign_id,
+            *(func.sum(field) for field in (AdMetric.spend_cents, AdMetric.impressions, AdMetric.clicks, AdMetric.leads, AdMetric.conversions)),
+        ).where(AdMetric.organization_id == org_id)
+        if start:
+            metric_query = metric_query.where(AdMetric.metric_date >= start)
+        if end:
+            metric_query = metric_query.where(AdMetric.metric_date <= end)
+        daily = {key: dict(zip(metric_fields, values)) for key, *values in session.execute(metric_query.group_by(AdMetric.campaign_id))}
+
+    rows = {}
+    for campaign in campaigns:
+        row = serialize_campaign(campaign)
+        if start or end:
+            row.update(daily.get(campaign.id, dict.fromkeys(metric_fields, 0)))
+        row.update(dict.fromkeys(count_fields, 0))
+        row.update(won_values_by_currency={}, paid_values_by_currency={})
+        rows[campaign.id] = row
+
+    attributed = _attributed_leads(session, org_id, campaigns, start, end) if campaigns else {}
+    for campaign_id, _captured, qualified in attributed.values():
+        rows[campaign_id]["crm_leads"] += 1
+        rows[campaign_id]["qualified_leads"] += int(qualified)
+
+    customers: set[str] = set()
+    if attributed:
+        opportunities = session.scalars(select(Opportunity).where(
+            Opportunity.organization_id == org_id, Opportunity.lead_id.in_(attributed),
+        ))
+        for opportunity in opportunities:
+            campaign_id, captured, _qualified = attributed[opportunity.lead_id]
+            if to_utc(opportunity.created_at) < captured:
+                continue
+            row = rows[campaign_id]
+            row["opportunities"] += 1
+            if opportunity.status == "won":
+                row["won_deals"] += 1
+                values = row["won_values_by_currency"]
+                currency = opportunity.currency.upper()
+                values[currency] = values.get(currency, 0) + int(opportunity.amount_cents or 0)
+                if opportunity.lead_id not in customers:
+                    customers.add(opportunity.lead_id)
+                    row["won_customers"] += 1
+
+        deal = aliased(Opportunity)
+        quote = aliased(Quote)
+        invoices = session.execute(
+            select(Invoice, deal.lead_id, quote.lead_id)
+            .outerjoin(deal, (deal.id == Invoice.deal_id) & (deal.organization_id == org_id))
+            .outerjoin(quote, (quote.id == Invoice.quote_id) & (quote.organization_id == org_id))
+            .where(
+                Invoice.organization_id == org_id, Invoice.status == "paid", Invoice.paid_at.is_not(None),
+                or_(Invoice.payment_method.is_(None), Invoice.payment_method.not_in(("mock", "razorpay_simulated"))),
+                or_(deal.lead_id.in_(attributed), quote.lead_id.in_(attributed)),
+            )
+        )
+        for invoice, deal_lead, quote_lead in invoices:
+            if deal_lead and quote_lead and deal_lead != quote_lead:
+                continue
+            campaign_id, captured, _qualified = attributed[deal_lead or quote_lead]
+            if to_utc(invoice.paid_at) < captured:
+                continue
+            row = rows[campaign_id]
+            row["recorded_paid_invoices"] += 1
+            values = row["paid_values_by_currency"]
+            currency = invoice.currency.upper()
+            amount = int((Decimal(str(invoice.total_amount)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            values[currency] = values.get(currency, 0) + amount
+
+    money_groups = defaultdict(lambda: dict.fromkeys(
+        metric_fields + (
+            "qualified_leads", "won_customers", "won_value_cents", "recorded_paid_value_cents",
+            "paid_value_in_campaign_currency_cents",
+        ), 0,
+    ))
+    for row in rows.values():
+        currency = row["currency"].upper()
+        row["won_value_cents"] = row["won_values_by_currency"].get(currency, 0)
+        row["recorded_paid_value_cents"] = row["paid_values_by_currency"].get(currency, 0)
+        row.update(_campaign_rates(row), roas=_rate(row["won_value_cents"], row["spend_cents"]))
+        spend_group = money_groups[currency]
+        spend_group["paid_value_in_campaign_currency_cents"] += row["recorded_paid_value_cents"]
+        for field in metric_fields + ("qualified_leads", "won_customers"):
+            spend_group[field] += row[field]
+        for code, amount in row["won_values_by_currency"].items():
+            money_groups[code]["won_value_cents"] += amount
+        for code, amount in row["paid_values_by_currency"].items():
+            money_groups[code]["recorded_paid_value_cents"] += amount
+
+    totals = {field: sum(row[field] for row in rows.values()) for field in metric_fields + count_fields}
+    currencies = [
+        {"currency": code, **group, **_campaign_rates(group)} for code, group in sorted(money_groups.items())
+    ]
+    if len(currencies) == 1:
+        totals.update({
+            key: value for key, value in currencies[0].items()
+            if key not in metric_fields + count_fields or key == "spend_cents"
+        })
+    else:
+        for name in ("spend_cents", "won_value_cents", "recorded_paid_value_cents", "cost_per_lead_cents", "cost_per_qualified_lead_cents"):
+            totals[name] = None
+    return {
+        "campaigns": list(rows.values()),
         "totals": totals,
+        "currencies": currencies,
+        "cohort": {"start": start, "end": end},
         "attribution_model": ATTRIBUTION_MODEL,
         "caveat": ATTRIBUTION_CAVEAT,
     }
 
 
-def channel_summary(session: Session, organization: Organization) -> dict:
-    """Lead volume by capture channel, so unattributed channels stay visible."""
-    rows = session.execute(
-        select(AttributionTouchpoint.channel, func.count(AttributionTouchpoint.id))
-        .where(AttributionTouchpoint.organization_id == organization.id)
-        .group_by(AttributionTouchpoint.channel)
-    ).all()
-    return {channel: int(count) for channel, count in rows}
+def _report_period(query, column, start: date | None, end: date | None):
+    if start:
+        query = query.where(column >= datetime.combine(start, time.min, tzinfo=timezone.utc))
+    if end:
+        query = query.where(column <= datetime.combine(end, time.max, tzinfo=timezone.utc))
+    return query
 
 
-def submission_summary(session: Session, organization: Organization) -> dict:
-    rows = session.execute(
-        select(CapturedSubmission.status, func.count(CapturedSubmission.id))
-        .where(CapturedSubmission.organization_id == organization.id)
-        .group_by(CapturedSubmission.status)
-    ).all()
-    return {status: int(count) for status, count in rows}
+def channel_summary(
+    session: Session, organization: Organization, start: date | None = None, end: date | None = None,
+) -> dict:
+    query = select(AttributionTouchpoint.channel, func.count(AttributionTouchpoint.id)).where(
+        AttributionTouchpoint.organization_id == organization.id
+    )
+    query = _report_period(query, AttributionTouchpoint.captured_at, start, end)
+    return dict(session.execute(query.group_by(AttributionTouchpoint.channel)).all())
+
+
+def submission_summary(
+    session: Session, organization: Organization, start: date | None = None, end: date | None = None,
+) -> dict:
+    query = select(CapturedSubmission.status, func.count(CapturedSubmission.id)).where(
+        CapturedSubmission.organization_id == organization.id
+    )
+    query = _report_period(query, CapturedSubmission.created_at, start, end)
+    return dict(session.execute(query.group_by(CapturedSubmission.status)).all())
 
 
 # ------------------------------- webhooks ---------------------------------
