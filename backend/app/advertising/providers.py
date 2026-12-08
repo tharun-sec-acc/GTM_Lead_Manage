@@ -238,3 +238,54 @@ class GoogleAdsClient:
                 }
             )
         return rows
+
+    def fetch_daily_insights(
+        self, customer_id: str, since: date, until: date
+    ) -> list[dict]:
+        """Fetch daily metrics partitioned by date to avoid cumulative duplicate inflation."""
+        if not self.configured:
+            raise ProviderNotConfigured(
+                "Google Ads needs an access token and a developer token with approved API access."
+            )
+        customer = str(customer_id).replace("-", "")
+        url = f"https://googleads.googleapis.com/{self.version}/customers/{customer}/googleAds:search"
+        headers = {
+            "Authorization": f"Bearer {self.access_token}",
+            "developer-token": self.developer_token,
+            "Content-Type": "application/json",
+        }
+        if self.login_customer_id:
+            headers["login-customer-id"] = str(self.login_customer_id).replace("-", "")
+        query = (
+            "SELECT campaign.id, campaign.name, segments.date, "
+            "metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions "
+            "FROM campaign "
+            f"WHERE segments.date BETWEEN '{since.isoformat()}' AND '{until.isoformat()}'"
+        )
+        try:
+            response = httpx.post(url, headers=headers, json={"query": query}, timeout=self.timeout)
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"Google Ads request failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ProviderError(
+                f"Google Ads API error {response.status_code}: {response.text[:300]}"
+            )
+        payload = response.json()
+        rows = []
+        for result in payload.get("results", []):
+            campaign = result.get("campaign") or {}
+            segments = result.get("segments") or {}
+            metrics = result.get("metrics") or {}
+            rows.append(
+                {
+                    "campaign_external_id": str(campaign.get("id")),
+                    "campaign_name": campaign.get("name") or str(campaign.get("id")),
+                    "metric_date": segments.get("date"),
+                    "spend_cents": int(int(metrics.get("costMicros") or 0) / 10_000),
+                    "impressions": int(metrics.get("impressions") or 0),
+                    "clicks": int(metrics.get("clicks") or 0),
+                    "conversions": int(float(metrics.get("conversions") or 0)),
+                    "leads": int(float(metrics.get("conversions") or 0)),
+                }
+            )
+        return rows

@@ -1,4 +1,27 @@
+import logging
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+from dotenv import dotenv_values
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("gtmprospecting.config")
+
+
+def _is_https_origin(origin: str) -> bool:
+    try:
+        parsed = urlsplit(origin)
+        return (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port != 0
+            and origin == f"https://{parsed.netloc}"
+            and not any(char.isspace() or char in "*\\" for char in origin)
+        )
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -8,6 +31,10 @@ class Settings(BaseSettings):
     gmail_address: str = ""
     gmail_app_password: str = ""
     mail_send_enabled: bool = False
+    verification_resend_cooldown_seconds: int = 60
+    inbound_mail_webhook_token: str = ""
+    inbound_mail_organization_id: str = ""
+    allow_provider_simulation: bool = False
     mail_unsubscribe_enabled: bool = True
     tracking_enabled: bool = False
     public_base_url: str = ""
@@ -17,7 +44,13 @@ class Settings(BaseSettings):
     aws_s3_upload_enabled: bool = False
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
+    bedrock_api_key: str = ""
     bedrock_model_id: str = ""
+    market_suggestions_model: str = "qwen2.5:3b-instruct"
+    market_suggestions_ollama_url: str = "http://127.0.0.1:11434"
+    market_suggestions_user_agent: str = ""
+    market_suggestions_searxng_url: str = ""
+    market_suggestions_verify_registry: bool = True
     company_intelligence_enabled: bool = False
     research_browser_enabled: bool = False
     research_browser_wait_ms: int = 10000
@@ -56,6 +89,7 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/google/oauth/callback"
     google_workspace_organizer_email: str = ""
+    booking_calendar_organization_id: str = ""
     google_token_encryption_key: str = ""
     google_calendar_enabled: bool = True
     google_meet_enabled: bool = True
@@ -87,7 +121,12 @@ class Settings(BaseSettings):
     default_org_name: str = "Default Organization"
     default_org_slug: str = "default-org"
     auth_enabled: bool = True
-    auth_allow_anonymous_fallback: bool = True  # Allows legacy tests to fallback to default tenant seamlessly
+    # Opt-in legacy behaviour: serve the default tenant to unauthenticated
+    # callers. Off by default because it exposes tenant data to anyone who can
+    # reach the API, and it is always ignored when environment=production.
+    auth_allow_anonymous_fallback: bool = False
+    app_public_url: str = "http://localhost:3000"  # Frontend base URL used in verification emails
+    email_verification_enforced: bool = True  # Block login until the email address is verified
 
     # Billing & Subscription Foundation
     billing_default_plan_code: str = "growth"
@@ -114,7 +153,89 @@ class Settings(BaseSettings):
     conversation_send_enabled: bool = False
     sms_inbound_webhook_key: str = ""
 
+    # Razorpay Gateway (Platform InsightPilots & Tenant Fallback)
+    razorpay_key_id: str = "rzp_test_placeholder"
+    razorpay_key_secret: str = "rzp_secret_placeholder"
+    razorpay_webhook_secret: str = ""
+
+    # Authentication request throttling (Redis-backed, falls back to memory)
+    rate_limit_enabled: bool = True
+
+    # Deployment & Operations Metadata
+    environment: str = "development"
+    app_version: str = "1.0.0"
+    git_commit_sha: str = os.getenv("GIT_COMMIT_SHA", os.getenv("COMMIT_SHA", "c5e983e"))
+    build_date: str = os.getenv("BUILD_DATE", "2026-11-24")
+    celery_worker_concurrency: int = 4
+    celery_max_tasks_per_child: int = 1000
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    def __init__(self, **values):
+        # Accept a legacy dotenv typo with whitespace after the key while deployments migrate to BEDROCK_API_KEY.
+        if not values.get("bedrock_api_key"):
+            env_path = Path(values.get("_env_file") or ".env")
+            if env_path.exists():
+                parsed = dotenv_values(env_path)
+                values["bedrock_api_key"] = parsed.get("BEDROCK_API_KEY") or parsed.get("BEDROCK_API_KEY ") or ""
+        super().__init__(**values)
+
+    @property
+    def provider_simulation_active(self) -> bool:
+        return self.allow_provider_simulation and self.environment.lower() != "production"
+
+    def booking_calendar_available_to(self, organization_id: str | None) -> bool:
+        return self.environment.lower() != "production" or bool(
+            self.booking_calendar_organization_id and organization_id == self.booking_calendar_organization_id
+        )
+
+    @property
+    def anonymous_fallback_active(self) -> bool:
+        """Anonymous tenant fallback never applies to a production deployment."""
+        return self.auth_allow_anonymous_fallback and self.environment.lower() != "production"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
+    def validate_environment(self) -> dict[str, str]:
+        """Validate critical environment configurations, especially in production mode."""
+        warnings: dict[str, str] = {}
+        is_prod = self.environment.lower() == "production"
+
+        if is_prod:
+            example_secrets = {
+                "gtm-production-super-secret-key-change-in-env-minimum-32-chars-2026",
+                "GENERATE_SECURE_RANDOM_HEX_AT_LEAST_32_CHARACTERS_FOR_JWT_AND_AES256",
+            }
+            secret = self.jwt_secret_key.strip()
+            if secret in example_secrets or len(secret) < 32:
+                msg = "CRITICAL: JWT_SECRET_KEY is using the default placeholder or is under 32 characters in production."
+                logger.critical(msg)
+                warnings["jwt_secret_key"] = msg
+
+            if self.auth_allow_anonymous_fallback:
+                msg = "WARNING: auth_allow_anonymous_fallback is True in production. Production ignores the anonymous fallback."
+                logger.warning(msg)
+                warnings["auth_allow_anonymous_fallback"] = msg
+
+            if not self.cookie_secure:
+                msg = "WARNING: cookie_secure is False in production. Cookies should be marked Secure over HTTPS."
+                logger.warning(msg)
+                warnings["cookie_secure"] = msg
+
+            if not self.cors_origins or not all(_is_https_origin(origin) for origin in self.cors_origins):
+                msg = "CRITICAL: CORS_ALLOWED_ORIGINS must list explicit HTTPS origins in production."
+                logger.critical(msg)
+                warnings["cors_allowed_origins"] = msg
+
+            if ("prospecting:prospecting@db" in self.database_url or
+                "GENERATE_STRONG_DATABASE_PASSWORD_HERE" in self.database_url):
+                msg = "SECURITY: Example database credentials detected in the production connection string."
+                logger.warning(msg)
+                warnings["database_url"] = msg
+
+        return warnings
 
 
 settings = Settings()

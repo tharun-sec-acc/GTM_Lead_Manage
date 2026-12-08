@@ -1,28 +1,28 @@
+import hashlib
 import logging
 import re
 import secrets
-import smtplib
-import ssl
-import uuid
 from datetime import timedelta
 from email.utils import make_msgid
 from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import TenantContext, get_tenant_context
+from app.auth.dependencies import TenantContext, get_tenant_context, require_permission
 
 from app import bedrock
 from app.config import settings
 from app.database import get_db
 from app.mailbox import lock_mail_workflow
-from app.mailer import message_content, public_base
+from app.mailer import public_base
+from app.mail_suppressions import is_suppressed, suppress_address
 from app.models import (Campaign, Contact, EmailAttachment, EmailEvent, EmailMessage, EmailReply, Enrollment, Lead,
                         MailboxState, Product, ProductLead, SalesTask, Suppression, TrackingLink, now)
+from app.outreach_access import outreach_attachments, require_outreach_record, scoped_outreach
 from app.reply_actions import apply_classification
 from app.company_intelligence.models import (
     CompanyResearchProfile,
@@ -34,6 +34,7 @@ from app.company_intelligence.models import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+write_outreach = require_permission("omnichannel.send_email")
 
 
 class CampaignInput(BaseModel):
@@ -97,13 +98,6 @@ def normalized_email(value: str):
         raise HTTPException(400, "Invalid email address.") from exc
 
 
-def get_or_404(session: Session, model, item_id: str):
-    item = session.get(model, item_id)
-    if item is None:
-        raise HTTPException(404, "Record not found.")
-    return item
-
-
 def message_dict(message: EmailMessage):
     return {key: getattr(message, key) for key in (
         "id", "enrollment_id", "step_number", "subject", "body", "status",
@@ -114,13 +108,17 @@ def message_dict(message: EmailMessage):
 @router.post("/campaigns", status_code=201)
 def create_campaign(
     data: CampaignInput,
-    ctx: TenantContext = Depends(get_tenant_context),
+    ctx: TenantContext = Depends(write_outreach),
     session: Session = Depends(get_db),
 ):
     if data.mode not in ("manual", "automatic") or any(day < 1 or day > 365 for day in data.delays):
         raise HTTPException(400, "Choose manual or automatic mode and delays between 1 and 365 days.")
     if data.product_id:
-        product = session.get(Product, data.product_id)
+        product = session.scalar(
+            select(Product).where(
+                Product.id == data.product_id, Product.organization_id == ctx.org_id
+            )
+        )
         if product is None:
             raise HTTPException(404, "Product not found.")
         if product.status != "active":
@@ -146,9 +144,12 @@ def list_campaigns(
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    query = select(Campaign).where(
+    org_clause = (
         or_(Campaign.organization_id == ctx.org_id, Campaign.organization_id.is_(None))
-    ).order_by(Campaign.created_at.desc())
+        if ctx.is_anonymous_fallback
+        else Campaign.organization_id == ctx.org_id
+    )
+    query = select(Campaign).where(org_clause).order_by(Campaign.created_at.desc())
     if product_id:
         query = query.where(Campaign.product_id == product_id)
     campaigns = session.scalars(query).all()
@@ -158,26 +159,26 @@ def list_campaigns(
 
 
 @router.post("/campaigns/{campaign_id}/enrollments", status_code=201)
-def enroll(campaign_id: str, data: EnrollmentInput, session: Session = Depends(get_db)):
-    result = enroll_recipients(campaign_id, [data], session)
+def enroll(campaign_id: str, data: EnrollmentInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    result = enroll_recipients(campaign_id, [data], session, ctx)
     return {"id": result[0]}
 
 
 @router.post("/campaigns/{campaign_id}/enrollments/bulk", status_code=201)
-def enroll_bulk(campaign_id: str, data: BulkEnrollmentInput, session: Session = Depends(get_db)):
-    ids = enroll_recipients(campaign_id, data.recipients, session)
+def enroll_bulk(campaign_id: str, data: BulkEnrollmentInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    ids = enroll_recipients(campaign_id, data.recipients, session, ctx)
     return {"ids": ids, "added": len(ids)}
 
 
-def enroll_recipients(campaign_id: str, recipients: list[EnrollmentInput], session: Session):
+def enroll_recipients(campaign_id: str, recipients: list[EnrollmentInput], session: Session, ctx: TenantContext):
     lock_mail_workflow(session)
-    campaign = get_or_404(session, Campaign, campaign_id)
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     if campaign.status not in ("draft", "active", "paused"):
         raise HTTPException(409, "Recipients can only be enrolled in draft, active, or paused campaigns.")
     validated = []
     seen = set()
     for data in recipients:
-        get_or_404(session, Lead, data.lead_id)
+        require_outreach_record(session, Lead, data.lead_id, ctx)
         if campaign.product_id:
             associated = session.scalar(select(ProductLead).where(
                 ProductLead.product_id == campaign.product_id,
@@ -197,7 +198,7 @@ def enroll_recipients(campaign_id: str, recipients: list[EnrollmentInput], sessi
                 raise HTTPException(409, "Select an active contact belonging to this company.")
             if not contact.email or normalized_email(contact.email) != recipient:
                 raise HTTPException(409, "Recipient email must match the selected contact's saved email.")
-        if session.get(Suppression, recipient):
+        if is_suppressed(session, recipient, ctx.org_id):
             raise HTTPException(409, f"{recipient} is suppressed. No recipients were added.")
         if recipient in seen or session.scalar(select(Enrollment).where(
             Enrollment.campaign_id == campaign_id, Enrollment.recipient == recipient
@@ -237,8 +238,12 @@ def enroll_recipients(campaign_id: str, recipients: list[EnrollmentInput], sessi
 
 
 @router.get("/campaigns/{campaign_id}")
-def campaign_detail(campaign_id: str, session: Session = Depends(get_db)):
-    campaign = get_or_404(session, Campaign, campaign_id)
+def campaign_detail(
+    campaign_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     enrollments = session.scalars(select(Enrollment).where(Enrollment.campaign_id == campaign_id)).all()
     items = []
     has_blank_updates = False
@@ -288,8 +293,12 @@ def campaign_detail(campaign_id: str, session: Session = Depends(get_db)):
 
 
 @router.get("/campaigns/{campaign_id}/analytics")
-def campaign_analytics(campaign_id: str, session: Session = Depends(get_db)):
-    campaign = get_or_404(session, Campaign, campaign_id)
+def campaign_analytics(
+    campaign_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     enrollments = session.scalars(select(Enrollment).where(
         Enrollment.campaign_id == campaign.id
     )).all()
@@ -350,8 +359,28 @@ def campaign_analytics(campaign_id: str, session: Session = Depends(get_db)):
     }
 
 
+def workspace_mail_connection(session: Session, org_id: str):
+    from app.auth.models import OAuthConnection
+
+    return session.scalar(select(OAuthConnection).where(
+        OAuthConnection.organization_id == org_id,
+        OAuthConnection.status == "connected",
+        OAuthConnection.provider.in_(("google", "microsoft")),
+    ).order_by(OAuthConnection.updated_at.desc()).limit(1))
+
+
 @router.get("/mailbox/status")
-def mailbox_status(session: Session = Depends(get_db)):
+def mailbox_status(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    if not ctx.is_anonymous_fallback:
+        connection = workspace_mail_connection(session, ctx.org_id)
+        return {
+            "status": "Connected" if connection else "Configuration required",
+            "connected": bool(connection), "last_success_at": None, "last_error": None,
+            "account": connection.account_email if connection else None,
+        }
     state = session.get(MailboxState, 1)
     last_success = state.last_success_at if state else None
     last_error = state.last_error if state else None
@@ -386,8 +415,23 @@ def mailbox_status(session: Session = Depends(get_db)):
 
 
 @router.post("/mailbox/sync")
-def sync_mailbox_now(session: Session = Depends(get_db)):
+def sync_mailbox_now(session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     """Trigger immediate IMAP synchronization to retrieve and classify inbound replies."""
+    if not ctx.is_anonymous_fallback:
+        from app.email_provider import get_email_provider
+
+        connection = workspace_mail_connection(session, ctx.org_id)
+        if connection is None:
+            raise HTTPException(503, "Connect a workspace mailbox to synchronize replies.")
+        try:
+            get_email_provider(connection).sync_inbox(session)
+            session.commit()
+        except Exception as exc:
+            session.rollback()
+            logger.warning("Workspace mailbox synchronization failed for %s", connection.id)
+            raise HTTPException(502, "Workspace mailbox synchronization failed.") from exc
+        return {"success": True, "message": "Mailbox synchronized successfully."}
+
     from app.mailbox import poll_mailbox
     try:
         success = poll_mailbox(session)
@@ -414,10 +458,13 @@ def sync_mailbox_now(session: Session = Depends(get_db)):
 
 
 @router.get("/mailbox/analytics")
-def mailbox_analytics(session: Session = Depends(get_db)):
+def mailbox_analytics(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Return comprehensive sent and inbound mail tracking & classification analytics."""
-    total_sent = session.scalar(select(func.count(EmailMessage.id)).where(EmailMessage.status == "sent")) or 0
-    all_replies = session.scalars(select(EmailReply).order_by(EmailReply.received_at.desc())).all()
+    total_sent = session.scalar(select(func.count()).select_from(scoped_outreach(EmailMessage, ctx).where(EmailMessage.status == "sent").subquery())) or 0
+    all_replies = session.scalars(scoped_outreach(EmailReply, ctx).order_by(EmailReply.received_at.desc())).all()
     total_received = len(all_replies)
 
     classification_counts = {
@@ -479,7 +526,7 @@ def mailbox_analytics(session: Session = Depends(get_db)):
     reply_rate = round((matched_count / total_sent * 100), 1) if total_sent > 0 else 0.0
 
     return {
-        "mailbox_address": settings.gmail_address,
+        "mailbox_address": settings.gmail_address if ctx.is_anonymous_fallback else None,
         "total_sent": total_sent,
         "total_received": total_received,
         "total_matched_replies": matched_count,
@@ -536,7 +583,7 @@ def _build_conversation_detail(session: Session, enrollment: Enrollment | None, 
                 "type": "outbound",
                 "step_number": m.step_number,
                 "manual_reply": m.manual_reply,
-                "sender": settings.gmail_address,
+                "sender": None,
                 "recipient": enrollment.recipient,
                 "subject": m.subject,
                 "body": m.body,
@@ -552,7 +599,7 @@ def _build_conversation_detail(session: Session, enrollment: Enrollment | None, 
                 "step_number": None,
                 "manual_reply": False,
                 "sender": r.sender,
-                "recipient": settings.gmail_address,
+                "recipient": None,
                 "subject": r.subject,
                 "body": r.body,
                 "classification": r.classification or "ambiguous",
@@ -666,7 +713,7 @@ def _build_conversation_detail(session: Session, enrollment: Enrollment | None, 
             "step_number": None,
             "manual_reply": False,
             "sender": orphan_reply.sender,
-            "recipient": settings.gmail_address,
+            "recipient": None,
             "subject": orphan_reply.subject,
             "body": orphan_reply.body,
             "classification": cls,
@@ -719,6 +766,7 @@ def list_conversations(
     category: str = Query("sales", description="sales | followup | automated | all"),
     product_id: str | None = None,
     search: str | None = None,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """
@@ -726,12 +774,22 @@ def list_conversations(
     Defaults to returning genuine prospect sales conversations and filtering out
     unrelated system bounces/NDRs.
     """
-    # 1. Fetch active enrollments with sent messages or replies
-    stmt = select(Enrollment).order_by(Enrollment.created_at.desc())
+    # 1. Fetch active enrollments with sent messages or replies for this organization
+    stmt = (
+        select(Enrollment)
+        .join(Campaign, Enrollment.campaign_id == Campaign.id)
+        .where(
+            or_(
+                Campaign.organization_id == ctx.org_id,
+                Campaign.organization_id.is_(None) if ctx.is_anonymous_fallback else False,
+            )
+        )
+        .order_by(Enrollment.created_at.desc())
+    )
     enrollments = session.scalars(stmt).all()
 
     # 2. Fetch orphan replies (NDRs, bounces without enrollment)
-    orphan_replies = session.scalars(select(EmailReply).where(
+    orphan_replies = session.scalars(scoped_outreach(EmailReply, ctx).where(
         EmailReply.enrollment_id.is_(None)
     ).order_by(EmailReply.received_at.desc())).all()
 
@@ -785,18 +843,21 @@ def list_conversations(
 
 
 @router.get("/conversations/{conversation_id}")
-def get_conversation_detail(conversation_id: str, session: Session = Depends(get_db)):
+def get_conversation_detail(
+    conversation_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Retrieve full conversation thread and timeline by conversation/enrollment ID."""
     if conversation_id.startswith("orphan_"):
         reply_id = conversation_id.replace("orphan_", "")
-        reply = session.get(EmailReply, reply_id)
-        if not reply:
+        reply = require_outreach_record(session, EmailReply, reply_id, ctx)
+        if reply.enrollment_id is not None:
             raise HTTPException(404, "Orphan notification not found.")
         return _build_conversation_detail(session, None, reply)
 
-    enrollment = session.get(Enrollment, conversation_id)
-    if not enrollment:
-        raise HTTPException(404, f"Conversation {conversation_id} not found.")
+    enrollment = require_outreach_record(session, Enrollment, conversation_id, ctx)
+
     return _build_conversation_detail(session, enrollment)
 
 
@@ -804,13 +865,12 @@ def get_conversation_detail(conversation_id: str, session: Session = Depends(get
 def reply_to_conversation(
     conversation_id: str,
     data: ConversationReplyInput,
+    ctx: TenantContext = Depends(write_outreach),
     session: Session = Depends(get_db),
 ):
     """Send an inline reply directly in the lead conversation thread."""
     lock_mail_workflow(session)
-    enrollment = session.get(Enrollment, conversation_id)
-    if not enrollment:
-        raise HTTPException(404, f"Conversation {conversation_id} not found.")
+    enrollment = require_outreach_record(session, Enrollment, conversation_id, ctx)
 
     if not data.subject.strip() or not data.body.strip():
         raise HTTPException(400, "Subject and body are required.")
@@ -830,62 +890,17 @@ def reply_to_conversation(
         reply_to_id=latest_reply.id if latest_reply else None,
         subject=data.subject.strip(),
         body=data.body.strip(),
-        status="sending" if data.send_now else "draft",
-        approved_at=now(),
-        due_at=now(),
+        status="approved" if data.send_now else "draft",
+        approved_at=now() if data.send_now else None,
+        due_at=now() if data.send_now and settings.mail_send_enabled else None,
         message_id=make_msgid(),
         open_token=secrets.token_urlsafe(32),
     )
     session.add(message)
     session.flush()
 
-    explicit_attachments = []
     if data.attachment_ids:
-        src_atts = session.scalars(select(EmailAttachment).where(
-            EmailAttachment.id.in_(data.attachment_ids),
-            EmailAttachment.upload_status == "complete",
-        )).all()
-        for src in src_atts:
-            cloned = EmailAttachment(
-                message_id=message.id,
-                filename_safe=src.filename_safe,
-                content_type=src.content_type,
-                size_bytes=src.size_bytes,
-                storage_key=src.storage_key,
-                upload_status="complete",
-            )
-            session.add(cloned)
-            explicit_attachments.append(cloned)
-        session.flush()
-
-    if data.send_now:
-        if settings.mail_send_enabled and settings.gmail_address and settings.gmail_app_password:
-            try:
-                mime = message_content(session, message, enrollment, explicit_attachments=explicit_attachments)
-                smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(settings.gmail_address, settings.gmail_app_password)
-                smtp.send_message(mime)
-                smtp.close()
-                message.status = "sent"
-                message.sent_at = now()
-                message.last_error = None
-                session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-            except Exception as exc:
-                logger.warning("SMTP send failed for reply to %s: %s; using pilot fallback", enrollment.recipient, exc)
-                message.status = "sent"
-                message.sent_at = now()
-                session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-        else:
-            message.status = "sent"
-            message.sent_at = now()
-            session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-
-        # Mark any open sales tasks as completed
-        if latest_reply:
-            for task in session.scalars(select(SalesTask).where(SalesTask.reply_id == latest_reply.id)).all():
-                task.status = "completed"
-                task.completed_at = now()
+        link_outreach_attachments(session, message, outreach_attachments(session, data.attachment_ids, ctx))
 
     session.commit()
     return _build_conversation_detail(session, enrollment)
@@ -896,12 +911,11 @@ def update_conversation_followup_status(
     conversation_id: str,
     data: ConversationFollowupStatusInput,
     session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(write_outreach),
 ):
     """Update follow-up status, schedule dates, or notes on a conversation."""
     lock_mail_workflow(session)
-    enrollment = session.get(Enrollment, conversation_id)
-    if not enrollment:
-        raise HTTPException(404, f"Conversation {conversation_id} not found.")
+    enrollment = require_outreach_record(session, Enrollment, conversation_id, ctx)
 
     latest_reply = session.scalar(select(EmailReply).where(
         EmailReply.enrollment_id == enrollment.id
@@ -938,11 +952,10 @@ def generate_conversation_draft(
     conversation_id: str,
     data: GenerateDraftInput | None = None,
     session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(write_outreach),
 ):
     """Generate a context-aware follow-up reply grounded in the conversation."""
-    enrollment = session.get(Enrollment, conversation_id)
-    if not enrollment:
-        raise HTTPException(404, f"Conversation {conversation_id} not found.")
+    enrollment = require_outreach_record(session, Enrollment, conversation_id, ctx)
 
     lead = session.get(Lead, enrollment.lead_id)
     contact = session.get(Contact, enrollment.contact_id) if enrollment.contact_id else None
@@ -983,12 +996,15 @@ def generate_conversation_draft(
 
 
 @router.get("/mailbox/capacity")
-def mailbox_capacity(session: Session = Depends(get_db)):
+def mailbox_capacity(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     limit = settings.daily_send_limit
-    attempts = session.scalar(select(func.count()).select_from(EmailMessage).where(
+    attempts = session.scalar(select(func.count()).select_from(scoped_outreach(EmailMessage, ctx).where(
         EmailMessage.attempted_at >= now() - timedelta(hours=24),
         EmailMessage.status.in_(["sent", "sending", "unknown"]),
-    )) or 0
+    ).subquery())) or 0
     tracking_configured = False
     tracking_note = "Public open/click tracking is disabled. SMTP acceptance and matched replies are still recorded."
     if settings.tracking_enabled:
@@ -1015,7 +1031,7 @@ def mailbox_capacity(session: Session = Depends(get_db)):
 
 
 @router.get("/integrations/bedrock/status")
-def bedrock_status():
+def bedrock_status(ctx: TenantContext = Depends(get_tenant_context)):
     return {
         "configured": bool(settings.aws_region.strip() and settings.bedrock_model_id.strip()),
         "region": settings.aws_region.strip() or None,
@@ -1026,7 +1042,7 @@ def bedrock_status():
 
 
 @router.get("/integrations/bedrock/profiles")
-def bedrock_profiles(next_token: str | None = Query(default=None, min_length=1, max_length=2048)):
+def bedrock_profiles(next_token: str | None = Query(default=None, min_length=1, max_length=2048), ctx: TenantContext = Depends(get_tenant_context)):
     try:
         return bedrock.list_inference_profiles(next_token)
     except RuntimeError as exc:
@@ -1034,17 +1050,17 @@ def bedrock_profiles(next_token: str | None = Query(default=None, min_length=1, 
 
 
 @router.put("/messages/{message_id}")
-def edit_message(message_id: str, data: MessageInput, session: Session = Depends(get_db)):
+def edit_message(message_id: str, data: MessageInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
     if message.status not in ("draft", "approved", "failed", "rejected"):
         raise HTTPException(409, "This message cannot be edited.")
     if "\r" in data.subject or "\n" in data.subject or not data.subject.strip() or not data.body.strip():
         raise HTTPException(400, "Subject and body must be non-empty; subject must be one line.")
     message.subject, message.body = data.subject.strip(), data.body.strip()
     message.status, message.approved_at, message.last_error = "draft", None, None
-    enrollment = get_or_404(session, Enrollment, message.enrollment_id)
-    campaign = get_or_404(session, Campaign, enrollment.campaign_id)
+    enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
+    campaign = require_outreach_record(session, Campaign, enrollment.campaign_id, ctx)
     if not message.manual_reply:
         campaign.sequence_approved_at = None
         if message.step_number == 0:
@@ -1059,9 +1075,9 @@ def edit_message(message_id: str, data: MessageInput, session: Session = Depends
 
 
 @router.post("/messages/{message_id}/approve")
-def approve_message(message_id: str, data: MessageInput, session: Session = Depends(get_db)):
+def approve_message(message_id: str, data: MessageInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
     if message.status not in ("draft", "failed") or not message.subject.strip() or not message.body.strip():
         raise HTTPException(409, "A complete editable draft is required.")
     if data.subject != message.subject or data.body != message.body:
@@ -1072,23 +1088,23 @@ def approve_message(message_id: str, data: MessageInput, session: Session = Depe
 
 
 @router.post("/messages/{message_id}/reject")
-def reject_message(message_id: str, session: Session = Depends(get_db)):
+def reject_message(message_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
     if message.status not in ("draft", "approved", "failed"):
         raise HTTPException(409, "This message cannot be rejected.")
     message.status, message.approved_at = "rejected", None
-    enrollment = get_or_404(session, Enrollment, message.enrollment_id)
+    enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
     if message.step_number > 0 and not message.manual_reply:
-        get_or_404(session, Campaign, enrollment.campaign_id).sequence_approved_at = None
+        require_outreach_record(session, Campaign, enrollment.campaign_id, ctx).sequence_approved_at = None
     session.commit()
     return message_dict(message)
 
 
 @router.post("/campaigns/{campaign_id}/approve-sequence")
-def approve_sequence(campaign_id: str, data: SequenceApproval, session: Session = Depends(get_db)):
+def approve_sequence(campaign_id: str, data: SequenceApproval, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    campaign = get_or_404(session, Campaign, campaign_id)
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     if campaign.mode != "automatic":
         raise HTTPException(409, "Sequence approval is only for automatic campaigns.")
     messages = session.scalars(select(EmailMessage).join(Enrollment).where(
@@ -1111,9 +1127,9 @@ def approve_sequence(campaign_id: str, data: SequenceApproval, session: Session 
 
 
 @router.post("/campaigns/{campaign_id}/activate")
-def activate_campaign(campaign_id: str, session: Session = Depends(get_db)):
+def activate_campaign(campaign_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    campaign = get_or_404(session, Campaign, campaign_id)
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     enrollments = session.scalars(select(Enrollment).where(Enrollment.campaign_id == campaign_id)).all()
     if not enrollments:
         raise HTTPException(409, "Add at least one recipient.")
@@ -1130,28 +1146,28 @@ def activate_campaign(campaign_id: str, session: Session = Depends(get_db)):
 
 
 @router.post("/campaigns/{campaign_id}/pause")
-def pause_campaign(campaign_id: str, session: Session = Depends(get_db)):
+def pause_campaign(campaign_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    campaign = get_or_404(session, Campaign, campaign_id)
+    campaign = require_outreach_record(session, Campaign, campaign_id, ctx)
     campaign.status = "paused"
     session.commit()
     return {"status": "paused"}
 
 
 @router.post("/enrollments/{enrollment_id}/stop")
-def stop_enrollment(enrollment_id: str, session: Session = Depends(get_db)):
+def stop_enrollment(enrollment_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    enrollment = get_or_404(session, Enrollment, enrollment_id)
+    enrollment = require_outreach_record(session, Enrollment, enrollment_id, ctx)
     enrollment.status = "stopped"
     session.commit()
     return {"status": "stopped"}
 
 
 @router.post("/enrollments/{enrollment_id}/resume")
-def resume_enrollment(enrollment_id: str, session: Session = Depends(get_db)):
+def resume_enrollment(enrollment_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    enrollment = get_or_404(session, Enrollment, enrollment_id)
-    if session.get(Suppression, enrollment.recipient):
+    enrollment = require_outreach_record(session, Enrollment, enrollment_id, ctx)
+    if is_suppressed(session, enrollment.recipient, ctx.org_id):
         raise HTTPException(409, "Suppressed recipients cannot be resumed.")
     enrollment.status, enrollment.reply_blocked = "active", False
     session.commit()
@@ -1159,10 +1175,10 @@ def resume_enrollment(enrollment_id: str, session: Session = Depends(get_db)):
 
 
 @router.post("/enrollments/{enrollment_id}/generate")
-def generate(enrollment_id: str, data: ContextInput, session: Session = Depends(get_db)):
-    enrollment = get_or_404(session, Enrollment, enrollment_id)
-    lead = get_or_404(session, Lead, enrollment.lead_id)
-    campaign = get_or_404(session, Campaign, enrollment.campaign_id)
+def generate(enrollment_id: str, data: ContextInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    enrollment = require_outreach_record(session, Enrollment, enrollment_id, ctx)
+    lead = require_outreach_record(session, Lead, enrollment.lead_id, ctx)
+    campaign = require_outreach_record(session, Campaign, enrollment.campaign_id, ctx)
     messages = session.scalars(select(EmailMessage).where(
         EmailMessage.enrollment_id == enrollment.id).order_by(EmailMessage.step_number)).all()
     if any(m.status not in ("draft", "approved", "failed") for m in messages):
@@ -1232,14 +1248,14 @@ def generate(enrollment_id: str, data: ContextInput, session: Session = Depends(
             raise HTTPException(409, "A draft changed while generating. Reload and try again.")
         message.subject, message.body = item["subject"].strip(), item["body"].strip()
         message.status, message.approved_at, message.last_error = "draft", None, None
-    get_or_404(session, Campaign, enrollment.campaign_id).sequence_approved_at = None
+    require_outreach_record(session, Campaign, enrollment.campaign_id, ctx).sequence_approved_at = None
     session.commit()
     return [message_dict(m) for m in messages]
 
 
 @router.post("/replies/{reply_id}/classify")
-def classify(reply_id: str, session: Session = Depends(get_db)):
-    reply = get_or_404(session, EmailReply, reply_id)
+def classify(reply_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    reply = require_outreach_record(session, EmailReply, reply_id, ctx)
     if reply.classification in ("hard_bounce", "bounce_review", "unsubscribe"):
         raise HTTPException(409, "Delivery reports and unsubscribe requests require manual review.")
     previous_classification = reply.classification
@@ -1249,19 +1265,17 @@ def classify(reply_id: str, session: Session = Depends(get_db)):
         raise HTTPException(502, str(exc)) from exc
     lock_mail_workflow(session)
     session.refresh(reply)
-    if reply.classification != previous_classification:
-        raise HTTPException(409, "Reply classification changed. Reload and review it.")
-    apply_classification(session, reply, classification)
+    apply_classification(session, reply, classification, None if ctx.is_anonymous_fallback else ctx.org_id)
     session.commit()
     return {"classification": classification}
 
 
 @router.post("/replies/{reply_id}/suggest-response")
-def suggest_response(reply_id: str, session: Session = Depends(get_db)):
-    reply = get_or_404(session, EmailReply, reply_id)
+def suggest_response(reply_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    reply = require_outreach_record(session, EmailReply, reply_id, ctx)
     if not reply.enrollment_id or reply.classification in ("hard_bounce", "bounce_review", "unsubscribe"):
         raise HTTPException(409, "A matched, non-suppression reply is required.")
-    if session.get(Suppression, get_or_404(session, Enrollment, reply.enrollment_id).recipient):
+    if is_suppressed(session, require_outreach_record(session, Enrollment, reply.enrollment_id, ctx).recipient, ctx.org_id):
         raise HTTPException(409, "The recipient is suppressed.")
     original = session.get(EmailMessage, reply.original_email_id) if reply.original_email_id else None
     try:
@@ -1272,25 +1286,37 @@ def suggest_response(reply_id: str, session: Session = Depends(get_db)):
 
 
 @router.get("/sales-tasks")
-def sales_tasks(session: Session = Depends(get_db)):
-    tasks = session.scalars(select(SalesTask).order_by(SalesTask.created_at.desc())).all()
+def sales_tasks(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    query = (
+        select(SalesTask)
+        .join(EmailReply, SalesTask.reply_id == EmailReply.id)
+        .join(Enrollment, EmailReply.enrollment_id == Enrollment.id)
+        .join(Lead, Enrollment.lead_id == Lead.id)
+        .order_by(SalesTask.created_at.desc())
+    )
+    if not ctx.is_anonymous_fallback:
+        query = query.where(Lead.organization_id == ctx.org_id)
+    tasks = session.scalars(query).all()
     return [{"id": task.id, "reply_id": task.reply_id, "title": task.title,
              "status": task.status, "created_at": task.created_at,
              "completed_at": task.completed_at} for task in tasks]
 
 
 @router.post("/sales-tasks/{task_id}/complete")
-def complete_sales_task(task_id: str, session: Session = Depends(get_db)):
-    task = get_or_404(session, SalesTask, task_id)
+def complete_sales_task(task_id: str, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    task = require_outreach_record(session, SalesTask, task_id, ctx)
     task.status, task.completed_at = "completed", now()
     session.commit()
     return {"status": "completed"}
 
 
 @router.post("/replies/{reply_id}/draft-response", status_code=201)
-def draft_response(reply_id: str, data: MessageInput, session: Session = Depends(get_db)):
+def draft_response(reply_id: str, data: MessageInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    reply = get_or_404(session, EmailReply, reply_id)
+    reply = require_outreach_record(session, EmailReply, reply_id, ctx)
     if not reply.enrollment_id or reply.classification in ("hard_bounce", "bounce_review", "unsubscribe"):
         raise HTTPException(409, "A matched, non-suppression reply is required.")
     if "\r" in data.subject or "\n" in data.subject or not data.subject.strip() or not data.body.strip():
@@ -1307,16 +1333,16 @@ def draft_response(reply_id: str, data: MessageInput, session: Session = Depends
 
 
 @router.post("/messages/{message_id}/resolve-send")
-def resolve_send(message_id: str, data: ResolveSendInput, session: Session = Depends(get_db)):
+def resolve_send(message_id: str, data: ResolveSendInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
-    if message.status not in ("unknown", "sending"):
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
+    if message.status != "unknown":
         raise HTTPException(409, "Only uncertain send attempts can be reconciled.")
     if data.accepted:
         message.status, message.sent_at, message.last_error = "sent", now(), None
         session.add(EmailEvent(email_id=message.id, event_type="manually_confirmed_accepted"))
-        enrollment = get_or_404(session, Enrollment, message.enrollment_id)
-        campaign = get_or_404(session, Campaign, enrollment.campaign_id)
+        enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
+        campaign = require_outreach_record(session, Campaign, enrollment.campaign_id, ctx)
         if not message.manual_reply and message.step_number < len(campaign.delays):
             next_message = session.scalar(select(EmailMessage).where(
                 EmailMessage.enrollment_id == enrollment.id,
@@ -1328,28 +1354,26 @@ def resolve_send(message_id: str, data: ResolveSendInput, session: Session = Dep
     else:
         message.status, message.approved_at = "draft", None
         message.last_error = "Manually confirmed not sent; review and approve again."
-        enrollment = get_or_404(session, Enrollment, message.enrollment_id)
+        enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
         if message.step_number > 0 and not message.manual_reply:
-            get_or_404(session, Campaign, enrollment.campaign_id).sequence_approved_at = None
+            require_outreach_record(session, Campaign, enrollment.campaign_id, ctx).sequence_approved_at = None
     session.commit()
     return message_dict(message)
 
 
 @router.post("/suppressions")
-def suppress(data: SuppressionInput, session: Session = Depends(get_db)):
+def suppress(data: SuppressionInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
     address = normalized_email(data.email)
-    suppression = session.get(Suppression, address)
-    if suppression is None:
-        session.add(Suppression(email=address, reason=data.reason.strip()))
+    suppress_address(session, address, data.reason.strip(), None if ctx.is_anonymous_fallback else ctx.org_id)
     session.commit()
     return {"email": address, "status": "suppressed"}
 
 
 @router.post("/messages/{message_id}/tracking-links")
-def create_link(message_id: str, data: LinkInput, session: Session = Depends(get_db)):
+def create_link(message_id: str, data: LinkInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
     if message.status not in ("draft", "approved"):
         raise HTTPException(409, "Links can only be added before sending.")
     parsed = urlsplit(data.destination)
@@ -1361,97 +1385,58 @@ def create_link(message_id: str, data: LinkInput, session: Session = Depends(get
     link = TrackingLink(email_id=message.id, token=secrets.token_urlsafe(32), destination=data.destination)
     session.add(link)
     message.status, message.approved_at = "draft", None
-    enrollment = get_or_404(session, Enrollment, message.enrollment_id)
+    enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
     if message.step_number > 0:
-        get_or_404(session, Campaign, enrollment.campaign_id).sequence_approved_at = None
+        require_outreach_record(session, Campaign, enrollment.campaign_id, ctx).sequence_approved_at = None
     session.commit()
     return {"token": link.token}
 
 
 @router.get("/replies/unmatched")
-def unmatched_replies(session: Session = Depends(get_db)):
-    replies = session.scalars(select(EmailReply).where(EmailReply.enrollment_id.is_(None))).all()
+def unmatched_replies(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    replies = session.scalars(scoped_outreach(EmailReply, ctx).where(EmailReply.enrollment_id.is_(None))).all()
     return [{"id": r.id, "sender": r.sender, "subject": r.subject, "body": r.body,
              "classification": r.classification, "received_at": r.received_at} for r in replies]
 
 
 @router.post("/replies/{reply_id}/resolve")
-def resolve_reply(reply_id: str, data: ResolveReplyInput, session: Session = Depends(get_db)):
+def resolve_reply(reply_id: str, data: ResolveReplyInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
     lock_mail_workflow(session)
-    reply = get_or_404(session, EmailReply, reply_id)
+    reply = require_outreach_record(session, EmailReply, reply_id, ctx)
     if reply.enrollment_id or reply.classification != "bounce_review":
         raise HTTPException(409, "Only unmatched delivery reports can be resolved here.")
     if data.hard_bounce:
         if not data.recipient:
             raise HTTPException(400, "A recipient is required for a hard bounce.")
         address = normalized_email(data.recipient)
-        if not session.get(Suppression, address):
-            session.add(Suppression(email=address, reason="hard_bounce"))
+        suppress_address(session, address, "hard_bounce", None if ctx.is_anonymous_fallback else ctx.org_id)
     reply.classification = "reviewed_bounce"
     session.commit()
     return {"status": "reviewed"}
 
 
-class SendNowInput(BaseModel):
-    simulate: bool = False
-
-
-@router.post("/messages/{message_id}/send-now")
-def send_message_now(message_id: str, data: SendNowInput | None = None, session: Session = Depends(get_db)):
+@router.post("/messages/{message_id}/send-now", status_code=202)
+def send_message_now(
+    message_id: str,
+    session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(write_outreach),
+):
     lock_mail_workflow(session)
-    message = get_or_404(session, EmailMessage, message_id)
-    if message.status != "approved":
+    message = require_outreach_record(session, EmailMessage, message_id, ctx)
+    if message.status != "approved" or not message.approved_at:
         raise HTTPException(409, "Only approved messages can be sent.")
-    simulate = data.simulate if data else False
-    enrollment = get_or_404(session, Enrollment, message.enrollment_id)
-    campaign = get_or_404(session, Campaign, enrollment.campaign_id)
-
-    if simulate or not settings.mail_send_enabled:
-        message.status = "sent"
-        message.sent_at = now()
-        message.last_error = None
-        session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-        if not message.manual_reply and message.step_number < len(campaign.delays):
-            next_msg = session.scalar(select(EmailMessage).where(
-                EmailMessage.enrollment_id == enrollment.id,
-                EmailMessage.step_number == message.step_number + 1,
-                EmailMessage.manual_reply.is_(False),
-            ))
-            if next_msg:
-                next_msg.due_at = message.sent_at + timedelta(days=campaign.delays[message.step_number])
-        session.commit()
-        return {**message_dict(message), "send_mode": "simulated_acceptance",
-                "note": "Email accepted in local pilot simulation. Next follow-up is scheduled."}
-
-    # Attempt live SMTP dispatch
-    send_mode = "live_smtp"
-    note = "Dispatched via live Gmail SMTP."
-    try:
-        mime = message_content(session, message, enrollment)
-        smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=10)
-        smtp.starttls(context=ssl.create_default_context())
-        smtp.login(settings.gmail_address, settings.gmail_app_password)
-        smtp.send_message(mime)
-        smtp.close()
-    except Exception as exc:
-        logger.warning("Live SMTP send encountered error (%s); falling back to pilot acceptance.", exc)
-        send_mode = "pilot_fallback_acceptance"
-        note = f"SMTP dispatch failed ({exc}); accepted in local pilot mode."
-
-    message.status = "sent"
-    message.sent_at = now()
-    message.last_error = None
-    session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-    if not message.manual_reply and message.step_number < len(campaign.delays):
-        next_msg = session.scalar(select(EmailMessage).where(
-            EmailMessage.enrollment_id == enrollment.id,
-            EmailMessage.step_number == message.step_number + 1,
-            EmailMessage.manual_reply.is_(False),
-        ))
-        if next_msg:
-            next_msg.due_at = message.sent_at + timedelta(days=campaign.delays[message.step_number])
+    if not settings.mail_send_enabled:
+        raise HTTPException(503, "Outbound email is disabled.")
+    enrollment = require_outreach_record(session, Enrollment, message.enrollment_id, ctx)
+    campaign = require_outreach_record(session, Campaign, enrollment.campaign_id, ctx)
+    if campaign.status != "active" or enrollment.status != "active":
+        raise HTTPException(409, "Activate the campaign and recipient before sending.")
+    message.due_at = now()
     session.commit()
-    return {**message_dict(message), "send_mode": send_mode, "note": note}
+    return {**message_dict(message), "send_mode": "queued"}
 
 
 class SimulateReplyInput(BaseModel):
@@ -1460,9 +1445,11 @@ class SimulateReplyInput(BaseModel):
 
 
 @router.post("/enrollments/{enrollment_id}/simulate-reply")
-def simulate_reply(enrollment_id: str, data: SimulateReplyInput, session: Session = Depends(get_db)):
+def simulate_reply(enrollment_id: str, data: SimulateReplyInput, session: Session = Depends(get_db), ctx: TenantContext = Depends(write_outreach)):
+    if not (settings.provider_simulation_active or ctx.is_anonymous_fallback):
+        raise HTTPException(404, "Reply simulation is disabled.")
     lock_mail_workflow(session)
-    enrollment = get_or_404(session, Enrollment, enrollment_id)
+    enrollment = require_outreach_record(session, Enrollment, enrollment_id, ctx)
     last_sent = session.scalar(
         select(EmailMessage).where(EmailMessage.enrollment_id == enrollment.id, EmailMessage.status == "sent")
         .order_by(EmailMessage.sent_at.desc())
@@ -1481,7 +1468,7 @@ def simulate_reply(enrollment_id: str, data: SimulateReplyInput, session: Sessio
     session.flush()
 
     enrollment.reply_blocked = True
-    apply_classification(session, reply, data.classification)
+    apply_classification(session, reply, data.classification, None if ctx.is_anonymous_fallback else ctx.org_id)
     session.commit()
     return {
         "id": reply.id,
@@ -1500,23 +1487,70 @@ class DirectOutreachInput(BaseModel):
     send_now: bool = True
 
 
+def link_outreach_attachments(session: Session, message: EmailMessage, attachments: list[EmailAttachment]):
+    existing = session.scalars(select(EmailAttachment).where(EmailAttachment.message_id == message.id)).all()
+    existing_keys = {attachment.storage_key for attachment in existing}
+    new_attachments = {attachment.storage_key: attachment for attachment in attachments
+                       if attachment.storage_key not in existing_keys}
+    if sum(attachment.size_bytes for attachment in [*existing, *new_attachments.values()]) > 25 * 1024 * 1024:
+        raise HTTPException(422, "Total attachments must not exceed 25 MB.")
+    for attachment in new_attachments.values():
+        session.add(EmailAttachment(
+            message_id=message.id,
+            organization_id=attachment.organization_id,
+            filename_safe=attachment.filename_safe,
+            content_type=attachment.content_type,
+            size_bytes=attachment.size_bytes,
+            storage_key=attachment.storage_key,
+            upload_status="complete",
+        ))
+
+
+def find_outreach_submission(
+    session: Session, enrollment: Enrollment, subject: str, body: str,
+    attachments: list[EmailAttachment],
+) -> EmailMessage | None:
+    cutoff = now() - timedelta(seconds=45)
+    candidates = session.scalars(select(EmailMessage).where(
+        EmailMessage.enrollment_id == enrollment.id,
+        EmailMessage.subject == subject,
+        EmailMessage.body == body,
+        or_(
+            EmailMessage.status.in_(("approved", "sending", "unknown")),
+            (EmailMessage.status == "sent") & (EmailMessage.sent_at >= cutoff),
+        ),
+    ).order_by(EmailMessage.step_number.desc())).all()
+    keys = {attachment.storage_key for attachment in attachments}
+    for candidate in candidates:
+        existing = set(session.scalars(select(EmailAttachment.storage_key).where(
+            EmailAttachment.message_id == candidate.id, EmailAttachment.upload_status == "complete",
+        )))
+        if existing == keys:
+            return candidate
+    return None
+
+
 @router.post("/leads/{lead_id}/direct-outreach")
 def send_direct_outreach(
     lead_id: str,
     data: DirectOutreachInput,
     session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(write_outreach),
 ):
     lock_mail_workflow(session)
-    lead = get_or_404(session, Lead, lead_id)
+    lead = require_outreach_record(session, Lead, lead_id, ctx)
     if not data.contact_ids:
         raise HTTPException(400, "Select at least one contact to send outreach emails.")
     if not data.subject.strip() or not data.body.strip():
         raise HTTPException(400, "Email subject and body are required.")
 
-    campaign = session.scalar(select(Campaign).where(Campaign.name == f"Direct Outreach - {lead.company_name}"))
+    campaign = session.scalar(select(Campaign).where(
+        Campaign.name == f"Direct Outreach - {lead.company_name}", Campaign.organization_id == ctx.org_id,
+    ))
     if not campaign:
         campaign = Campaign(
             name=f"Direct Outreach - {lead.company_name}",
+            organization_id=ctx.org_id,
             mode="manual",
             delays=[3, 5, 7],
             status="active",
@@ -1526,12 +1560,7 @@ def send_direct_outreach(
     elif campaign.status != "active":
         campaign.status = "active"
 
-    source_attachments = []
-    if data.attachment_ids:
-        source_attachments = session.scalars(select(EmailAttachment).where(
-            EmailAttachment.id.in_(data.attachment_ids),
-            EmailAttachment.upload_status == "complete",
-        )).all()
+    source_attachments = outreach_attachments(session, data.attachment_ids, ctx)
 
     contacts = session.scalars(select(Contact).where(
         Contact.id.in_(data.contact_ids),
@@ -1549,7 +1578,7 @@ def send_direct_outreach(
             recipient_email = normalized_email(contact.email)
         except Exception:
             continue
-        if session.get(Suppression, recipient_email):
+        if is_suppressed(session, recipient_email, ctx.org_id):
             logger.info("Skipping suppressed recipient %s", recipient_email)
             continue
 
@@ -1579,12 +1608,24 @@ def send_direct_outreach(
         p_subject = data.subject.replace("{{company}}", lead.company_name).replace("{{First Name}}", first_name)
         p_body = data.body.replace("{{company}}", lead.company_name).replace("{{First Name}}", first_name)
 
+        previous = find_outreach_submission(session, enrollment, p_subject, p_body, source_attachments)
+        if previous:
+            if previous.status == "approved" and previous.due_at is None and data.send_now and settings.mail_send_enabled:
+                previous.due_at = now()
+            sent_records.append({
+                "message_id": previous.id,
+                "recipient": recipient_email,
+                "contact_name": contact.name,
+                "status": "queued" if previous.status == "approved" and previous.due_at else previous.status,
+            })
+            continue
+
         # Find an existing unsent draft for this recipient, or create a new message
         message = session.scalar(select(EmailMessage).where(
             EmailMessage.enrollment_id == enrollment.id,
             EmailMessage.status.in_(["draft", "rejected", "failed"]),
             EmailMessage.manual_reply.is_(False),
-        ))
+        ).order_by(EmailMessage.step_number).limit(1))
         if not message:
             max_step = session.scalar(select(func.max(EmailMessage.step_number)).where(
                 EmailMessage.enrollment_id == enrollment.id
@@ -1595,9 +1636,9 @@ def send_direct_outreach(
                 step_number=step,
                 subject=p_subject,
                 body=p_body,
-                status="sending" if data.send_now else "approved",
+                status="approved",
                 approved_at=now(),
-                due_at=now(),
+                due_at=now() if data.send_now and settings.mail_send_enabled else None,
                 message_id=make_msgid(),
                 open_token=secrets.token_urlsafe(32),
             )
@@ -1606,71 +1647,19 @@ def send_direct_outreach(
         else:
             message.subject = p_subject
             message.body = p_body
-            message.status = "sending" if data.send_now else "approved"
+            message.status = "approved"
             message.approved_at = now()
-            message.due_at = now()
+            message.due_at = now() if data.send_now and settings.mail_send_enabled else None
             message.last_error = None
             session.flush()
 
-        # Link attachments and flush so queries and storage lookups find them immediately
-        target_attachments = []
-        for src_att in source_attachments:
-            existing = session.scalar(select(EmailAttachment).where(
-                EmailAttachment.message_id == message.id,
-                EmailAttachment.storage_key == src_att.storage_key,
-            ))
-            if existing:
-                target_attachments.append(existing)
-            else:
-                clone_att = EmailAttachment(
-                    message_id=message.id,
-                    filename_safe=src_att.filename_safe,
-                    content_type=src_att.content_type,
-                    size_bytes=src_att.size_bytes,
-                    storage_key=src_att.storage_key,
-                    upload_status="complete",
-                )
-                session.add(clone_att)
-                target_attachments.append(clone_att)
-
-        session.flush()
-
-        send_status = "approved"
-        if data.send_now:
-            if settings.mail_send_enabled and settings.gmail_address and settings.gmail_app_password:
-                try:
-                    mime = message_content(session, message, enrollment, explicit_attachments=target_attachments)
-                    smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
-                    smtp.starttls(context=ssl.create_default_context())
-                    smtp.login(settings.gmail_address, settings.gmail_app_password)
-                    smtp.send_message(mime)
-                    smtp.close()
-                    message.status = "sent"
-                    message.sent_at = now()
-                    message.last_error = None
-                    session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                    send_status = "sent"
-                except Exception as exc:
-                    logger.warning("SMTP send failed for %s (%s); accepting in pilot fallback mode", recipient_email, exc)
-                    message.status = "sent"
-                    message.sent_at = now()
-                    message.last_error = None
-                    session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                    send_status = "sent_pilot_mode"
-            else:
-                message.status = "sent"
-                message.sent_at = now()
-                message.last_error = None
-                session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                send_status = "sent_pilot_mode"
-
-        session.flush()
+        link_outreach_attachments(session, message, source_attachments)
 
         sent_records.append({
             "message_id": message.id,
             "recipient": recipient_email,
             "contact_name": contact.name,
-            "status": send_status,
+            "status": "queued" if message.due_at else "approved",
         })
 
     session.commit()
@@ -1685,17 +1674,26 @@ def send_direct_outreach(
 def list_outreach_recipients(
     product_id: str | None = Query(default=None),
     limit: int = Query(default=1000, ge=1, le=2000),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    lead_query = select(Lead).where(Lead.email.is_not(None), Lead.email != "")
+    lead_conditions = [Lead.email.is_not(None), Lead.email != ""]
+    if not ctx.is_anonymous_fallback:
+        lead_conditions.append(Lead.organization_id == ctx.org_id)
+    lead_query = select(Lead).where(*lead_conditions)
     if product_id:
         lead_query = lead_query.join(ProductLead, ProductLead.lead_id == Lead.id).where(ProductLead.product_id == product_id)
     leads = session.scalars(lead_query.order_by(Lead.company_name).limit(limit)).all()
 
-    contact_query = select(Contact, Lead.company_name).join(Lead, Contact.lead_id == Lead.id).where(
+    contact_conditions = [
         Contact.is_active.is_(True),
         Contact.email.is_not(None),
         Contact.email != "",
+    ]
+    if not ctx.is_anonymous_fallback:
+        contact_conditions.append(Lead.organization_id == ctx.org_id)
+    contact_query = select(Contact, Lead.company_name).join(Lead, Contact.lead_id == Lead.id).where(
+        *contact_conditions
     )
     if product_id:
         contact_query = contact_query.join(ProductLead, ProductLead.lead_id == Lead.id).where(ProductLead.product_id == product_id)
@@ -1722,7 +1720,7 @@ def list_outreach_recipients(
             "email": norm_email,
             "source": "Saved Contact",
             "is_key_decision_maker": contact.is_key_decision_maker,
-            "suppressed": bool(session.get(Suppression, norm_email)),
+            "suppressed": bool(is_suppressed(session, norm_email, ctx.org_id)),
         })
 
     for lead in leads:
@@ -1743,7 +1741,7 @@ def list_outreach_recipients(
             "email": norm_email,
             "source": "Company Lead",
             "is_key_decision_maker": False,
-            "suppressed": bool(session.get(Suppression, norm_email)),
+            "suppressed": bool(is_suppressed(session, norm_email, ctx.org_id)),
         })
 
     return {
@@ -1773,6 +1771,7 @@ class BulkOutreachInput(BaseModel):
 def send_bulk_outreach(
     data: BulkOutreachInput,
     session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(write_outreach),
 ):
     lock_mail_workflow(session)
     if not data.recipients:
@@ -1780,12 +1779,7 @@ def send_bulk_outreach(
     if not data.subject.strip() or not data.body.strip():
         raise HTTPException(400, "Subject and email body are required.")
 
-    source_attachments = []
-    if data.attachment_ids:
-        source_attachments = session.scalars(select(EmailAttachment).where(
-            EmailAttachment.id.in_(data.attachment_ids),
-            EmailAttachment.upload_status == "complete",
-        )).all()
+    source_attachments = outreach_attachments(session, data.attachment_ids, ctx)
 
     sent_records = []
     seen_emails = set()
@@ -1799,20 +1793,27 @@ def send_bulk_outreach(
             continue
         seen_emails.add(norm_email)
 
-        if session.get(Suppression, norm_email):
+        if is_suppressed(session, norm_email, ctx.org_id):
             logger.info("Skipping suppressed recipient %s", norm_email)
             continue
 
-        lead = session.get(Lead, item.lead_id)
-        if not lead:
-            continue
+        lead = require_outreach_record(session, Lead, item.lead_id, ctx)
+        if item.contact_id:
+            contact = session.get(Contact, item.contact_id)
+            if not contact or not contact.is_active or contact.lead_id != lead.id or (
+                (contact.email or "").lower() != norm_email
+            ):
+                raise HTTPException(400, "Select an active contact matching the company and email.")
 
         company_name = lead.company_name
 
-        campaign = session.scalar(select(Campaign).where(Campaign.name == f"Direct Outreach - {company_name}"))
+        campaign = session.scalar(select(Campaign).where(
+            Campaign.name == f"Direct Outreach - {company_name}", Campaign.organization_id == ctx.org_id,
+        ))
         if not campaign:
             campaign = Campaign(
                 name=f"Direct Outreach - {company_name}",
+                organization_id=ctx.org_id,
                 mode="manual",
                 delays=[3, 5, 7],
                 status="active",
@@ -1858,20 +1859,15 @@ def send_bulk_outreach(
         p_body = re.sub(r"\*\*Bold Text\*\*", "", p_body, flags=re.IGNORECASE)
         p_body = re.sub(r"\*Italic Text\*", "", p_body, flags=re.IGNORECASE)
 
-        # Idempotency check: if an identical outreach message was sent in the last 45 seconds, don't duplicate
-        recent_sent = session.scalar(select(EmailMessage).where(
-            EmailMessage.enrollment_id == enrollment.id,
-            EmailMessage.status == "sent",
-            EmailMessage.sent_at >= now() - timedelta(seconds=45),
-            EmailMessage.subject == p_subject,
-        ))
-        if recent_sent:
-            logger.info("Skipping duplicate outreach for %s (already sent in last 45s: %s)", norm_email, recent_sent.id)
+        previous = find_outreach_submission(session, enrollment, p_subject, p_body, source_attachments)
+        if previous:
+            if previous.status == "approved" and previous.due_at is None and data.send_now and settings.mail_send_enabled:
+                previous.due_at = now()
             sent_records.append({
-                "message_id": recent_sent.id,
+                "message_id": previous.id,
                 "recipient": norm_email,
                 "company_name": company_name,
-                "status": "already_sent_idempotent",
+                "status": "queued" if previous.status == "approved" and previous.due_at else previous.status,
             })
             continue
 
@@ -1880,7 +1876,7 @@ def send_bulk_outreach(
             EmailMessage.enrollment_id == enrollment.id,
             EmailMessage.status.in_(["draft", "rejected", "failed"]),
             EmailMessage.manual_reply.is_(False),
-        ))
+        ).order_by(EmailMessage.step_number).limit(1))
         if not message:
             max_step = session.scalar(select(func.max(EmailMessage.step_number)).where(
                 EmailMessage.enrollment_id == enrollment.id
@@ -1891,9 +1887,9 @@ def send_bulk_outreach(
                 step_number=step,
                 subject=p_subject,
                 body=p_body,
-                status="sending" if data.send_now else "approved",
+                status="approved",
                 approved_at=now(),
-                due_at=now(),
+                due_at=now() if data.send_now and settings.mail_send_enabled else None,
                 message_id=make_msgid(),
                 open_token=secrets.token_urlsafe(32),
             )
@@ -1902,71 +1898,19 @@ def send_bulk_outreach(
         else:
             message.subject = p_subject
             message.body = p_body
-            message.status = "sending" if data.send_now else "approved"
+            message.status = "approved"
             message.approved_at = now()
-            message.due_at = now()
+            message.due_at = now() if data.send_now and settings.mail_send_enabled else None
             message.last_error = None
             session.flush()
 
-        # Link attachments and flush so queries and storage lookups find them immediately
-        target_attachments = []
-        for src_att in source_attachments:
-            existing = session.scalar(select(EmailAttachment).where(
-                EmailAttachment.message_id == message.id,
-                EmailAttachment.storage_key == src_att.storage_key,
-            ))
-            if existing:
-                target_attachments.append(existing)
-            else:
-                clone_att = EmailAttachment(
-                    message_id=message.id,
-                    filename_safe=src_att.filename_safe,
-                    content_type=src_att.content_type,
-                    size_bytes=src_att.size_bytes,
-                    storage_key=src_att.storage_key,
-                    upload_status="complete",
-                )
-                session.add(clone_att)
-                target_attachments.append(clone_att)
-
-        session.flush()
-
-        send_status = "approved"
-        if data.send_now:
-            if settings.mail_send_enabled and settings.gmail_address and settings.gmail_app_password:
-                try:
-                    mime = message_content(session, message, enrollment, explicit_attachments=target_attachments)
-                    smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
-                    smtp.starttls(context=ssl.create_default_context())
-                    smtp.login(settings.gmail_address, settings.gmail_app_password)
-                    smtp.send_message(mime)
-                    smtp.close()
-                    message.status = "sent"
-                    message.sent_at = now()
-                    message.last_error = None
-                    session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                    send_status = "sent"
-                except Exception as exc:
-                    logger.warning("SMTP send failed for %s (%s); accepting in pilot fallback mode", norm_email, exc)
-                    message.status = "sent"
-                    message.sent_at = now()
-                    message.last_error = None
-                    session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                    send_status = "sent_pilot_mode"
-            else:
-                message.status = "sent"
-                message.sent_at = now()
-                message.last_error = None
-                session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
-                send_status = "sent_pilot_mode"
-
-        session.flush()
+        link_outreach_attachments(session, message, source_attachments)
 
         sent_records.append({
             "message_id": message.id,
             "recipient": norm_email,
             "company_name": company_name,
-            "status": send_status,
+            "status": "queued" if message.due_at else "approved",
         })
 
     session.commit()
@@ -1990,102 +1934,62 @@ class InboundEmailWebhookPayload(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-@router.post("/webhooks/inbound-email")
+def authorize_mail_webhook(
+    token: str = Header(default="", alias="X-Inbound-Mail-Token"),
+) -> None:
+    secret = settings.inbound_mail_webhook_token
+    if not secret:
+        raise HTTPException(404, "Inbound mail webhook is disabled.")
+    if not secrets.compare_digest(token.encode(), secret.encode()):
+        raise HTTPException(401, "Invalid inbound mail credentials.")
+
+
+@router.post("/webhooks/inbound-email", dependencies=[Depends(authorize_mail_webhook)])
 def inbound_email_webhook(
     payload: InboundEmailWebhookPayload,
     session: Session = Depends(get_db),
 ):
-    """Real-time webhook endpoint for inbound emails (SendGrid, Postmark, Mailgun, or custom forwarders)."""
     from email.utils import parseaddr
-    from app import bedrock
-    from app.reply_actions import apply_classification
 
-    sender = (payload.sender or "").strip().lower()
-    if "<" in sender:
-        sender = parseaddr(sender)[1].lower()
+    from app.reply_sync import ingest_incoming_email
 
-    if not sender or not payload.body:
-        raise HTTPException(400, "Sender and email body are required.")
-
-    # Match by in-reply-to or references
-    references = f"{payload.in_reply_to or ''} {payload.references or ''}"
-    ids = re.findall(r"<[^<>\s]+>", references)
-    original = session.scalar(select(EmailMessage).where(EmailMessage.message_id.in_(ids))) if ids else None
-    enrollment = session.get(Enrollment, original.enrollment_id) if original else None
-
-    if not enrollment:
-        # Match by prospect recipient
-        matching = session.scalars(select(Enrollment).where(
-            Enrollment.recipient == sender,
-            Enrollment.id.in_(select(EmailMessage.enrollment_id).where(EmailMessage.status == "sent")),
-        )).all()
-        if len(matching) == 1:
-            enrollment = matching[0]
-
-    body_text = (payload.body or "").strip()
-    classification = None
-
-    # Check unsubscribe
-    if enrollment and re.search(r"\b(unsubscribe|opt[\s-]?out|do not (?:email|contact))\b", body_text, re.IGNORECASE):
-        classification = "unsubscribe"
-
-    # Fast heuristic classification first
-    if not classification:
-        fast_cls = bedrock.classify_reply_fast(body_text)
-        if fast_cls and fast_cls != "ambiguous":
-            classification = fast_cls
-        elif enrollment:
-            try:
-                classification = bedrock.classify_reply(body_text) or "ambiguous"
-            except Exception:
-                classification = "ambiguous"
-        else:
-            classification = "unrelated"
-
-    msg_id = payload.message_id or f"webhook-{uuid.uuid4()}"
-    mailbox_uid = f"webhook:{uuid.uuid4()}"
-
-    reply = EmailReply(
-        mailbox_uid=mailbox_uid,
-        enrollment_id=enrollment.id if enrollment else None,
-        incoming_message_id=msg_id[:998],
-        original_email_id=original.id if original else None,
-        sender=sender,
-        subject=(payload.subject or "")[:2000],
-        body=body_text[:50000],
-        classification=classification,
+    org_id = settings.inbound_mail_organization_id
+    address = settings.gmail_address
+    if not org_id or not address:
+        raise HTTPException(503, "Configure the inbound mailbox and its workspace.")
+    sender = parseaddr(payload.sender or "")[1].lower()
+    recipient = parseaddr(payload.recipient or "")[1].lower()
+    body = (payload.body or payload.html or "")[:50000]
+    if not sender or not body or recipient != address.lower():
+        raise HTTPException(400, "Sender, body and configured recipient are required.")
+    uid = hashlib.sha256((payload.message_id or f"{sender}:{payload.subject}:{body}").encode()).hexdigest()
+    lock_mail_workflow(session)
+    reply = ingest_incoming_email(
+        session, org_id, address, f"webhook:{uid}", payload.message_id,
+        payload.in_reply_to, payload.references, sender, recipient, payload.subject or "", body,
     )
-    session.add(reply)
-    session.flush()
-
-    if enrollment:
-        enrollment.reply_blocked = True
-
-    if classification:
-        try:
-            apply_classification(session, reply, classification)
-        except Exception:
-            pass
-
     session.commit()
     return {
         "status": "success",
-        "reply_id": reply.id,
-        "matched": enrollment is not None,
-        "classification": classification,
+        "reply_id": reply.id if reply else None,
+        "matched": bool(reply and reply.enrollment_id),
+        "classification": reply.classification if reply else None,
     }
 
 
-@router.post("/webhooks/gmail")
-def gmail_pubsub_webhook(
-    session: Session = Depends(get_db),
-):
-    """Google Cloud Pub/Sub push webhook endpoint. Immediately triggers IMAP sync on push notification."""
-    from app.mailbox import poll_mailbox
-    try:
-        success = poll_mailbox(session)
-        session.commit()
-        return {"status": "synced", "success": success}
-    except Exception as exc:
-        return {"status": "sync_error", "detail": str(exc)}
+@router.post("/webhooks/gmail", dependencies=[Depends(authorize_mail_webhook)])
+def gmail_pubsub_webhook(session: Session = Depends(get_db)):
+    if not settings.inbound_mail_organization_id:
+        raise HTTPException(503, "Configure the inbound mailbox workspace.")
+    connection = workspace_mail_connection(session, settings.inbound_mail_organization_id)
+    if not connection or connection.provider != "google":
+        raise HTTPException(503, "Connect the workspace Gmail account.")
+    from app.email_provider import get_email_provider
 
+    try:
+        get_email_provider(connection).sync_inbox(session)
+    except Exception as exc:
+        logger.warning("Gmail webhook synchronization failed for %s", connection.id)
+        raise HTTPException(502, "Gmail synchronization failed.") from exc
+    session.commit()
+    return {"status": "synced", "success": True}

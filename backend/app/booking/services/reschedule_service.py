@@ -1,11 +1,11 @@
-import logging
 from datetime import datetime, timezone
-from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
+
 from app.booking.models import Booking, BookingEventLog
-from app.booking.providers.google_calendar_provider import GoogleCalendarProvider
+from app.booking.providers.google_calendar_provider import BookingCalendarError, GoogleCalendarProvider
 from app.booking.services.availability_service import (
     AvailabilityService,
     AvailabilityServiceError,
@@ -13,9 +13,6 @@ from app.booking.services.availability_service import (
 from app.booking.services.reservation_service import hash_token
 from app.booking.services.slot_generator import normalize_utc
 from app.meetings.models import Meeting
-
-logger = logging.getLogger(__name__)
-
 
 class RescheduleService:
     @staticmethod
@@ -77,6 +74,8 @@ class RescheduleService:
 
         # Update Google Calendar event
         if booking.google_calendar_event_id:
+            if not settings.booking_calendar_available_to(booking.profile.organization_id):
+                raise BookingCalendarError("A booking calendar is not configured for this workspace.")
             try:
                 GoogleCalendarProvider.update_calendar_event(
                     session=session,
@@ -86,8 +85,10 @@ class RescheduleService:
                     timezone_str=timezone_str,
                     reason=reason,
                 )
+            except BookingCalendarError:
+                raise
             except Exception as exc:
-                logger.warning("Could not update Google Calendar event: %s", exc)
+                raise BookingCalendarError("Google Calendar is unavailable. Try again later.") from exc
 
         # Update Booking
         booking.start_time = new_start_utc

@@ -1,0 +1,154 @@
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.events.models import CustomerEvent
+from app.events.schemas import EventIngest, EventTypeMetric
+from app.models import Contact, Lead
+
+logger = logging.getLogger("gtmprospecting.events")
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def record_event(
+    session: Session,
+    org_id: str,
+    payload: EventIngest,
+) -> CustomerEvent:
+    """Idempotently ingest and persist a customer behavioral event."""
+    # 1. Idempotency check
+    if payload.idempotency_key:
+        existing = session.scalar(
+            select(CustomerEvent).where(
+                CustomerEvent.organization_id == org_id,
+                CustomerEvent.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing:
+            return existing
+
+    # 2. Resolve Lead / Contact if actor_id looks like an email
+    lead_id = payload.lead_id
+    contact_id = payload.contact_id
+
+    if payload.actor_id and ("@" in payload.actor_id) and (not lead_id or not contact_id):
+        clean_email = payload.actor_id.strip().lower()
+        contact = session.scalar(
+            select(Contact).where(
+                Contact.organization_id == org_id,
+                func.lower(Contact.email) == clean_email,
+            ).limit(1)
+        )
+        if contact:
+            contact_id = contact_id or contact.id
+            lead_id = lead_id or contact.lead_id
+        else:
+            lead = session.scalar(
+                select(Lead).where(
+                    Lead.organization_id == org_id,
+                    func.lower(Lead.email) == clean_email,
+                ).limit(1)
+            )
+            if lead:
+                lead_id = lead_id or lead.id
+
+    # 3. Create event
+    event = CustomerEvent(
+        organization_id=org_id,
+        event_name=payload.event_name.strip(),
+        event_time=payload.event_time or now(),
+        actor_type=payload.actor_type,
+        actor_id=payload.actor_id,
+        lead_id=lead_id,
+        contact_id=contact_id,
+        campaign_id=payload.campaign_id,
+        workflow_id=payload.workflow_id,
+        source=payload.source,
+        properties=payload.properties or {},
+        correlation_id=payload.correlation_id,
+        idempotency_key=payload.idempotency_key,
+    )
+    session.add(event)
+    session.flush()
+
+    # 4. Trigger associated marketing workflows if applicable
+    _trigger_event_workflows(session, org_id, event)
+
+    return event
+
+
+def _trigger_event_workflows(session: Session, org_id: str, event: CustomerEvent) -> None:
+    """Enroll lead in any active automation workflow configured for this trigger event."""
+    try:
+        from app.automation.models import AutomationWorkflow
+        from app.automation.service import enroll_lead_in_workflow
+
+        workflows = session.scalars(
+            select(AutomationWorkflow).where(
+                AutomationWorkflow.organization_id == org_id,
+                AutomationWorkflow.is_active.is_(True),
+                AutomationWorkflow.trigger_type.in_([event.event_name, "event_ingested"]),
+            )
+        ).all()
+
+        if workflows and event.lead_id:
+            lead = session.get(Lead, event.lead_id)
+            if lead and lead.organization_id == org_id:
+                for wf in workflows:
+                    try:
+                        enroll_lead_in_workflow(session, wf.id, lead, initial_context=event.properties)
+                    except Exception as wf_err:
+                        logger.warning("Workflow %s trigger failed for event %s: %s", wf.id, event.id, wf_err)
+    except Exception as e:
+        logger.warning("Error evaluating event workflows for event %s: %s", event.id, e)
+
+
+def query_events(
+    session: Session,
+    org_id: str,
+    event_name: str | None = None,
+    lead_id: str | None = None,
+    actor_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[CustomerEvent], int]:
+    stmt = select(CustomerEvent).where(CustomerEvent.organization_id == org_id)
+
+    if event_name:
+        stmt = stmt.where(CustomerEvent.event_name == event_name)
+    if lead_id:
+        stmt = stmt.where(CustomerEvent.lead_id == lead_id)
+    if actor_id:
+        stmt = stmt.where(CustomerEvent.actor_id == actor_id)
+
+    total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    events = list(session.scalars(stmt.order_by(CustomerEvent.event_time.desc()).offset(offset).limit(limit)).all())
+    return events, total
+
+
+def get_event_type_metrics(session: Session, org_id: str) -> list[EventTypeMetric]:
+    rows = session.execute(
+        select(
+            CustomerEvent.event_name,
+            func.count(CustomerEvent.id).label("cnt"),
+            func.max(CustomerEvent.event_time).label("last_seen"),
+        )
+        .where(CustomerEvent.organization_id == org_id)
+        .group_by(CustomerEvent.event_name)
+        .order_by(func.count(CustomerEvent.id).desc())
+    ).all()
+
+    return [
+        EventTypeMetric(
+            event_name=r[0],
+            count=int(r[1]),
+            last_seen_at=r[2],
+        )
+        for r in rows
+    ]

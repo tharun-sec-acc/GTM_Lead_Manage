@@ -124,7 +124,7 @@ export default function RecipientPicker({
         Select Recipients for {lead?.company_name || "Company"}
       </h3>
       <p style={{ margin: "0 0 16px", color: "#64748b", fontSize: "13px" }}>
-        Check decision makers below or enter custom emails. Enrolled recipients will automatically receive personalized LeadRoad &lt;&gt; DENSO Solwer TWMS drafts.
+        Check decision makers below or enter custom emails. Enrolled recipients will automatically receive personalized LeadRoad &lt;&gt; DENSO TWMS drafts.
       </p>
 
       {!fixedLeadId && (

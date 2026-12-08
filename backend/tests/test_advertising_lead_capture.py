@@ -293,6 +293,43 @@ def test_website_form_creates_attributed_lead(client, test_db):
     assert refreshed[0]["submission_count"] == 1
 
 
+def test_embedded_website_forms_use_stable_workspace_specific_endpoints(client, test_db, monkeypatch):
+    monkeypatch.setattr(settings, "public_base_url", "https://app.example")
+    first = register(client, "embedded-first@example.com", "First Forms")
+    second = register(client, "embedded-second@example.com", "Second Forms")
+    first_form = create_form(client, first, slug="demo")
+    second_form = create_form(client, second, slug="demo", consent_text="I agree to <email updates>.")
+
+    embed = client.get(f"/advertising/forms/{second_form['id']}/embed", headers=auth(second["access_token"]))
+    assert embed.status_code == 200
+    path = f"/api/public/forms/id/{second_form['id']}/submit"
+    assert embed.json()["endpoint"] == f"https://app.example{path}"
+    assert "I agree to &lt;email updates&gt;." in embed.json()["snippet"]
+    assert "<email updates>" not in embed.json()["snippet"]
+
+    origin = {"Origin": "https://customer-site.example"}
+    preflight = client.options(path, headers={
+        **origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type",
+    })
+    assert preflight.status_code == 204
+    assert preflight.headers["Access-Control-Allow-Origin"] == "*"
+    assert "access-control-allow-credentials" not in preflight.headers
+
+    payload = {"name": "Demo Enquiry", "email": "demo-lead@example.com", "consent": True}
+    assert client.post("/public/forms/demo/submit", json=payload).status_code == 404
+    submitted = client.post(path, json=payload, headers=origin)
+    assert submitted.status_code == 201
+    assert submitted.headers["Access-Control-Allow-Origin"] == "*"
+    assert "access-control-allow-credentials" not in submitted.headers
+
+    with test_db() as session:
+        leads = session.scalars(select(Lead).where(Lead.email == payload["email"])).all()
+        assert [lead.organization_id for lead in leads] == [second["organization"]["id"]]
+        assert session.scalar(
+            select(CapturedSubmission).where(CapturedSubmission.form_id == first_form["id"])
+        ) is None
+
+
 def test_form_requires_consent_and_ignores_bots(client, test_db):
     owner = register(client, "ads-consent@zeta.com", "Zeta Ads")
     form = create_form(client, owner, slug="consent-form")
@@ -563,3 +600,155 @@ def test_campaigns_and_forms_are_organization_scoped(client):
         f"/advertising/connections/{connection['id']}/sync",
         headers=auth(beta["access_token"]),
     ).status_code == 404
+
+
+def test_google_lead_webhook_unmapped_form_and_b2b_fields(client, monkeypatch):
+    monkeypatch.setattr(settings, "google_lead_form_key", "g_secret_key")
+    owner = register(client, "google-b2b@tenant.com", "Google B2B Org")
+    create_connection(client, owner, provider="google", account="123-456-7890")
+
+    payload = {
+        "lead_id": "glead_unmapped_1001",
+        "form_id": "google_unmapped_form_99",
+        "campaign_id": "camp_b2b_777",
+        "google_key": "g_secret_key",
+        "user_column_data": [
+            {"column_id": "FULL_NAME", "string_value": "Rohan Deshmukh"},
+            {"column_id": "WORK_EMAIL", "string_value": "rohan.deshmukh@enterprisegrid.io"},
+            {"column_id": "WORK_PHONE", "string_value": "+919876543210"},
+            {"column_id": "COMPANY_NAME", "string_value": "EnterpriseGrid AI"},
+            {"column_id": "JOB_TITLE", "string_value": "Head of Engineering"},
+            {"column_id": "CITY", "string_value": "Bengaluru"},
+        ],
+    }
+
+    # Test sending to /public/webhooks/google
+    res = client.post("/public/webhooks/google", json=payload)
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["status"] in ("accepted", "captured", "received")
+    assert data["lead_id"] is not None
+
+    # Verify form was auto-created in database
+    forms = client.get("/advertising/forms", headers=auth(owner["access_token"])).json()
+    auto_form = next((f for f in forms if f["provider_form_id"] == "google_unmapped_form_99"), None)
+    assert auto_form is not None
+    assert auto_form["provider"] == "google"
+
+    # Verify lead was created in CRM with WORK_EMAIL, WORK_PHONE, COMPANY_NAME, and CITY
+    lead = client.get(f"/crm/leads/{data['lead_id']}", headers=auth(owner["access_token"])).json()
+    assert lead["email"] == "rohan.deshmukh@enterprisegrid.io"
+    assert lead["phone"] == "+919876543210"
+    assert lead["company_name"] == "EnterpriseGrid AI"
+    assert lead["designation"] == "Head of Engineering"
+    assert lead["custom_fields"].get("city") == "Bengaluru"
+
+
+def test_google_lead_webhook_api_prefix_and_test_ping(client, monkeypatch):
+    monkeypatch.setattr(settings, "google_lead_form_key", "g_test_key")
+    owner = register(client, "google-test@tenant.com", "Google Test Org")
+    create_connection(client, owner, provider="google", account="999-888-7777")
+
+    # Test ping with is_test: true and /api/public/webhooks/google route
+    payload = {
+        "lead_id": "google_test_lead_ping_01",
+        "form_id": "google_form_test",
+        "google_key": "g_test_key",
+        "is_test": True,
+        "user_column_data": [],
+    }
+    res = client.post("/api/public/webhooks/google", json=payload)
+    assert res.status_code == 200, res.text
+    assert res.json()["is_test"] is True
+
+
+def test_meta_webhook_unmapped_form_auto_created(client, monkeypatch):
+    monkeypatch.setattr(settings, "meta_app_secret", "meta_app_secret_123")
+    owner = register(client, "meta-unmapped@tenant.com", "Meta Unmapped Org")
+    conn = create_connection(client, owner, provider="meta", account="page_888999")
+
+    body = json.dumps(
+        {
+            "entry": [
+                {
+                    "id": "page_888999",
+                    "time": 1700000000,
+                    "changes": [
+                        {
+                            "field": "leadgen",
+                            "value": {
+                                "form_id": "meta_unmapped_form_55",
+                                "leadgen_id": "meta_lead_event_99",
+                                "page_id": "page_888999",
+                            },
+                        }
+                    ],
+                }
+            ]
+        }
+    ).encode("utf-8")
+    sig = "sha256=" + hmac.new(b"meta_app_secret_123", body, hashlib.sha256).hexdigest()
+
+    # Post to /api/public/webhooks/meta
+    res = client.post(
+        "/api/public/webhooks/meta",
+        content=body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "ok"
+
+    # Verify form was auto-created so the lead is never dropped
+    forms = client.get("/advertising/forms", headers=auth(owner["access_token"])).json()
+    auto_form = next((f for f in forms if f["provider_form_id"] == "meta_unmapped_form_55"), None)
+    assert auto_form is not None
+    assert auto_form["provider"] == "meta"
+
+
+def test_webhook_simulator_endpoint(client):
+    owner = register(client, "sim-user@tenant.com", "Simulator Org")
+
+    # Simulate Google Ads lead form
+    res_google = client.post(
+        "/advertising/simulate-webhook",
+        headers=auth(owner["access_token"]),
+        json={
+            "provider": "google",
+            "lead_name": "Karthik Raja",
+            "lead_email": "karthik.raja@techfirm.in",
+            "lead_phone": "+919443322110",
+            "company_name": "Techfirm Solutions",
+            "job_title": "Founder & CEO",
+        },
+    )
+    assert res_google.status_code == 200, res_google.text
+    data_g = res_google.json()
+    assert data_g["status"] == "success"
+    assert data_g["lead_id"] is not None
+
+    # Simulate Meta Ads lead
+    res_meta = client.post(
+        "/advertising/simulate-webhook",
+        headers=auth(owner["access_token"]),
+        json={
+            "provider": "meta",
+            "lead_name": "Deepa Sharma",
+            "lead_email": "deepa@globalretail.co",
+            "lead_phone": "+919112233445",
+            "company_name": "Global Retail India",
+            "job_title": "Marketing Director",
+        },
+    )
+    assert res_meta.status_code == 200, res_meta.text
+    data_m = res_meta.json()
+    assert data_m["status"] == "success"
+    assert data_m["lead_id"] is not None
+
+    # Verify leads exist in CRM
+    lead_g = client.get(f"/crm/leads/{data_g['lead_id']}", headers=auth(owner["access_token"])).json()
+    assert lead_g["email"] == "karthik.raja@techfirm.in"
+    assert lead_g["company_name"] == "Techfirm Solutions"
+
+    lead_m = client.get(f"/crm/leads/{data_m['lead_id']}", headers=auth(owner["access_token"])).json()
+    assert lead_m["email"] == "deepa@globalretail.co"
+    assert lead_m["company_name"] == "Global Retail India"

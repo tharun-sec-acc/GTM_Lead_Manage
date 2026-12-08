@@ -41,7 +41,7 @@ from app.models import Lead
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/conversations", tags=["Omnichannel Inbox"])
+router = APIRouter(prefix="/inbox", tags=["Omnichannel Inbox"])
 webhook_router = APIRouter(prefix="/public/webhooks", tags=["Inbox Webhooks"])
 public_router = APIRouter(prefix="/public/conversations", tags=["Inbox Public"])
 
@@ -100,6 +100,81 @@ def inbox_metrics(
     session: Session = Depends(get_db),
 ):
     return service.inbox_metrics(session, ctx.organization)
+
+
+@router.get("/channels/capabilities")
+def list_channel_capabilities(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Explicitly exposes only capabilities supported by each authorized channel integration."""
+    accounts = session.scalars(
+        select(ConversationAccount).where(ConversationAccount.organization_id == ctx.org_id)
+    ).all()
+    connected_channels = {a.channel for a in accounts if a.status == "connected"}
+    return {
+        "channels": [
+            {
+                "channel": "whatsapp",
+                "connected": "whatsapp" in connected_channels,
+                "capabilities": ["templates", "interactive_buttons", "media", "two_way_reply", "opt_out"],
+            },
+            {
+                "channel": "email",
+                "connected": True,
+                "capabilities": ["html_body", "attachments", "threading", "two_way_reply", "unsubscribe"],
+            },
+            {
+                "channel": "sms",
+                "connected": "sms" in connected_channels,
+                "capabilities": ["plain_text", "two_way_reply", "opt_out"],
+            },
+            {
+                "channel": "instagram",
+                "connected": "instagram" in connected_channels,
+                "capabilities": ["direct_reply_when_authorized"] if "instagram" in connected_channels else [],
+                "note": "Requires authorized Meta Instagram Business connection; unsupported actions disabled.",
+            },
+            {
+                "channel": "linkedin",
+                "connected": "linkedin" in connected_channels,
+                "capabilities": ["inmail_when_authorized"] if "linkedin" in connected_channels else [],
+                "note": "Requires authorized LinkedIn organization integration; unsupported actions disabled.",
+            },
+        ]
+    }
+
+
+@router.get("/sla-summary")
+def get_inbox_sla_summary(
+    sla_hours: int = Query(default=4, ge=1, le=72),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Monitors open/pending inbox conversations for SLA breaches."""
+    from datetime import datetime, timedelta, timezone
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=sla_hours)
+    open_convs = session.scalars(
+        select(Conversation).where(
+            Conversation.organization_id == ctx.org_id,
+            Conversation.status.in_(["open", "pending"]),
+        )
+    ).all()
+    breached = []
+    for c in open_convs:
+        ts = c.updated_at or c.created_at
+        if ts:
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            if ts < cutoff:
+                breached.append({"conversation_id": c.id, "channel": c.channel, "subject": c.subject})
+    return {
+        "sla_hours": sla_hours,
+        "open_count": len(open_convs),
+        "breached_count": len(breached),
+        "breached_conversations": breached[:20],
+    }
 
 
 # ------------------------------ conversations -----------------------------

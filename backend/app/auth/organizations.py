@@ -14,6 +14,13 @@ from app.auth.models import (
     User,
     now,
 )
+from app.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    ROLE_PRESETS,
+    get_permissions_matrix,
+    get_role_default_permissions,
+    resolve_effective_permissions,
+)
 from app.auth.schemas import (
     AcceptInvitationRequest,
     InvitationResponse,
@@ -22,6 +29,8 @@ from app.auth.schemas import (
     MemberUpdateRequest,
     OrganizationResponse,
     OrganizationUpdateRequest,
+    PrivilegeAllocationRequest,
+    PrivilegeAllocationResponse,
 )
 from app.auth.security import generate_secure_token, hash_password, hash_token, to_utc
 from app.billing.service import LimitExceeded, check_limit
@@ -112,6 +121,8 @@ def list_members(
                 full_name=user.full_name or user.email,
                 role=member.role,
                 status=member.status,
+                data_scope=getattr(member, "data_scope", "org_wide") or "org_wide",
+                permissions=getattr(member, "permissions", {}) or {},
                 joined_at=member.joined_at,
             )
         )
@@ -198,6 +209,10 @@ def update_member(
     member.role = data.role
     if data.status:
         member.status = data.status
+    if data.data_scope:
+        member.data_scope = data.data_scope
+    if data.permissions is not None:
+        member.permissions = data.permissions
     session.commit()
 
     user = session.get(User, member.user_id)
@@ -208,6 +223,8 @@ def update_member(
         full_name=user.full_name if user else "",
         role=member.role,
         status=member.status,
+        data_scope=getattr(member, "data_scope", "org_wide") or "org_wide",
+        permissions=getattr(member, "permissions", {}) or {},
         joined_at=member.joined_at,
     )
 
@@ -239,6 +256,155 @@ def remove_member(
 
     session.delete(member)
     session.commit()
+
+
+# =========================================================================
+# CENTRAL RBAC PRIVILEGE MANAGEMENT & ACCESS ALLOCATION ENDPOINTS
+# =========================================================================
+
+
+@router.get("/permissions/matrix")
+def get_system_permissions_matrix(
+    ctx: TenantContext = Depends(get_tenant_context),
+):
+    """Retrieve full catalog of system modules, privileges, presets, and scopes."""
+    return get_permissions_matrix()
+
+
+@router.get("/my-permissions")
+def get_my_effective_permissions(
+    ctx: TenantContext = Depends(get_tenant_context),
+):
+    """Retrieve the calling user's current effective permissions and data scope in this tenant."""
+    role = ctx.role
+    effective = resolve_effective_permissions(role, ctx.permissions)
+    granted = sum(1 for v in effective.values() if v)
+    preset_meta = ROLE_PRESETS.get(role, ROLE_PRESETS["rep"])
+    return {
+        "user_id": ctx.user.id if ctx.user else "",
+        "organization_id": ctx.org_id,
+        "role": role,
+        "role_title": preset_meta.get("title", role.title()),
+        "data_scope": ctx.data_scope,
+        "effective_permissions": effective,
+        "granted_count": granted,
+        "total_count": len(ALL_PERMISSION_KEYS),
+        "is_admin": ctx.role in ("owner", "admin", "super_admin"),
+    }
+
+
+@router.get("/members/{member_id}/permissions", response_model=PrivilegeAllocationResponse)
+def get_member_privileges(
+    member_id: str,
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    """Admin inspects allocated privileges and effective permissions for a designated team member."""
+    member = session.get(OrganizationMember, member_id)
+    if not member or member.organization_id != ctx.org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found in this organization.")
+
+    user = session.get(User, member.user_id)
+    stored_perms = getattr(member, "permissions", {}) or {}
+    effective = resolve_effective_permissions(member.role, stored_perms)
+    granted = sum(1 for v in effective.values() if v)
+    preset_meta = ROLE_PRESETS.get(member.role, ROLE_PRESETS["rep"])
+
+    return PrivilegeAllocationResponse(
+        member_id=member.id,
+        user_id=member.user_id,
+        email=user.email if user else "",
+        full_name=user.full_name if user else "",
+        role=member.role,
+        role_title=preset_meta.get("title", member.role.title()),
+        data_scope=getattr(member, "data_scope", "org_wide") or "org_wide",
+        permissions=stored_perms,
+        effective_permissions=effective,
+        granted_count=granted,
+        total_count=len(ALL_PERMISSION_KEYS),
+        updated_at=now(),
+    )
+
+
+@router.put("/members/{member_id}/permissions", response_model=PrivilegeAllocationResponse)
+def allocate_member_privileges(
+    member_id: str,
+    data: PrivilegeAllocationRequest,
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    """
+    Main Admin allocates granular module privileges, baseline role, and data visibility scope for a specific user.
+    """
+    member = session.get(OrganizationMember, member_id)
+    if not member or member.organization_id != ctx.org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found in this organization.")
+
+    # Guard: only an owner (or superadmin) can modify an owner's privileges or demote an owner
+    if member.role == "owner" and ctx.role != "owner" and (not ctx.user or not ctx.user.is_superadmin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an Organization Owner can modify privileges for another Owner.",
+        )
+
+    # Sanitize and validate permissions dictionary against known keys
+    cleaned_permissions = {}
+    for key in ALL_PERMISSION_KEYS:
+        if key in data.permissions:
+            cleaned_permissions[key] = bool(data.permissions[key])
+
+    member.role = data.role
+    member.data_scope = data.data_scope
+    member.permissions = cleaned_permissions
+    session.commit()
+
+    user = session.get(User, member.user_id)
+    effective = resolve_effective_permissions(member.role, cleaned_permissions)
+    granted = sum(1 for v in effective.values() if v)
+    preset_meta = ROLE_PRESETS.get(member.role, ROLE_PRESETS["rep"])
+
+    # Audit log entry
+    audit = AuditLog(
+        organization_id=ctx.org_id,
+        user_id=ctx.user.id if ctx.user else None,
+        action="privileges.allocated",
+        resource_type="organization_member",
+        resource_id=member.id,
+        details={
+            "target_user_email": user.email if user else "",
+            "allocated_role": member.role,
+            "allocated_data_scope": member.data_scope,
+            "granted_privileges_count": granted,
+        },
+    )
+    session.add(audit)
+    session.commit()
+
+    logger.info(
+        "Privileges updated for member %s (%s) by %s: role=%s scope=%s granted=%d",
+        member.id,
+        user.email if user else "",
+        ctx.user.email if ctx.user else "admin",
+        member.role,
+        member.data_scope,
+        granted,
+    )
+
+    return PrivilegeAllocationResponse(
+        member_id=member.id,
+        user_id=member.user_id,
+        email=user.email if user else "",
+        full_name=user.full_name if user else "",
+        role=member.role,
+        role_title=preset_meta.get("title", member.role.title()),
+        data_scope=member.data_scope,
+        permissions=cleaned_permissions,
+        effective_permissions=effective,
+        granted_count=granted,
+        total_count=len(ALL_PERMISSION_KEYS),
+        updated_at=now(),
+    )
+
 
 
 @router.get("/invitations", response_model=list[InvitationResponse])

@@ -14,8 +14,8 @@ class BookingProfileCreate(BaseModel):
     display_name: str = Field(min_length=1, max_length=255)
     public_slug: str | None = Field(default=None, max_length=100)
     description: str | None = None
-    company_name: str = Field(default="DENSO", max_length=255)
-    meeting_title: str = Field(default="DENSO Solutions Discovery Call", max_length=255)
+    company_name: str = Field(default="", max_length=255)
+    meeting_title: str = Field(default="Discovery call", max_length=255)
     meeting_description: str | None = None
     duration_minutes: int = Field(default=30, ge=10, le=240)
     buffer_before_minutes: int = Field(default=10, ge=0, le=60)

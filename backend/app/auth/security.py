@@ -52,6 +52,7 @@ def create_access_token(
     role: str,
     is_superadmin: bool = False,
     expires_delta: timedelta | None = None,
+    session_epoch: int = 0,
 ) -> tuple[str, str, datetime]:
     """
     Create a signed JWT access token.
@@ -65,6 +66,7 @@ def create_access_token(
         "org_id": org_id,
         "role": role,
         "is_superadmin": is_superadmin,
+        "epoch": int(session_epoch or 0),
         "jti": jti,
         "type": "access",
         "exp": expire,
@@ -78,6 +80,7 @@ def create_refresh_token(
     user_id: str,
     org_id: str,
     expires_delta: timedelta | None = None,
+    session_epoch: int = 0,
 ) -> tuple[str, str, datetime]:
     """
     Create a signed JWT refresh token.
@@ -89,6 +92,7 @@ def create_refresh_token(
     claims: dict[str, Any] = {
         "sub": user_id,
         "org_id": org_id,
+        "epoch": int(session_epoch or 0),
         "jti": jti,
         "type": "refresh",
         "exp": expire,
@@ -96,6 +100,15 @@ def create_refresh_token(
     }
     token = jwt.encode(claims, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, jti, expire
+
+
+def token_session_is_stale(payload: dict[str, Any], session_epoch: int | None) -> bool:
+    """True when the token was minted before the account's current session epoch."""
+    try:
+        token_epoch = int(payload.get("epoch") or 0)
+    except (TypeError, ValueError):
+        return True
+    return token_epoch != int(session_epoch or 0)
 
 
 def decode_jwt_token(token: str) -> dict[str, Any]:

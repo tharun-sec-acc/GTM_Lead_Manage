@@ -15,12 +15,13 @@ export function useProduct(): Product {
 }
 
 export type ProductSection =
-  | "overview" | "companies" | "import" | "research"
+  | "overview" | "profile" | "companies" | "import" | "research"
   | "contacts" | "lead360" | "campaigns" | "templates"
   | "meetings" | "analytics";
 
 const sections: { id: ProductSection; label: string }[] = [
   { id: "overview", label: "Overview" },
+  { id: "profile", label: "Product profile" },
   { id: "companies", label: "Companies" },
   { id: "import", label: "Import" },
   { id: "research", label: "Research" },

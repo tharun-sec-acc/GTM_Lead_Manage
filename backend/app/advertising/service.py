@@ -15,9 +15,11 @@ import hashlib
 import hmac
 import logging
 import re
+import uuid
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+import httpx
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -42,6 +44,7 @@ from app.auth.models import Organization
 from app.auth.security import decrypt_token, encrypt_token
 from app.crm.models import Opportunity
 from app.models import Lead
+from app.studio.models import TenantIntegrationCredential
 
 logger = logging.getLogger(__name__)
 
@@ -227,9 +230,63 @@ def disconnect_connection(session: Session, connection: AdConnection) -> AdConne
     return connection
 
 
-def connection_token(connection: AdConnection) -> str | None:
+def refresh_google_access_token_if_needed(session: Session, connection: AdConnection) -> str | None:
+    """If Google access token is expired or expiring soon, use refresh token to fetch new access token."""
+    from app.config import settings
+
+    if connection.provider != "google" or not connection.refresh_token_encrypted:
+        return decrypt_token(connection.access_token_encrypted) if connection.access_token_encrypted else None
+
+    expires_at = connection.token_expires_at
+    if expires_at and expires_at > now() + timedelta(minutes=5):
+        return decrypt_token(connection.access_token_encrypted)
+
+    refresh_token = decrypt_token(connection.refresh_token_encrypted)
+    if not refresh_token:
+        return decrypt_token(connection.access_token_encrypted) if connection.access_token_encrypted else None
+
+    from app.tenant_integrations.service import get_tenant_credential
+
+    tenant_cred = get_tenant_credential(session, connection.organization_id, "google_ads") or {}
+    client_id = tenant_cred.get("client_id") or settings.google_ads_client_id
+    client_secret = tenant_cred.get("client_secret") or settings.google_ads_client_secret
+
+    if not client_id or not client_secret:
+        return decrypt_token(connection.access_token_encrypted) if connection.access_token_encrypted else None
+
+    try:
+        res = httpx.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            },
+            timeout=15.0,
+        )
+        if res.status_code == 200:
+            payload = res.json()
+            new_access_token = payload.get("access_token")
+            expires_in = payload.get("expires_in", 3600)
+            if new_access_token:
+                connection.access_token_encrypted = encrypt_token(new_access_token)
+                connection.token_expires_at = now() + timedelta(seconds=int(expires_in))
+                session.commit()
+                return new_access_token
+    except Exception as exc:
+        logger.warning("Failed to refresh Google Ads access token: %s", exc)
+
+    return decrypt_token(connection.access_token_encrypted) if connection.access_token_encrypted else None
+
+
+def connection_token(connection: AdConnection, session: Session | None = None) -> str | None:
     if not connection.access_token_encrypted:
         return None
+    if session is not None and connection.provider == "google" and connection.refresh_token_encrypted:
+        refreshed = refresh_google_access_token_if_needed(session, connection)
+        if refreshed:
+            return refreshed
     return decrypt_token(connection.access_token_encrypted)
 
 
@@ -377,7 +434,7 @@ def sync_connection(
     are missing, so callers can report the external requirement instead of
     showing placeholder numbers.
     """
-    token = connection_token(connection)
+    token = connection_token(connection, session=session)
     if not token:
         raise ProviderNotConfigured(
             f"{connection.provider.title()} account '{connection.external_account_id}' has no stored token. "
@@ -406,24 +463,46 @@ def sync_connection(
                     metrics += record_daily_metrics(session, organization, campaign, rows)
             return {**stats, "metrics": metrics}
         else:
-            client = GoogleAdsClient(token, login_customer_id=(connection.metadata_json or {}).get("login_customer_id"))
+            from app.config import settings
+            dev_token = (connection.metadata_json or {}).get("developer_token") or settings.google_ads_developer_token
+            login_id = (connection.metadata_json or {}).get("login_customer_id") or settings.google_ads_login_customer_id
+            client = GoogleAdsClient(token, developer_token=dev_token, login_customer_id=login_id)
             campaigns = client.fetch_campaigns(connection.external_account_id)
             stats = upsert_campaigns(session, organization, connection, campaigns)
+            since = date.today() - timedelta(days=29)
             metrics = 0
-            for row in campaigns:
-                metrics_rows = row.get("metrics")
-                if not metrics_rows:
-                    continue
-                campaign = session.scalar(
-                    select(AdCampaign).where(
-                        AdCampaign.connection_id == connection.id,
-                        AdCampaign.external_id == row["external_id"],
+            try:
+                insights = client.fetch_daily_insights(connection.external_account_id, since, date.today())
+                by_campaign: dict[str, list[dict]] = {}
+                for row in insights:
+                    by_campaign.setdefault(str(row.get("campaign_external_id")), []).append(row)
+                for external_id, rows in by_campaign.items():
+                    campaign = session.scalar(
+                        select(AdCampaign).where(
+                            AdCampaign.connection_id == connection.id,
+                            AdCampaign.external_id == external_id,
+                        )
                     )
+                    if campaign:
+                        metrics += record_daily_metrics(session, organization, campaign, rows)
+            except Exception as e:
+                logger.warning(
+                    "Could not fetch Google Ads daily insights (%s); falling back to campaign metrics snapshot", e
                 )
-                if campaign:
-                    snapshot = dict(metrics_rows)
-                    snapshot["metric_date"] = date.today()
-                    metrics += record_daily_metrics(session, organization, campaign, [snapshot])
+                for row in campaigns:
+                    metrics_rows = row.get("metrics")
+                    if not metrics_rows:
+                        continue
+                    campaign = session.scalar(
+                        select(AdCampaign).where(
+                            AdCampaign.connection_id == connection.id,
+                            AdCampaign.external_id == row["external_id"],
+                        )
+                    )
+                    if campaign:
+                        snapshot = dict(metrics_rows)
+                        snapshot["metric_date"] = date.today()
+                        metrics += record_daily_metrics(session, organization, campaign, [snapshot])
             return {**stats, "metrics": metrics}
     except ProviderError as exc:
         _mark_sync_failure(session, connection, str(exc))
@@ -435,43 +514,112 @@ def sync_connection(
 
 def meta_lead_fields(lead_data: dict) -> dict:
     collected: dict[str, str] = {}
+    extra_questions: dict[str, str] = {}
     for item in lead_data.get("field_data") or []:
-        name = str(item.get("name") or "").lower()
+        name = str(item.get("name") or "").lower().strip()
         values = item.get("values") or []
         if name and values:
-            collected[name] = str(values[0])
+            val = str(values[0]).strip()
+            collected[name] = val
+            if name not in {
+                "full_name", "first_name", "last_name", "email", "work_email",
+                "phone_number", "phone", "work_phone_number", "company_name",
+                "company", "business_name", "organization_name", "job_title",
+                "title", "city", "state", "province", "zip_code", "post_code",
+                "country", "custom_question_1", "message",
+            }:
+                extra_questions[name] = val
+
     name = (
         collected.get("full_name")
         or " ".join(part for part in (collected.get("first_name"), collected.get("last_name")) if part)
         or None
     )
+    email = collected.get("work_email") or collected.get("email")
+    phone = (
+        collected.get("work_phone_number")
+        or collected.get("phone_number")
+        or collected.get("phone")
+    )
+    company = (
+        collected.get("organization_name")
+        or collected.get("business_name")
+        or collected.get("company_name")
+        or collected.get("company")
+    )
+    title = collected.get("job_title") or collected.get("title")
+    message = collected.get("custom_question_1") or collected.get("message")
+    city = collected.get("city")
+    state = collected.get("state") or collected.get("province")
+    postal = collected.get("zip_code") or collected.get("post_code")
+
     return {
         "name": name,
-        "email": collected.get("email"),
-        "phone": collected.get("phone_number") or collected.get("phone"),
-        "company": collected.get("company_name") or collected.get("company"),
-        "title": collected.get("job_title"),
-        "message": collected.get("custom_question_1") or collected.get("message"),
+        "email": email,
+        "phone": phone,
+        "company": company,
+        "title": title,
+        "message": message,
+        "city": city,
+        "state": state,
+        "postal_code": postal,
+        "extra_fields": extra_questions,
     }
 
 
 def google_lead_fields(columns: list[dict]) -> dict:
     collected: dict[str, str] = {}
+    extra_questions: dict[str, str] = {}
     for column in columns or []:
-        key = str(column.get("column_id") or "").upper()
+        key = str(column.get("column_id") or "").upper().strip()
         value = column.get("string_value")
-        if key and value:
-            collected[key] = str(value)
+        if not key or value is None:
+            continue
+        val = str(value).strip()
+        collected[key] = val
+        if key not in {
+            "FULL_NAME", "FIRST_NAME", "LAST_NAME", "EMAIL", "WORK_EMAIL",
+            "PHONE_NUMBER", "WORK_PHONE", "MOBILE_PHONE", "COMPANY_NAME",
+            "BUSINESS_NAME", "JOB_TITLE", "WORK_TITLE", "CITY", "REGION",
+            "STATE", "POSTAL_CODE", "ZIP_CODE", "COUNTRY", "MESSAGE", "CUSTOM_QUESTION",
+        }:
+            extra_questions[key] = val
+
     name = collected.get("FULL_NAME") or " ".join(
         part for part in (collected.get("FIRST_NAME"), collected.get("LAST_NAME")) if part
     )
+    email = collected.get("WORK_EMAIL") or collected.get("EMAIL")
+    phone = (
+        collected.get("WORK_PHONE")
+        or collected.get("MOBILE_PHONE")
+        or collected.get("PHONE_NUMBER")
+    )
+    company = (
+        collected.get("COMPANY_NAME")
+        or collected.get("BUSINESS_NAME")
+        or collected.get("COMPANY")
+    )
+    title = (
+        collected.get("JOB_TITLE")
+        or collected.get("WORK_TITLE")
+        or collected.get("TITLE")
+    )
+    message = collected.get("MESSAGE") or collected.get("CUSTOM_QUESTION")
+    city = collected.get("CITY")
+    region = collected.get("REGION") or collected.get("STATE")
+    postal = collected.get("POSTAL_CODE") or collected.get("ZIP_CODE")
+
     return {
         "name": name or None,
-        "email": collected.get("EMAIL"),
-        "phone": collected.get("PHONE_NUMBER"),
-        "company": collected.get("COMPANY_NAME"),
-        "title": collected.get("JOB_TITLE"),
-        "message": collected.get("MESSAGE") or collected.get("CUSTOM_QUESTION"),
+        "email": email or None,
+        "phone": phone or None,
+        "company": company or None,
+        "title": title or None,
+        "message": message or None,
+        "city": city or None,
+        "state": region or None,
+        "postal_code": postal or None,
+        "extra_fields": extra_questions,
     }
 
 
@@ -525,6 +673,20 @@ def ingest_lead(
     form_name = form.name if form else None
     source_label = source or (form.provider if form else provider)
 
+    custom_attrs = {
+        "ad_provider": provider,
+        "ad_campaign_external_id": campaign_external_id,
+        "captured_by": "advertising",
+    }
+    if fields.get("city"):
+        custom_attrs["city"] = fields["city"]
+    if fields.get("state"):
+        custom_attrs["state"] = fields["state"]
+    if fields.get("postal_code"):
+        custom_attrs["postal_code"] = fields["postal_code"]
+    if fields.get("extra_fields"):
+        custom_attrs["ad_extra_fields"] = fields["extra_fields"]
+
     lead = _find_existing_lead(session, organization, email, phone)
     created = False
     if lead is None:
@@ -540,11 +702,7 @@ def ingest_lead(
             lifecycle_stage="lead",
             source=source_label[:60],
             source_detail=(campaign_name or form_name or None),
-            custom_fields={
-                "ad_provider": provider,
-                "ad_campaign_external_id": campaign_external_id,
-                "captured_by": "advertising",
-            },
+            custom_fields=custom_attrs,
         )
         session.add(lead)
         session.flush()
@@ -562,6 +720,9 @@ def ingest_lead(
             lead.source_detail = campaign_name
         if lead.lifecycle_stage in (None, ""):
             lead.lifecycle_stage = "lead"
+        existing_custom = dict(lead.custom_fields or {})
+        existing_custom.update(custom_attrs)
+        lead.custom_fields = existing_custom
 
     utm = utm or {}
     session.add(
@@ -868,23 +1029,295 @@ def submission_summary(session: Session, organization: Organization) -> dict:
 # ------------------------------- webhooks ---------------------------------
 
 
-def verify_meta_signature(raw_body: bytes, signature_header: str | None) -> bool:
-    """Verify Meta's ``X-Hub-Signature-256`` using the configured app secret."""
-    secret = settings_secret("meta_app_secret")
-    if not secret or not signature_header:
+def verify_meta_signature(
+    raw_body: bytes, signature_header: str | None, session: Session | None = None
+) -> bool:
+    """Verify Meta's ``X-Hub-Signature-256`` using global secret or tenant credentials."""
+    if not signature_header:
         return False
-    expected = "sha256=" + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature_header.strip())
+    clean_sig = signature_header.strip()
+
+    # 1. Global setting
+    secret = settings_secret("meta_app_secret")
+    if secret:
+        expected = "sha256=" + hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        if hmac.compare_digest(expected, clean_sig):
+            return True
+
+    # 2. Tenant BYO credentials or AdConnection
+    if session is not None:
+        creds = session.scalars(
+            select(TenantIntegrationCredential).where(
+                TenantIntegrationCredential.provider.in_(["meta_ads", "whatsapp"]),
+                TenantIntegrationCredential.is_active.is_(True),
+            )
+        ).all()
+        for cred in creds:
+            cfg = cred.decrypted_config
+            app_secret = cfg.get("app_secret") or cfg.get("key_secret")
+            if app_secret:
+                expected = "sha256=" + hmac.new(str(app_secret).encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+                if hmac.compare_digest(expected, clean_sig):
+                    return True
+
+        conns = session.scalars(
+            select(AdConnection).where(
+                AdConnection.provider == "meta",
+                AdConnection.status != "disconnected",
+            )
+        ).all()
+        for conn in conns:
+            meta = conn.metadata_json or {}
+            app_secret = meta.get("app_secret")
+            if app_secret:
+                expected = "sha256=" + hmac.new(str(app_secret).encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+                if hmac.compare_digest(expected, clean_sig):
+                    return True
+
+    return False
 
 
-def verify_meta_verify_token(token: str | None) -> bool:
+def verify_meta_verify_token(token: str | None, session: Session | None = None) -> bool:
+    """Verify Meta's hub.verify_token against global secret or tenant credentials."""
+    if not token:
+        return False
+    clean_token = token.strip()
     expected = settings_secret("meta_webhook_verify_token")
-    return bool(expected and token and hmac.compare_digest(expected, token))
+    if expected and hmac.compare_digest(expected, clean_token):
+        return True
+
+    if session is not None:
+        creds = session.scalars(
+            select(TenantIntegrationCredential).where(
+                TenantIntegrationCredential.provider.in_(["meta_ads", "whatsapp"]),
+                TenantIntegrationCredential.is_active.is_(True),
+            )
+        ).all()
+        for cred in creds:
+            cfg = cred.decrypted_config
+            v_tok = cfg.get("verify_token")
+            if v_tok and hmac.compare_digest(str(v_tok), clean_token):
+                return True
+
+        conns = session.scalars(
+            select(AdConnection).where(
+                AdConnection.provider == "meta",
+                AdConnection.status != "disconnected",
+            )
+        ).all()
+        for conn in conns:
+            meta = conn.metadata_json or {}
+            v_tok = meta.get("verify_token")
+            if v_tok and hmac.compare_digest(str(v_tok), clean_token):
+                return True
+
+    return False
 
 
-def verify_google_key(key: str | None) -> bool:
+def verify_google_key(key: str | None, session: Session | None = None) -> bool:
+    """Verify Google Ads webhook key. Returns True if valid."""
+    if not key:
+        return False
+    clean_key = key.strip()
     expected = settings_secret("google_lead_form_key")
-    return bool(expected and key and hmac.compare_digest(expected, key))
+    if expected and hmac.compare_digest(expected, clean_key):
+        return True
+    if session is not None:
+        return get_organization_by_google_key(session, key) is not None
+    return False
+
+
+def get_organization_by_google_key(session: Session, key: str | None) -> Organization | None:
+    """Find the tenant organization that owns this Google Ads lead form key."""
+    if not key:
+        return None
+    clean_key = key.strip()
+
+    # 1. Search TenantIntegrationCredential
+    creds = session.scalars(
+        select(TenantIntegrationCredential).where(
+            TenantIntegrationCredential.provider == "google_ads",
+            TenantIntegrationCredential.is_active.is_(True),
+        )
+    ).all()
+    for cred in creds:
+        cfg = cred.decrypted_config
+        lead_key = cfg.get("lead_form_key")
+        if lead_key and hmac.compare_digest(str(lead_key), clean_key):
+            return session.get(Organization, cred.organization_id)
+
+    # 2. Search AdConnection metadata
+    conns = session.scalars(
+        select(AdConnection).where(
+            AdConnection.provider == "google",
+            AdConnection.status != "disconnected",
+        )
+    ).all()
+    for conn in conns:
+        meta = conn.metadata_json or {}
+        lead_key = meta.get("lead_form_key")
+        if lead_key and hmac.compare_digest(str(lead_key), clean_key):
+            return session.get(Organization, conn.organization_id)
+
+    # 3. Global settings fallback to single active organization
+    expected = settings_secret("google_lead_form_key")
+    if expected and hmac.compare_digest(expected, clean_key):
+        if len(conns) == 1:
+            return session.get(Organization, conns[0].organization_id)
+        orgs = session.scalars(select(Organization).limit(2)).all()
+        if len(orgs) == 1:
+            return orgs[0]
+
+    return None
+
+
+def resolve_or_create_meta_form(
+    session: Session,
+    *,
+    form_id: str | None,
+    page_id: str | None = None,
+) -> tuple[LeadCaptureForm | None, Organization | None]:
+    """Finds an existing Meta form or discovers tenant by page_id/connection and auto-creates the form."""
+    form = None
+    if form_id:
+        form = session.scalar(
+            select(LeadCaptureForm).where(
+                LeadCaptureForm.provider == "meta",
+                LeadCaptureForm.provider_form_id == str(form_id),
+            )
+        )
+    if form:
+        org = session.get(Organization, form.organization_id)
+        return form, org
+
+    org = None
+    if page_id:
+        conns = session.scalars(
+            select(AdConnection).where(
+                AdConnection.provider == "meta",
+                AdConnection.status != "disconnected",
+            )
+        ).all()
+        for conn in conns:
+            if conn.external_account_id == page_id:
+                org = session.get(Organization, conn.organization_id)
+                break
+            meta = conn.metadata_json or {}
+            if str(meta.get("page_id")) == str(page_id) or page_id in (meta.get("page_ids") or []):
+                org = session.get(Organization, conn.organization_id)
+                break
+
+    if org is None and page_id:
+        creds = session.scalars(
+            select(TenantIntegrationCredential).where(
+                TenantIntegrationCredential.provider.in_(["meta_ads", "whatsapp"]),
+                TenantIntegrationCredential.is_active.is_(True),
+            )
+        ).all()
+        for cred in creds:
+            cfg = cred.decrypted_config
+            if str(cfg.get("page_id")) == str(page_id) or str(cfg.get("waba_id")) == str(page_id):
+                org = session.get(Organization, cred.organization_id)
+                break
+
+    if org is None:
+        conn = session.scalar(
+            select(AdConnection).where(
+                AdConnection.provider == "meta",
+                AdConnection.status != "disconnected",
+            )
+        )
+        if conn:
+            org = session.get(Organization, conn.organization_id)
+
+    if org is None:
+        orgs = session.scalars(select(Organization).limit(2)).all()
+        if len(orgs) == 1:
+            org = orgs[0]
+
+    if org and form_id:
+        slug = f"meta-form-{str(form_id)[:15]}-{uuid.uuid4().hex[:6]}"
+        form = LeadCaptureForm(
+            organization_id=org.id,
+            name=f"Meta Lead Form {form_id}",
+            slug=slug,
+            provider="meta",
+            provider_form_id=str(form_id),
+            fields=["full_name", "email", "phone_number", "company_name", "job_title"],
+            is_active=True,
+        )
+        session.add(form)
+        session.commit()
+        session.refresh(form)
+        return form, org
+
+    return None, org
+
+
+def resolve_or_create_google_form(
+    session: Session,
+    *,
+    form_id: str | None,
+    matched_org: Organization | None = None,
+    campaign_id: str | None = None,
+) -> tuple[LeadCaptureForm | None, Organization | None]:
+    """Finds an existing Google form or resolves tenant and auto-creates the form."""
+    form = None
+    if form_id:
+        form = session.scalar(
+            select(LeadCaptureForm).where(
+                LeadCaptureForm.provider == "google",
+                LeadCaptureForm.provider_form_id == str(form_id),
+            )
+        )
+    if form:
+        org = session.get(Organization, form.organization_id)
+        return form, org
+
+    org = matched_org
+    if org is None and campaign_id:
+        camp = session.scalar(
+            select(AdCampaign).where(
+                AdCampaign.provider == "google",
+                AdCampaign.external_id == str(campaign_id),
+            )
+        )
+        if camp:
+            org = session.get(Organization, camp.organization_id)
+
+    if org is None:
+        conn = session.scalar(
+            select(AdConnection).where(
+                AdConnection.provider == "google",
+                AdConnection.status != "disconnected",
+            )
+        )
+        if conn:
+            org = session.get(Organization, conn.organization_id)
+
+    if org is None:
+        orgs = session.scalars(select(Organization).limit(2)).all()
+        if len(orgs) == 1:
+            org = orgs[0]
+
+    if org:
+        fid = str(form_id) if form_id else f"google-ext-{uuid.uuid4().hex[:8]}"
+        slug = f"google-form-{fid[:15]}-{uuid.uuid4().hex[:6]}"
+        form = LeadCaptureForm(
+            organization_id=org.id,
+            name=f"Google Lead Form {form_id or 'Extension'}",
+            slug=slug,
+            provider="google",
+            provider_form_id=fid,
+            fields=["FULL_NAME", "EMAIL", "PHONE_NUMBER", "COMPANY_NAME", "JOB_TITLE"],
+            is_active=True,
+        )
+        session.add(form)
+        session.commit()
+        session.refresh(form)
+        return form, org
+
+    return None, None
 
 
 def settings_secret(name: str) -> str:

@@ -44,6 +44,11 @@ def test_explicit_profile_is_used_without_changing_server_default(configured, mo
     assert bedrock.settings.bedrock_model_id == "test-model"
 
 
+def test_openai_bedrock_model_uses_runtime_inference_profile(configured):
+    assert bedrock._normalize_bedrock_model_id("openai.gpt-5.6-luna", "us-east-1") == "us.openai.gpt-5.6-luna"
+    assert bedrock._normalize_bedrock_model_id("openai.gpt-5.6-luna", "ap-south-1") == "in.openai.gpt-5.6-luna"
+
+
 def test_model_rejecting_temperature_uses_default_sampling(configured, monkeypatch):
     def converse(**kwargs):
         if "temperature" in kwargs["inferenceConfig"]:

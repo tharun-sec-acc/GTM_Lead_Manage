@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "../../lib/auth-context";
+import { getApiBase } from "../../lib/api-config";
+import UiIcon from "../../components/ui-icon";
+
+const API_BASE = getApiBase();
 
 export default function LoginPage() {
   const { login, isLoading } = useAuth();
@@ -10,18 +14,73 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
+  const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
+  // Browser password managers and some paste paths write straight into the
+  // DOM without firing React's change events, so the visible values can differ
+  // from component state. Read the inputs at submit time instead.
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const currentEmail = () => (emailRef.current?.value ?? email).trim();
+  const currentPassword = () => passwordRef.current?.value ?? password;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!email || !password) {
+    setNeedsVerification(false);
+    setResendState("idle");
+    setDevVerifyToken(null);
+
+    const submittedEmail = currentEmail();
+    const submittedPassword = currentPassword();
+    if (!submittedEmail || !submittedPassword) {
       setError("Please fill in both email and password.");
       return;
     }
+    // Keep component state aligned with what is actually in the fields so a
+    // re-render does not wipe values that were filled in programmatically.
+    setEmail(submittedEmail);
+    setPassword(submittedPassword);
+
     try {
-      await login(email, password);
+      const redirect = new URLSearchParams(window.location.search).get("redirect") ?? undefined;
+      await login(submittedEmail, submittedPassword, redirect);
     } catch (err: any) {
-      setError(err.message || "Failed to log in. Please check your credentials.");
+      const msg = err.message || "Failed to log in. Please check your credentials.";
+      if (msg.includes("NetworkError") || msg.includes("Failed to fetch")) {
+        setError("Unable to connect to the server. Please try again in a moment.");
+      } else if (msg.toLowerCase().includes("not verified")) {
+        setNeedsVerification(true);
+        setError("This email address has not been verified yet.");
+      } else {
+        setError(msg);
+      }
+    }
+  };
+
+  const handleResend = async () => {
+    const resendEmail = currentEmail();
+    if (!resendEmail) {
+      setError("Enter your work email address first, then request a new link.");
+      return;
+    }
+    setResendState("sending");
+    try {
+      const res = await fetch(`${API_BASE}/auth/resend-verification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resendEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Please wait before requesting another verification email.");
+      setResendState("sent");
+      if (data.verification_token) {
+        setDevVerifyToken(data.verification_token);
+      }
+    } catch (err: any) {
+      setResendState("idle");
+      setError(err?.message || "Could not request a new verification email. Please try again.");
     }
   };
 
@@ -43,44 +102,72 @@ export default function LoginPage() {
         boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)",
       }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <div style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            background: "#0f172a",
-            marginBottom: 16,
-          }}>
-            <svg width="28" height="28" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M17 6L26.5 11.5V22.5L17 28L7.5 22.5V11.5L17 6Z" stroke="#6366f1" strokeWidth="2.5" strokeLinejoin="round" fill="rgba(99, 102, 241, 0.2)" />
-              <circle cx="17" cy="17" r="3" fill="#e11d48" />
-            </svg>
-          </div>
           <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary, #0f172a)", margin: "0 0 6px 0" }}>
-            Welcome to Solwer GTM
+            Welcome back
           </h1>
           <p style={{ fontSize: 14, color: "var(--text-secondary, #64748b)", margin: 0 }}>
-            Sign in to your sales intelligence & lead workspace
+            Sign in to your workspace
           </p>
         </div>
 
         {error && (
           <div style={{
-            background: "#fef2f2",
-            border: "1px solid #fecaca",
-            color: "#b91c1c",
-            padding: "10px 14px",
+            background: needsVerification ? "#fffbeb" : "#fef2f2",
+            border: `1px solid ${needsVerification ? "#fde68a" : "#fecaca"}`,
+            color: needsVerification ? "#92400e" : "#b91c1c",
+            padding: "12px 14px",
             borderRadius: 8,
             fontSize: 13,
             marginBottom: 20,
             display: "flex",
-            alignItems: "center",
-            gap: 8,
+            flexDirection: "column",
+            gap: 10,
           }}>
-            <span>⚠️</span>
-            <span>{error}</span>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+              <span style={{ display: "inline-flex", marginTop: 1 }}>
+                <UiIcon name={needsVerification ? "mail" : "alert"} size={16} />
+              </span>
+              <span style={{ lineHeight: 1.5 }}>{error}</span>
+            </div>
+
+            {needsVerification && (
+              <div style={{ paddingLeft: 24, display: "flex", flexDirection: "column", gap: 8 }}>
+                {resendState === "sent" ? (
+                  <span style={{ color: "#166534", lineHeight: 1.5 }}>
+                    A new verification link has been sent to {email}.
+                  </span>
+                ) : (
+                  <span style={{ lineHeight: 1.5 }}>
+                    Open the verification link we emailed you to finish setting up your account.
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendState === "sending"}
+                  style={{
+                    alignSelf: "flex-start",
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    color: "#4f46e5",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: resendState === "sending" ? "wait" : "pointer",
+                  }}
+                >
+                  {resendState === "sending" ? "Sending new link..." : "Resend verification email"}
+                </button>
+                {devVerifyToken && (
+                  <Link
+                    href={`/verify-email?token=${devVerifyToken}`}
+                    style={{ color: "#4f46e5", fontSize: 13, fontWeight: 500, wordBreak: "break-all" }}
+                  >
+                    Development mode: verify this address now
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -93,6 +180,7 @@ export default function LoginPage() {
               type="email"
               required
               autoComplete="email"
+              ref={emailRef}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@company.com"
@@ -124,12 +212,13 @@ export default function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 required
                 autoComplete="current-password"
+                ref={passwordRef}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
+                placeholder="Enter your password"
                 style={{
                   width: "100%",
-                  padding: "10px 38px 10px 14px",
+                  padding: "10px 56px 10px 14px",
                   border: "1px solid var(--border-color, #cbd5e1)",
                   borderRadius: 8,
                   fontSize: 14,
@@ -142,17 +231,19 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 style={{
                   position: "absolute",
-                  right: 10,
+                  right: 6,
                   top: "50%",
                   transform: "translateY(-50%)",
                   background: "transparent",
                   border: "none",
                   cursor: "pointer",
                   color: "#64748b",
-                  fontSize: 13,
-                  padding: 4,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: "6px 8px",
                 }}
               >
                 {showPassword ? "Hide" : "Show"}
@@ -184,7 +275,7 @@ export default function LoginPage() {
 
         <div style={{ marginTop: 28, textAlign: "center", borderTop: "1px solid #f1f5f9", paddingTop: 20 }}>
           <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link href="/register" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
               Start your organization
             </Link>

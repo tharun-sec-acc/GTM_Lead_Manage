@@ -1,0 +1,306 @@
+import logging
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.crm.models import Activity, CrmTask
+from app.models import Contact, Lead
+from app.prospecting.schemas import (
+    ApolloPersonLead,
+    ApolloSearchRequest,
+    ImportProspectItem,
+    MapsPlaceLead,
+    MapsSearchRequest,
+)
+
+logger = logging.getLogger("gtmprospecting.prospecting")
+
+
+# ==============================================================================
+# 1. GOOGLE MAPS HYPERLOCAL GEO-PROSPECTOR
+# ==============================================================================
+
+def search_google_maps_leads(req: MapsSearchRequest) -> list[MapsPlaceLead]:
+    """
+    Query Google Places for real businesses in a locality and radius.
+
+    No synthetic fallback is returned: when the integration is not configured or
+    the provider fails, callers get an explicit error instead of invented leads.
+    """
+    clean_query = req.query.strip()
+    clean_loc = req.location.strip()
+    if not clean_query or not clean_loc:
+        raise ValueError("Enter both a business category and a location.")
+
+    google_maps_key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+    if not google_maps_key:
+        raise ValueError(
+            "Google Maps is not connected. Add GOOGLE_MAPS_API_KEY to the backend environment to search Places."
+        )
+
+    try:
+        with httpx.Client(timeout=20) as client:
+            resp = client.get(
+                "https://maps.googleapis.com/maps/api/place/textsearch/json",
+                params={
+                    "query": f"{clean_query} in {clean_loc}",
+                    "radius": req.radius_km * 1000,
+                    "key": google_maps_key,
+                },
+            )
+    except httpx.HTTPError as exc:
+        logger.warning("Google Places request failed: %s", exc)
+        raise ValueError("Google Places could not be reached. Try again in a moment.") from exc
+
+    if resp.status_code != 200:
+        raise ValueError(f"Google Places request failed ({resp.status_code}).")
+
+    data = resp.json()
+    provider_status = data.get("status")
+    if provider_status not in ("OK", "ZERO_RESULTS"):
+        detail = data.get("error_message") or provider_status or "unknown error"
+        raise ValueError(f"Google Places error: {detail}")
+
+    return [_transform_google_place_to_lead(place, clean_loc) for place in data.get("results", [])[:15]]
+
+
+def _transform_google_place_to_lead(place: dict[str, Any], location_hint: str) -> MapsPlaceLead:
+    name = place.get("name") or "Unnamed business"
+    address = place.get("formatted_address") or location_hint
+    website = place.get("website")
+    domain = None
+    if website:
+        domain = re.sub(r"^https?://(www\.)?", "", website).split("/")[0] or None
+
+    geometry = place.get("geometry", {}).get("location", {})
+
+    return MapsPlaceLead(
+        place_id=place.get("place_id") or str(uuid.uuid4()),
+        name=name,
+        formatted_address=address,
+        locality=location_hint,
+        city=location_hint.split(",")[0].strip(),
+        rating=place.get("rating"),
+        user_ratings_total=place.get("user_ratings_total"),
+        phone_number=place.get("formatted_phone_number"),
+        website=website,
+        domain=domain,
+        business_status=place.get("business_status") or "OPERATIONAL",
+        types=place.get("types", []),
+        lat=geometry.get("lat"),
+        lng=geometry.get("lng"),
+        enriched_people=[],
+        verified_gstin=None,
+        annual_revenue_estimate=None,
+    )
+
+
+# ==============================================================================
+# 2. APOLLO MULTI-FILTER PEOPLE & BUYING COMMITTEE PROSPECTOR
+# ==============================================================================
+
+def search_apollo_prospects(req: ApolloSearchRequest) -> list[ApolloPersonLead]:
+    """
+    Query Apollo.io for real people. Returns only what Apollo returns, never a
+    fabricated stand-in list when the key is missing or the request fails.
+    """
+    if not settings.apollo_api_key:
+        raise ValueError(
+            "Apollo.io is not connected. Add APOLLO_API_KEY to the backend environment to search people."
+        )
+
+    params: list[tuple[str, str]] = [("page", str(req.page)), ("per_page", str(req.per_page))]
+    if req.domain:
+        params.append(("q_organization_domains_list[]", req.domain))
+    if req.company_name:
+        params.append(("q_organization_name", req.company_name))
+    for title in req.titles:
+        params.append(("person_titles[]", title))
+
+    try:
+        with httpx.Client(timeout=25) as client:
+            resp = client.post(
+                "https://api.apollo.io/api/v1/mixed_people/api_search",
+                headers={"x-api-key": settings.apollo_api_key, "Content-Type": "application/json"},
+                params=params,
+            )
+    except httpx.HTTPError as exc:
+        logger.warning("Apollo request failed: %s", exc)
+        raise ValueError("Apollo.io could not be reached. Try again in a moment.") from exc
+
+    if resp.status_code != 200:
+        logger.warning("Apollo request failed with status %s: %s", resp.status_code, resp.text[:300])
+        raise ValueError(f"Apollo.io request failed ({resp.status_code}). Check the API key and plan limits.")
+
+    people = resp.json().get("people", [])
+    results: list[ApolloPersonLead] = []
+    for person in people:
+        organization = person.get("organization") or {}
+        email = person.get("email")
+        results.append(
+            ApolloPersonLead(
+                id=person.get("id") or str(uuid.uuid4()),
+                name=person.get("name")
+                or f"{person.get('first_name', '')} {person.get('last_name', '')}".strip()
+                or "Unnamed contact",
+                first_name=person.get("first_name"),
+                last_name=person.get("last_name"),
+                title=person.get("title") or "",
+                seniority=person.get("seniority") or "",
+                department=_first_department(person.get("departments")),
+                organization_name=organization.get("name") or req.company_name or "",
+                organization_domain=organization.get("primary_domain"),
+                email=email,
+                email_status=person.get("email_status") or ("verified" if email else "unavailable"),
+                phone_numbers=[person["phone_number"]] if person.get("phone_number") else [],
+                linkedin_url=person.get("linkedin_url"),
+                city=person.get("city"),
+                state=person.get("state"),
+                country=person.get("country"),
+                employee_count=organization.get("estimated_num_employees"),
+            )
+        )
+    return results
+
+
+def _first_department(departments: Any) -> str:
+    if isinstance(departments, list) and departments:
+        first = departments[0]
+        if isinstance(first, dict):
+            return str(first.get("name") or "")
+        return str(first)
+    if isinstance(departments, dict):
+        return str(departments.get("name") or "")
+    return ""
+
+
+# ==============================================================================
+# 3. BATCH IMPORT INTO CRM
+# ==============================================================================
+
+def batch_import_prospects(
+    org_id: str,
+    prospects: list[ImportProspectItem],
+    target_lifecycle: str,
+    session: Session,
+) -> dict[str, Any]:
+    """
+    Import provider results into the CRM as leads and contacts.
+
+    Only fields supplied by the provider are persisted; nothing is invented to
+    fill gaps (no placeholder revenue, qualification score or fake contact).
+    """
+    created_leads = 0
+    created_contacts = 0
+    created_tasks = 0
+
+    for item in prospects:
+        existing_lead = None
+        if item.domain:
+            existing_lead = session.scalar(
+                select(Lead).where(Lead.organization_id == org_id, Lead.domain == item.domain)
+            )
+        if not existing_lead and item.company_name:
+            existing_lead = session.scalar(
+                select(Lead).where(Lead.organization_id == org_id, Lead.company_name.ilike(item.company_name))
+            )
+
+        if not existing_lead:
+            new_lead_id = str(uuid.uuid4())
+            clean_dom = item.domain or (re.sub(r"[^a-zA-Z0-9]", "", item.company_name.lower()) + ".com")
+            company_key_val = re.sub(r"[^a-zA-Z0-9]", "", item.company_name.lower())[:50] or f"comp_{new_lead_id[:8]}"
+            lead = Lead(
+                id=new_lead_id,
+                organization_id=org_id,
+                company_name=item.company_name,
+                company_key=company_key_val,
+                domain=clean_dom,
+                industry=item.industry,
+                location=item.location,
+                revenue=item.revenue,
+                phone=item.phone or item.key_person_phone,
+                email=item.email,
+                lifecycle_stage=target_lifecycle,
+                source=item.source,
+                source_detail=item.source_detail or "Prospecting radar",
+                key_person_info=(
+                    f"{item.key_person_name} ({item.key_person_title})"
+                    if item.key_person_name and item.key_person_title
+                    else item.key_person_name
+                ),
+                remarks=f"Imported from {item.source.replace('_', ' ').title()}.",
+                extra=item.extra_metadata,
+            )
+            session.add(lead)
+            session.flush()
+            created_leads += 1
+            lead_id_to_use = new_lead_id
+        else:
+            lead_id_to_use = existing_lead.id
+
+        if item.key_person_name:
+            existing_contact = session.scalar(
+                select(Contact).where(
+                    Contact.lead_id == lead_id_to_use,
+                    Contact.name.ilike(item.key_person_name),
+                )
+            )
+            if not existing_contact:
+                contact = Contact(
+                    id=str(uuid.uuid4()),
+                    lead_id=lead_id_to_use,
+                    organization_id=org_id,
+                    name=item.key_person_name,
+                    title=item.key_person_title,
+                    email=item.key_person_email,
+                    phone=item.key_person_phone,
+                    is_key_decision_maker=True,
+                    is_active=True,
+                    source=item.source,
+                )
+                session.add(contact)
+                session.flush()
+                created_contacts += 1
+
+                task = CrmTask(
+                    id=str(uuid.uuid4()),
+                    organization_id=org_id,
+                    lead_id=lead_id_to_use,
+                    contact_id=contact.id,
+                    title=f"Initial outreach to {item.key_person_name} ({item.company_name})",
+                    description=f"Follow up with the contact imported from {item.source.replace('_', ' ').title()}.",
+                    priority="high",
+                    status="pending",
+                    due_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(timezone.utc),
+                )
+                session.add(task)
+                created_tasks += 1
+
+        activity = Activity(
+            id=str(uuid.uuid4()),
+            organization_id=org_id,
+            lead_id=lead_id_to_use,
+            activity_type="prospecting_imported",
+            subject=f"Prospect imported via {item.source.upper()}",
+            body=f"Imported from {item.source.replace('_', ' ').title()}.",
+            occurred_at=datetime.now(timezone.utc),
+            created_at=datetime.now(timezone.utc),
+        )
+        session.add(activity)
+
+    session.commit()
+    return {
+        "status": "success",
+        "created_leads": created_leads,
+        "created_contacts": created_contacts,
+        "created_tasks": created_tasks,
+        "total_processed": len(prospects),
+    }

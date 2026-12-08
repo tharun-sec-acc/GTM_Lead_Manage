@@ -53,3 +53,25 @@ class UsageResponse(BaseModel):
     limits: dict[str, Any] = {}
     usage: dict[str, int] = {}
     remaining: dict[str, Any] = {}
+
+
+class BillingRazorpayOrderRequest(BaseModel):
+    plan_code: str = Field(min_length=1, max_length=50)
+
+
+class BillingRazorpayOrderResponse(BaseModel):
+    order_id: str
+    amount: int  # in paise
+    currency: str
+    plan_code: str
+    plan_name: str
+    key_id: str
+    is_simulated: bool = False
+
+
+class BillingRazorpayVerifyRequest(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+    plan_code: str
+

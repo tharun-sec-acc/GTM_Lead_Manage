@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import Lead, now
+from app.models import Lead, Product, now
 from app.company_intelligence.agents.runner import extract_category_facts, quote_supports_fact
 from app.company_intelligence.models import (CompanyResearchProfile, ResearchAgentRun,
                                              ResearchCitation, ResearchFact, ResearchJob,
@@ -307,12 +307,34 @@ def _synthesize_report(job_id: str, company_id: str, limitations: list[str],
             profile_arn=profile_arn,
         )
 
-        # 2. Solwer Product Opportunity Engine (TWMS, LOSS_TRACKER_IM, VDI, FLEET_MGMT, MCE, CARBON_MGMT)
+        # 2. Product Opportunity Engine — score against the workspace's products,
+        # using their profile and attached documents as context.
+        tenant_products: list[dict] | None = None
+        if comp and comp.organization_id:
+            from app.products import build_product_knowledge
+
+            tenant_products = [
+                {
+                    "code": product.slug,
+                    "name": product.name,
+                    "description": product.description,
+                    "value_proposition": product.value_proposition,
+                    "product_context": build_product_knowledge(session, product),
+                    "target_industries": product.target_industries or [],
+                }
+                for product in session.scalars(
+                    select(Product).where(
+                        Product.organization_id == comp.organization_id,
+                        Product.status == "active",
+                    ).order_by(Product.name)
+                ).all()
+            ]
         product_opportunities = evaluate_product_opportunities(
             company_name=company_name,
             domain=domain,
             facts=facts,
             profile_arn=profile_arn,
+            products=tenant_products,
         )
 
         # 3. 1-Page Executive Summary

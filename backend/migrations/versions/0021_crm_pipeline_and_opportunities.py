@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision = '0021_crm_pipeline_and_opportunities'
+revision = '0021_crm_pipeline_ops'
 down_revision = '0020_billing_foundation'
 branch_labels = None
 depends_on = None

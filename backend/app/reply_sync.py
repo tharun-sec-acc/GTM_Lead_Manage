@@ -9,13 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import AuditLog
+from app.mail_suppressions import suppress_address
 from app.models import (
+    Campaign,
     Contact,
     EmailMessage,
     EmailReply,
     Enrollment,
     Lead,
-    Suppression,
     now,
 )
 
@@ -66,8 +67,19 @@ def ingest_incoming_email(
     if clean_sender == mailbox_email:
         return None
 
+    legacy_uid = mailbox_uid
+    if org_id:
+        mailbox_uid = f"tenant:{hashlib.sha256(f'{org_id}:{mailbox_uid}'.encode()).hexdigest()}"
+    tenant_enrollments = select(Enrollment.id).join(Campaign).where(Campaign.organization_id == org_id)
+
     # Idempotency check
-    existing = session.scalar(select(EmailReply).where(EmailReply.mailbox_uid == mailbox_uid))
+    existing = session.scalar(select(EmailReply).where(
+        EmailReply.mailbox_uid == mailbox_uid,
+    ))
+    if not existing and org_id:
+        existing = session.scalar(select(EmailReply).where(
+            EmailReply.mailbox_uid == legacy_uid, EmailReply.organization_id == org_id,
+        ))
     if existing:
         return existing
 
@@ -76,7 +88,9 @@ def ingest_incoming_email(
     ref_ids = re.findall(r"<[^<>\s]+>", all_refs)
     original: EmailMessage | None = None
     if ref_ids:
-        original = session.scalar(select(EmailMessage).where(EmailMessage.message_id.in_(ref_ids)))
+        original = session.scalar(select(EmailMessage).where(
+            EmailMessage.message_id.in_(ref_ids), EmailMessage.enrollment_id.in_(tenant_enrollments),
+        ).limit(1))
 
     enrollment: Enrollment | None = None
     if original and original.enrollment_id:
@@ -89,6 +103,7 @@ def ingest_incoming_email(
             select(Enrollment)
             .where(
                 Enrollment.recipient == clean_sender,
+                Enrollment.id.in_(tenant_enrollments),
                 Enrollment.id.in_(select(EmailMessage.enrollment_id).where(EmailMessage.status == "sent")),
             )
         )
@@ -104,15 +119,18 @@ def ingest_incoming_email(
 
     # Also block any other active enrollment matching this sender
     if clean_sender:
-        for other in session.scalars(select(Enrollment).where(Enrollment.recipient == clean_sender)).all():
+        for other in session.scalars(select(Enrollment).where(
+            Enrollment.recipient == clean_sender, Enrollment.id.in_(tenant_enrollments),
+        )).all():
             other.reply_blocked = True
 
     # 4. Check for Unsubscribe keywords
     clean_body = extract_plain_text(body)
     classification: str | None = None
     if re.search(r"\b(unsubscribe|opt[\s-]?out|do not (?:email|contact)|remove me)\b", clean_body, re.IGNORECASE):
-        if clean_sender and session.get(Suppression, clean_sender) is None:
-            session.add(Suppression(email=clean_sender, reason="unsubscribe"))
+        if clean_sender:
+            suppress_address(session, clean_sender, "unsubscribe", org_id)
+            session.flush()
         classification = "unsubscribe"
         if enrollment:
             enrollment.status = "unsubscribed"
@@ -120,6 +138,7 @@ def ingest_incoming_email(
     # 5. Insert EmailReply record
     reply = EmailReply(
         mailbox_uid=mailbox_uid,
+        organization_id=org_id,
         enrollment_id=enrollment.id if enrollment else None,
         incoming_message_id=incoming_message_id[:998] if incoming_message_id else None,
         original_email_id=original.id if original else None,

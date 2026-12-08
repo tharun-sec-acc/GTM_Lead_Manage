@@ -7,9 +7,14 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app import google_workspace
+from app.config import settings
 from app.models import GoogleOAuthCredential
 
 logger = logging.getLogger(__name__)
+
+
+class BookingCalendarError(RuntimeError):
+    pass
 
 
 class GoogleCalendarProvider:
@@ -37,6 +42,7 @@ class GoogleCalendarProvider:
         timezone_str: str,
         customer_name: str,
         customer_email: str,
+        event_id: str | None = None,
     ) -> tuple[str, str, dict[str, Any]]:
         """
         Create primary Google Calendar event with Google Meet conferenceData and sendUpdates=all.
@@ -75,50 +81,40 @@ class GoogleCalendarProvider:
             ],
             "conferenceData": {
                 "createRequest": {
-                    "requestId": str(uuid4()),
+                    "requestId": event_id or str(uuid4()),
                     "conferenceSolutionKey": {"type": "hangoutsMeet"},
                 }
             },
         }
 
-        url = "https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        }
-
-        with httpx.Client(timeout=20, follow_redirects=True) as http:
-            resp = http.post(url, headers=headers, json=payload)
-            if resp.status_code in (200, 201):
-                data = resp.json()
-                event_id = data.get("id") or str(uuid4())
-                meet_uri = data.get("hangoutLink")
-                if not meet_uri:
-                    conf = data.get("conferenceData", {})
-                    for ep in conf.get("entryPoints", []):
-                        if ep.get("entryPointType") == "video":
-                            meet_uri = ep.get("uri")
-                            break
-                if not meet_uri:
-                    meet_uri = f"https://meet.google.com/{uuid4().hex[:3]}-{uuid4().hex[:4]}-{uuid4().hex[:3]}"
-                return event_id, meet_uri, data
-
-            # In test/mock environments or fallback
-            logger.warning(
-                "Google Calendar API returned status %s: %s. Using simulated conference.",
-                resp.status_code,
-                resp.text,
-            )
+        events_url = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+        if event_id:
+            payload["id"] = event_id
+        headers = {"Authorization": f"Bearer {token}"}
+        try:
+            with httpx.Client(timeout=20) as http:
+                resp = http.post(
+                    events_url, headers=headers, json=payload,
+                    params={"conferenceDataVersion": 1, "sendUpdates": "all"},
+                )
+                if resp.status_code == 409 and event_id:
+                    resp = http.get(f"{events_url}/{event_id}", headers=headers)
+        except httpx.RequestError as exc:
+            raise BookingCalendarError("Google Calendar did not respond. Retry this reservation.") from exc
+        if resp.status_code in (200, 201):
+            data = resp.json()
+            meet_uri = data.get("hangoutLink")
+            if not meet_uri:
+                meet_uri = next((item.get("uri") for item in data.get("conferenceData", {}).get("entryPoints", [])
+                                 if item.get("entryPointType") == "video"), None)
+            if data.get("id") and meet_uri:
+                return data["id"], meet_uri, data
+            raise BookingCalendarError("Google Meet is still provisioning. Retry this reservation.")
+        if settings.provider_simulation_active:
             code = f"{uuid4().hex[:3]}-{uuid4().hex[:4]}-{uuid4().hex[:3]}"
-            event_id = str(uuid4())
-            meet_uri = f"https://meet.google.com/{code}"
-            return event_id, meet_uri, {
-                "id": event_id,
-                "hangoutLink": meet_uri,
-                "mock": True,
-                "status_code": resp.status_code,
-            }
+            return event_id or uuid4().hex, f"https://meet.google.com/{code}", {"mock": True}
+        logger.warning("Google Calendar rejected event creation (HTTP %s).", resp.status_code)
+        raise BookingCalendarError("Google Calendar could not create the event.")
 
     @staticmethod
     def update_calendar_event(
@@ -170,7 +166,7 @@ class GoogleCalendarProvider:
                 event_id,
                 resp.status_code,
             )
-            return {"updated": True, "event_id": event_id, "mock": True}
+            raise BookingCalendarError("Google Calendar could not reschedule the event.")
 
     @staticmethod
     def delete_calendar_event(session: Session, event_id: str) -> bool:
@@ -188,4 +184,4 @@ class GoogleCalendarProvider:
                 event_id,
                 resp.status_code,
             )
-            return False
+            raise BookingCalendarError("Google Calendar could not cancel the event.")

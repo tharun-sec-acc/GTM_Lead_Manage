@@ -121,3 +121,7 @@ class GoogleLeadWebhook(BaseModel):
     google_key: str | None = Field(default=None, max_length=200)
     user_column_data: list[dict[str, Any]] = Field(default_factory=list)
     api_version: str | None = None
+    is_test: bool = False
+    gcl_id: str | None = Field(default=None, max_length=200)
+    adgroup_id: str | None = Field(default=None, max_length=120)
+    creative_id: str | None = Field(default=None, max_length=120)

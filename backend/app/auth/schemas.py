@@ -12,7 +12,11 @@ class UserRegisterRequest(BaseModel):
 
 
 class UserLoginRequest(BaseModel):
-    email: EmailStr
+    # Deliberately a plain string: sign-in must authenticate accounts that
+    # already exist (seeded/demo addresses, historical rows) instead of
+    # rejecting them with a 422 for an address format registration would not
+    # accept. Registration keeps EmailStr validation.
+    email: str = Field(min_length=3, max_length=320)
     password: str
 
 
@@ -22,6 +26,21 @@ class TokenResponse(BaseModel):
     expires_in: int
     user: dict[str, Any]
     organization: dict[str, Any]
+
+
+class RegistrationResponse(TokenResponse):
+    # Only populated outside production, so local/testing environments can
+    # complete verification without an inbox.
+    verification_token: str | None = None
+    verification_email_sent: bool = False
+
+
+class EmailVerificationRequest(BaseModel):
+    token: str = Field(min_length=8, max_length=256)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
 
 
 class RefreshTokenRequest(BaseModel):
@@ -87,12 +106,14 @@ class OrganizationResponse(BaseModel):
 
 class MemberInviteRequest(BaseModel):
     email: EmailStr
-    role: str = Field(default="rep", pattern="^(owner|admin|manager|rep|read_only)$")
+    role: str = Field(default="rep", pattern="^(owner|admin|manager|rep|sdr|read_only|custom)$")
 
 
 class MemberUpdateRequest(BaseModel):
-    role: str = Field(pattern="^(owner|admin|manager|rep|read_only)$")
+    role: str = Field(default="rep", pattern="^(owner|admin|manager|rep|sdr|read_only|custom)$")
     status: str | None = Field(default=None, pattern="^(active|suspended)$")
+    data_scope: str | None = Field(default=None, pattern="^(org_wide|team|own_only)$")
+    permissions: dict[str, bool] | None = None
 
 
 class MemberResponse(BaseModel):
@@ -102,7 +123,30 @@ class MemberResponse(BaseModel):
     full_name: str
     role: str
     status: str
+    data_scope: str = "org_wide"
+    permissions: dict[str, bool] = {}
     joined_at: datetime
+
+
+class PrivilegeAllocationRequest(BaseModel):
+    role: str = Field(default="custom", pattern="^(owner|admin|manager|rep|sdr|read_only|custom)$")
+    data_scope: str = Field(default="org_wide", pattern="^(org_wide|team|own_only)$")
+    permissions: dict[str, bool] = Field(default_factory=dict)
+
+
+class PrivilegeAllocationResponse(BaseModel):
+    member_id: str
+    user_id: str
+    email: str
+    full_name: str
+    role: str
+    role_title: str
+    data_scope: str
+    permissions: dict[str, bool]
+    effective_permissions: dict[str, bool]
+    granted_count: int
+    total_count: int
+    updated_at: datetime
 
 
 class InvitationResponse(BaseModel):

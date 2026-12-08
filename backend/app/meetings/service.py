@@ -140,6 +140,7 @@ class MeetingService:
     def list_meetings(
         self,
         session: Session,
+        organization_id: str | None = None,
         provider: str | None = None,
         status: str | None = None,
         lead_id: str | None = None,
@@ -148,6 +149,8 @@ class MeetingService:
     ) -> list[dict[str, Any]]:
         """List meetings with associated company, contact, and artifact indicator badges."""
         stmt = select(Meeting).order_by(Meeting.created_at.desc())
+        if organization_id is not None:
+            stmt = stmt.where(Meeting.organization_id == organization_id)
         if provider:
             stmt = stmt.where(Meeting.provider == provider.lower())
         if status:

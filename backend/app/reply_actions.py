@@ -1,7 +1,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Contact, EmailReply, Enrollment, Lead, SalesTask, Suppression
+from app.mail_suppressions import suppress_address
+from app.models import Contact, EmailReply, Enrollment, Lead, SalesTask
 
 
 def _set_lead_stage(lead: Lead | None, stage: str):
@@ -16,7 +17,9 @@ def _set_lead_stage(lead: Lead | None, stage: str):
     lead.extra = {**(lead.extra or {}), "lifecycle_stage": stage}
 
 
-def apply_classification(session: Session, reply: EmailReply, classification: str):
+def apply_classification(
+    session: Session, reply: EmailReply, classification: str, organization_id: str | None = None,
+):
     cls_clean = (classification or "ambiguous").lower().strip()
     reply.classification = cls_clean
     enrollment = session.get(Enrollment, reply.enrollment_id) if reply.enrollment_id else None
@@ -34,12 +37,10 @@ def apply_classification(session: Session, reply: EmailReply, classification: st
 
     if cls_clean in ("unsubscribe", "opt_out"):
         enrollment.status = "unsubscribed"
-        if not session.get(Suppression, enrollment.recipient):
-            session.add(Suppression(email=enrollment.recipient, reason="unsubscribe"))
+        suppress_address(session, enrollment.recipient, "unsubscribe", organization_id or reply.organization_id)
     elif cls_clean in ("hard_bounce", "bounce_review", "delivery_failure"):
         enrollment.status = "bounced"
-        if not session.get(Suppression, enrollment.recipient):
-            session.add(Suppression(email=enrollment.recipient, reason="hard_bounce"))
+        suppress_address(session, enrollment.recipient, "hard_bounce", organization_id or reply.organization_id)
     elif cls_clean in ("meeting_requested", "highly_interested"):
         enrollment.status = "meeting_requested"
         if not session.scalar(

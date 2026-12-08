@@ -1,19 +1,22 @@
 services:
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: prospecting
-      POSTGRES_USER: prospecting
-      POSTGRES_PASSWORD: prospecting
+      POSTGRES_DB: ${POSTGRES_DB:-prospecting}
+      POSTGRES_USER: ${POSTGRES_USER:-prospecting}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prospecting}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U prospecting -d prospecting"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prospecting} -d ${POSTGRES_DB:-prospecting}"]
       interval: 5s
       timeout: 5s
       retries: 20
+
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -22,8 +25,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
   api:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: 1.0.0
+        COMMIT_SHA: c5e983e
+    restart: unless-stopped
     env_file: .env
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
@@ -37,34 +46,76 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
   worker:
-    build: ./backend
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: 1.0.0
+        COMMIT_SHA: c5e983e
+    restart: unless-stopped
     env_file: .env
-    command: celery -A app.tasks:celery_app worker --loglevel=INFO
+    command: celery -A app.tasks:celery_app worker --loglevel=INFO --concurrency=2
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
       - attachments_data:/app/attachments
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
   scheduler:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: 1.0.0
+        COMMIT_SHA: c5e983e
+    restart: unless-stopped
     env_file: .env
-    command: celery -A app.tasks:celery_app beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
+    command: celery -A app.tasks:celery_app beat --loglevel=INFO --schedule=/app/attachments/celerybeat-schedule
     volumes:
       - ./backend/app:/app/app
+      - attachments_data:/app/attachments
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+    restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
       - INTERNAL_API_URL=http://api:8000
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   postgres_data:
   redis_data:

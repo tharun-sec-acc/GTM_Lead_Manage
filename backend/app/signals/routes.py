@@ -1,0 +1,313 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.auth.dependencies import TenantContext, get_tenant_context
+from app.database import get_db
+from app.signals.schemas import (
+    GSTINAutoReachRequest,
+    GSTINAutoReachResponse,
+    GSTINOutreachPreviewResponse,
+    GSTINRadarConfigSchema,
+    GSTINRegistrationOut,
+    SignalActionRequest,
+    SignalCreate,
+    SignalOut,
+    SignalStats,
+)
+from app.signals.service import (
+    action_signal,
+    create_signal,
+    dismiss_signal,
+    get_signal_stats,
+    list_signals,
+)
+from app.signals.gstin_radar import (
+    convert_gstin_to_lead_and_auto_reach,
+    fetch_recent_gstin_registrations,
+    generate_outreach_content,
+    get_or_create_gstin_config,
+    get_tenant_products,
+    trigger_radar_batch_scan,
+    update_gstin_config,
+)
+
+router = APIRouter(prefix="/signals", tags=["signals"])
+
+
+@router.get("", response_model=list[SignalOut])
+def get_signals(
+    signal_type: str | None = Query(None),
+    status: str | None = Query(None),
+    lead_id: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Retrieve 24/7 autonomous market triggers and account signals."""
+    return list_signals(
+        session=session,
+        org_id=tenant.organization.id,
+        signal_type=signal_type,
+        status=status,
+        lead_id=lead_id,
+        limit=limit,
+    )
+
+
+@router.get("/stats", response_model=SignalStats)
+def get_stats(
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Get summarized signal trigger counts and resurrection analytics."""
+    return get_signal_stats(session=session, org_id=tenant.organization.id)
+
+
+@router.post("", response_model=SignalOut, status_code=status.HTTP_201_CREATED)
+def post_signal(
+    payload: SignalCreate,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Ingest or register a new market signal for an account."""
+    sig = create_signal(session=session, org_id=tenant.organization.id, payload=payload)
+    return SignalOut(
+        id=sig.id,
+        organization_id=sig.organization_id,
+        lead_id=sig.lead_id,
+        company_name=None,
+        signal_type=sig.signal_type,
+        title=sig.title,
+        description=sig.description,
+        source_url=sig.source_url,
+        publisher=sig.publisher,
+        confidence_score=sig.confidence_score,
+        status=sig.status,
+        action_taken=sig.action_taken,
+        metadata_payload=sig.metadata_payload,
+        detected_at=sig.detected_at,
+        created_at=sig.created_at,
+    )
+
+
+@router.post("/{signal_id}/action", response_model=SignalOut)
+def trigger_action(
+    signal_id: str,
+    payload: SignalActionRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Execute action on a market signal (e.g. Closed-Lost Trigger Resurrection)."""
+    updated = action_signal(
+        session=session,
+        org_id=tenant.organization.id,
+        signal_id=signal_id,
+        req=payload,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Signal not found.")
+    return SignalOut(
+        id=updated.id,
+        organization_id=updated.organization_id,
+        lead_id=updated.lead_id,
+        company_name=None,
+        signal_type=updated.signal_type,
+        title=updated.title,
+        description=updated.description,
+        source_url=updated.source_url,
+        publisher=updated.publisher,
+        confidence_score=updated.confidence_score,
+        status=updated.status,
+        action_taken=updated.action_taken,
+        metadata_payload=updated.metadata_payload,
+        detected_at=updated.detected_at,
+        created_at=updated.created_at,
+    )
+
+
+@router.post("/{signal_id}/dismiss", response_model=SignalOut)
+def dismiss(
+    signal_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Dismiss a signal."""
+    dismissed = dismiss_signal(session=session, org_id=tenant.organization.id, signal_id=signal_id)
+    if not dismissed:
+        raise HTTPException(status_code=404, detail="Signal not found.")
+    return SignalOut(
+        id=dismissed.id,
+        organization_id=dismissed.organization_id,
+        lead_id=dismissed.lead_id,
+        company_name=None,
+        signal_type=dismissed.signal_type,
+        title=dismissed.title,
+        description=dismissed.description,
+        source_url=dismissed.source_url,
+        publisher=dismissed.publisher,
+        confidence_score=dismissed.confidence_score,
+        status=dismissed.status,
+        action_taken=dismissed.action_taken,
+        metadata_payload=dismissed.metadata_payload,
+        detected_at=dismissed.detected_at,
+        created_at=dismissed.created_at,
+    )
+
+
+# --- GSTIN Real-Time Registration Radar & Product Auto-Reach ---
+
+@router.get("/gstin/feed")
+def get_gstin_feed(
+    limit: int = Query(15, ge=1, le=50),
+    state: str | None = Query(None),
+    tone: str = Query("consultative"),
+    product_id: str | None = Query(None),
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Retrieves newly registered Indian enterprises from MCA21/GSTN radar, enriched with
+    tenant product matching, ICP fit score, and multi-tone outreach copy previews.
+    """
+    registrations = fetch_recent_gstin_registrations(
+        session=session,
+        org_id=tenant.organization.id,
+        state_filter=state,
+        product_filter_id=product_id,
+        tone=tone,
+        limit=limit,
+    )
+    products = get_tenant_products(session, tenant.organization.id)
+    cfg = get_or_create_gstin_config(session, tenant.organization.id)
+
+    return {
+        "status": "active",
+        "detections_count": len(registrations),
+        "active_tone": tone,
+        "auto_reach_enabled": cfg.is_auto_reach_enabled,
+        "available_products": products,
+        "registrations": registrations,
+    }
+
+
+@router.get("/gstin/preview-outreach", response_model=GSTINOutreachPreviewResponse)
+def preview_gstin_outreach(
+    gstin: str = Query(...),
+    company_name: str = Query("Enterprise Corp"),
+    director: str = Query("Director"),
+    city: str = Query("Bengaluru"),
+    hub: str = Query("Peenya Hub"),
+    industry: str = Query("Manufacturing"),
+    tone: str = Query("consultative"),
+    product_name: str = Query("Enterprise CPQ & Fleet Suite"),
+    language: str = Query("hi-IN"),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    """Generates real-time preview copy across Sarvam AI Voice, WhatsApp, and Email for the specified tone."""
+    content = generate_outreach_content(
+        company_name=company_name,
+        gstin=gstin,
+        director=director,
+        city=city,
+        hub=hub,
+        industry=industry,
+        matched_product=product_name,
+        pitch_hook="Accelerated operational enablement",
+        tone=tone,
+        language=language,
+        org_name=tenant.organization.name or "InsightPilots Enterprise",
+    )
+    return GSTINOutreachPreviewResponse(
+        gstin=gstin,
+        company_name=company_name,
+        tone=content["tone"],
+        matched_product=product_name,
+        indic_language=content["language"],
+        voice_script=content["voice_script"],
+        whatsapp_message=content["whatsapp_message"],
+        email_subject=content["email_subject"],
+        email_body=content["email_body"],
+    )
+
+
+@router.post("/gstin/auto-reach", response_model=GSTINAutoReachResponse)
+def auto_reach_new_gstin(
+    data: GSTINAutoReachRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Converts newly registered GST entity into CRM Lead and dispatches personalized outreach."""
+    result = convert_gstin_to_lead_and_auto_reach(
+        session=session,
+        org_id=tenant.organization.id,
+        gstin_data=data.gstin_data,
+        auto_reach_channel=data.channel,
+        tone=data.tone,
+        product_id=data.product_id,
+        org_name=tenant.organization.name or "InsightPilots Enterprise",
+    )
+    session.commit()
+    return GSTINAutoReachResponse(
+        status=result["status"],
+        lead_id=result["lead_id"],
+        gstin=result["gstin"],
+        company_name=result["company_name"],
+        tone=result["tone"],
+        channel=result["channel"],
+        matched_product=result["matched_product"],
+        dispatches=result.get("dispatches", {}),
+        message=result["message"],
+    )
+
+
+@router.get("/gstin/config", response_model=GSTINRadarConfigSchema)
+def get_gstin_radar_config(
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Retrieves tenant's autonomous GSTIN Radar auto-reach rules."""
+    cfg = get_or_create_gstin_config(session, tenant.organization.id)
+    return GSTINRadarConfigSchema(
+        is_auto_reach_enabled=cfg.is_auto_reach_enabled,
+        default_tone=cfg.default_tone,
+        default_channel=cfg.default_channel,
+        matched_product_id=cfg.matched_product_id,
+        target_states=list(cfg.target_states or []),
+        min_fit_score=cfg.min_fit_score,
+    )
+
+
+@router.post("/gstin/config", response_model=GSTINRadarConfigSchema)
+def update_gstin_radar_config(
+    data: GSTINRadarConfigSchema,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Updates tenant's autonomous GSTIN Radar auto-reach rules."""
+    cfg = update_gstin_config(
+        session=session,
+        org_id=tenant.organization.id,
+        is_auto_reach_enabled=data.is_auto_reach_enabled,
+        default_tone=data.default_tone,
+        default_channel=data.default_channel,
+        matched_product_id=data.matched_product_id,
+        target_states=data.target_states,
+        min_fit_score=data.min_fit_score,
+    )
+    return GSTINRadarConfigSchema(
+        is_auto_reach_enabled=cfg.is_auto_reach_enabled,
+        default_tone=cfg.default_tone,
+        default_channel=cfg.default_channel,
+        matched_product_id=cfg.matched_product_id,
+        target_states=list(cfg.target_states or []),
+        min_fit_score=cfg.min_fit_score,
+    )
+
+
+@router.post("/gstin/scan")
+def trigger_gstin_radar_scan(
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Manually triggers an immediate GSTIN radar scan across Indian industrial hubs."""
+    return trigger_radar_batch_scan(session=session, org_id=tenant.organization.id)
+

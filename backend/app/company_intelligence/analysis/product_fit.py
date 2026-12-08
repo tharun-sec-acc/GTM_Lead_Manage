@@ -1,17 +1,14 @@
-"""Solwer Product Opportunity Intelligence Engine.
+"""Product Opportunity Intelligence Engine.
 
-Evaluates company research evidence against 6 official Solwer products:
-- TWMS: Transport & Warehouse Management System
-- LOSS_TRACKER_IM: Loss Tracker / IM (Integrated Manufacturing)
-- VDI: Vehicle Digital Inspection
-- FLEET_MGMT: Fleet Management
-- MCE: Mobility Aftermarket SuperApp
-- CARBON_MGMT: Carbon Footprint Management
+Evaluates company research evidence against the workspace's own product line.
+The Solwer catalogue below is only a default for callers that do not supply a
+catalogue; account reports use the tenant's products and their documents.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from app import bedrock
@@ -203,22 +200,25 @@ def _normalize_opportunity(opp: dict[str, Any], default_info: dict[str, Any], co
         opp.get("opportunity_summary")
         or opp.get("rationale")
         or opp.get("summary")
-        or f"Opportunities for {company_name} to leverage Solwer {prod_name}."
+        or f"Opportunities for {company_name} to leverage {prod_name}."
     )
+    departments = default_info.get("target_departments") or ["Business Operations"]
+    stakeholders = default_info.get("target_stakeholders") or ["Operations Leader"]
     dept = (
         opp.get("recommended_department")
         or opp.get("target_department")
-        or default_info["target_departments"][0]
+        or departments[0]
     )
     stakeholder = (
         opp.get("recommended_stakeholder")
         or opp.get("target_stakeholder")
-        or default_info["target_stakeholders"][0]
+        or stakeholders[0]
     )
     talk_track = (
         opp.get("sales_talk_track")
         or opp.get("talk_track")
-        or f"Solwer {prod_name} enables enterprises to digitize operations and achieve significant cost and efficiency gains."
+        or default_info.get("value_proposition")
+        or f"{prod_name} helps enterprises digitize operations and reduce operating costs."
     )
     questions = opp.get("discovery_questions") or [
         f"How does {company_name} currently manage operational workflows in {dept}?",
@@ -250,13 +250,59 @@ def _normalize_opportunity(opp: dict[str, Any], default_info: dict[str, Any], co
     }
 
 
+def _tenant_catalogue(products: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Turn tenant products into the catalogue shape the analysis engine uses."""
+    catalogue: dict[str, dict[str, Any]] = {}
+    for product in products:
+        code = (product.get("code") or product.get("slug") or product.get("name") or "").upper().replace("-", "_")
+        if not code:
+            continue
+        text = " ".join(
+            str(product.get(key) or "") for key in ("name", "description", "value_proposition", "product_context")
+        )
+        keywords = {word for word in re.findall(r"[a-z][a-z0-9\-]{3,}", text.lower()) if word not in _STOPWORDS}
+        keywords.update(str(i).lower() for i in product.get("target_industries") or [] if i)
+        keywords.update(str(k).lower() for k in product.get("keywords") or [] if k)
+        catalogue[code] = {
+            "full_name": product.get("name") or code,
+            "description": product.get("description") or product.get("value_proposition") or "",
+            "value_proposition": product.get("value_proposition") or "",
+            "product_context": product.get("product_context") or "",
+            "target_industries": product.get("target_industries") or [],
+            "target_departments": product.get("target_departments") or [],
+            "target_stakeholders": product.get("target_stakeholders") or [],
+            "signals_looked_for": sorted(keywords)[:40],
+        }
+    return catalogue
+
+
+_STOPWORDS = {
+    "with", "that", "this", "from", "into", "your", "their", "across", "using",
+    "helps", "enable", "enables", "business", "product", "platform", "solution",
+    "solutions", "customers", "companies", "which", "when", "where", "will", "more",
+}
+
+
 def evaluate_product_opportunities(
     company_name: str,
     domain: str,
     facts: list[ResearchFact],
     profile_arn: str | None = None,
+    products: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Evaluate research facts against the 6 approved Solwer products using Amazon Bedrock or heuristic fallback."""
+    """Evaluate research facts against the workspace's products.
+
+    ``products`` is the tenant product line. When it is omitted the function
+    keeps the legacy Solwer catalogue for callers that have no tenant context.
+    """
+    catalogue = (
+        _tenant_catalogue(products)
+        if products is not None
+        else APPROVED_SOLWER_PRODUCTS
+    )
+    if not catalogue:
+        return []
+
     facts_summary = []
     for f in facts[:100]:
         val = f.value
@@ -271,17 +317,23 @@ def evaluate_product_opportunities(
             "value": val,
         })
 
+    product_lines = []
+    for code, info in catalogue.items():
+        description = (info.get("description") or "").strip()[:500]
+        industries = ", ".join(info.get("target_industries") or [])
+        product_lines.append(
+            f"- {code}: {info['full_name']}"
+            + (f" — {description}" if description else "")
+            + (f" (target industries: {industries})" if industries else "")
+        )
+    codes = ", ".join(catalogue.keys())
+
     prompt_instruction = (
-        "You are an expert Solwer Enterprise Sales Strategy Consultant. "
-        "Analyze the target company's verified research facts and map them against all 6 official Solwer solutions:\n"
-        "1. TWMS: Transport & Warehouse Management System (inbound/outbound logistics, freight cost reduction, multi-depot WMS)\n"
-        "2. LOSS_TRACKER_IM: Loss Tracker / IM (smart factory shop-floor optimization, OEE, downtime/scrap reduction, Kaizen)\n"
-        "3. VDI: Vehicle Digital Inspection (commercial vehicle condition checklists, AI scratch/damage detection, yard intake audits)\n"
-        "4. FLEET_MGMT: Fleet Management (driver pre/post-trip checks, fleet maintenance scheduling, telematics, asset uptime)\n"
-        "5. MCE: Mobility Aftermarket SuperApp (workshop digitization, spare parts ordering, job cards, service network)\n"
-        "6. CARBON_MGMT: Carbon Footprint Management (Scope 1/2/3 logistics emissions, green routing, SEBI BRSR ESG compliance)\n\n"
-        "Rules:\n"
-        "- Return JSON object with key `opportunities`: an array of exactly 6 objects (one for each product: TWMS, LOSS_TRACKER_IM, VDI, FLEET_MGMT, MCE, CARBON_MGMT).\n"
+        "You are an expert B2B product-fit analyst. "
+        "Analyze the target company's verified research facts and map them against the seller's products below:\n"
+        + "\n".join(product_lines)
+        + "\n\nRules:\n"
+        f"- Return JSON object with key `opportunities`: an array with exactly one object per product ({codes}).\n"
         "- Each object must have: `product_code`, `product_name`, `relevance_level`, `fit_score` (0-100), `opportunity_summary`, "
         "`recommended_department`, `recommended_stakeholder`, `sales_talk_track` (2-3 sentences), `discovery_questions` (list of 3), `next_recommended_action`, and `supporting_fact_ids`.\n"
         "- `relevance_level` must be strictly one of: 'strong_evidence_backed', 'moderate_evidence', 'potential_opportunity', 'insufficient_evidence'.\n"
@@ -291,7 +343,7 @@ def evaluate_product_opportunities(
     payload = {
         "company_name": company_name,
         "domain": domain,
-        "approved_products": APPROVED_SOLWER_PRODUCTS,
+        "products": catalogue,
         "facts": facts_summary,
     }
 
@@ -314,9 +366,8 @@ def evaluate_product_opportunities(
 
     # Deterministic fallback & completion for any missing products
     final_results = []
-    facts_text = " ".join([f"{f.field_name} {f.value}" for f in facts]).lower()
 
-    for code, info in APPROVED_SOLWER_PRODUCTS.items():
+    for code, info in catalogue.items():
         if code in bedrock_results_by_code:
             final_results.append(_normalize_opportunity(bedrock_results_by_code[code], info, code, company_name))
             continue
@@ -341,25 +392,30 @@ def evaluate_product_opportunities(
             confidence = 0.45
             fit_score = 45
 
+        departments = info.get("target_departments") or ["Business Operations"]
+        stakeholders = info.get("target_stakeholders") or ["Operations Leader"]
+        talk_track = info.get("value_proposition") or (
+            f"{info['full_name']} helps enterprises digitize operations and reduce operating costs."
+        )
         fallback_opp = {
             "product_code": code,
             "product_name": info["full_name"],
             "relevance_level": classification,
             "confidence": confidence,
             "fit_score": fit_score,
-            "opportunity_summary": f"Opportunities for {company_name} to leverage Solwer {info['full_name']} based on {match_count} identified operating signals.",
-            "identified_pain_point": f"Operating scale in {info['target_departments'][0]} requiring enhanced digital efficiency.",
+            "opportunity_summary": f"Opportunities for {company_name} to use {info['full_name']} based on {match_count} identified operating signals.",
+            "identified_pain_point": f"Operating scale in {departments[0]} requiring enhanced digital efficiency.",
             "supporting_fact_ids": matched_facts[:6],
-            "target_department": info["target_departments"][0],
-            "recommended_department": info["target_departments"][0],
-            "recommended_stakeholder": info["target_stakeholders"][0],
+            "target_department": departments[0],
+            "recommended_department": departments[0],
+            "recommended_stakeholder": stakeholders[0],
             "discovery_questions": [
-                f"How does {company_name} currently track and optimize operational efficiency in your {info['target_departments'][0].lower()}?",
+                f"How does {company_name} currently track and optimize operational efficiency in your {departments[0].lower()}?",
                 f"What are your key metrics around reducing turnaround time and operational costs?",
                 f"Are you exploring digital initiatives to integrate with your enterprise systems?"
             ],
-            "sales_talk_track": f"Solwer {info['full_name']} has enabled leading enterprises to digitize operations and reduce costs. We would welcome a 15-minute discussion to share how we can support {company_name}.",
-            "next_recommended_action": f"Reach out to {info['target_stakeholders'][0]} with relevant {code} case study.",
+            "sales_talk_track": talk_track,
+            "next_recommended_action": f"Reach out to {stakeholders[0]} with a relevant {info['full_name']} case study.",
         }
         final_results.append(_normalize_opportunity(fallback_opp, info, code, company_name))
 

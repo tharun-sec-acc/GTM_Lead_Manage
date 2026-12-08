@@ -13,6 +13,7 @@ export default function ProductSelector() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -44,10 +45,10 @@ export default function ProductSelector() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!newName.trim() || !newSlug.trim()) return;
-    setCreating(true);
+    setSubmitting(true);
     setCreateError(null);
     try {
-      const response = await fetch(`${getApiBase()}/products`, {
+      const response = await fetch(`${getApiBase()}/api/products`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newName.trim(), slug: newSlug.trim() }),
@@ -60,11 +61,11 @@ export default function ProductSelector() {
       setProducts((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       setNewName(""); setNewSlug("");
       setOpen(false);
-      router.push(`/products/${created.slug}`);
+      router.push(`/products/${created.slug}/profile`);
     } catch (err: unknown) {
       setCreateError(err instanceof Error ? err.message : "Failed to create product.");
     } finally {
-      setCreating(false);
+      setSubmitting(false);
     }
   }
 
@@ -77,7 +78,7 @@ export default function ProductSelector() {
         aria-expanded={open}
         title={activeProduct ? `Product: ${activeProduct.name}` : "Select product"}
       >
-        <span className="product-selector-dot" style={{ background: activeProduct?.primary_color ?? "var(--red)" }} />
+        <span className="product-selector-dot" style={{ background: activeProduct?.primary_color ?? "#4f46e5" }} />
         <span className="product-selector-label">
           {loading ? "Loading…" : activeProduct ? activeProduct.name : "All Products"}
         </span>
@@ -113,7 +114,7 @@ export default function ProductSelector() {
                 aria-selected={activeSlug === p.slug}
                 onClick={() => setOpen(false)}
               >
-                <span className="product-selector-dot" style={{ background: p.primary_color ?? "var(--red)" }} />
+                <span className="product-selector-dot" style={{ background: p.primary_color ?? "#4f46e5" }} />
                 {p.name}
               </Link>
             ))
@@ -139,14 +140,15 @@ export default function ProductSelector() {
                 autoFocus
               />
               <input
-                placeholder="slug (e.g. my-product)"
+                placeholder="Web address name (e.g. my-product)"
+                aria-label="Web address name"
                 value={newSlug}
                 onChange={(e) => setNewSlug(e.target.value)}
                 required
               />
               {createError && <div className="error" style={{ fontSize: 11 }}>{createError}</div>}
               <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                <button type="submit" disabled={creating} style={{ fontSize: 12, padding: "7px 12px" }}>Create</button>
+                <button type="submit" disabled={submitting} style={{ fontSize: 12, padding: "7px 12px" }}>{submitting ? "Creating…" : "Create"}</button>
                 <button type="button" className="secondary" style={{ fontSize: 12, padding: "7px 12px" }} onClick={() => { setCreating(false); setCreateError(null); }}>Cancel</button>
               </div>
             </form>

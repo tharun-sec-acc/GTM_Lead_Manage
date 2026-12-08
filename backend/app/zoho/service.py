@@ -100,13 +100,23 @@ DEFAULT_FIELD_MAPPINGS = [
 class ZohoService:
     """Core Service orchestrating Zoho CRM OAuth, discovery, sync, and business flows."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, org_id: Optional[str] = None):
         self.session = session
-        self.client = ZohoClient(session)
+        self.org_id = org_id
+        self.client = ZohoClient(session, org_id=org_id)
+
+    def _get_connection(self) -> Optional[ZohoConnection]:
+        query = self.session.query(ZohoConnection)
+        if self.org_id:
+            conn = query.filter(ZohoConnection.organization_id == self.org_id).first()
+            if conn:
+                return conn
+        return query.first()
 
     def is_connected(self) -> bool:
         """Checks if Zoho CRM is connected and active."""
-        return bool(self.session.query(ZohoConnection).filter(ZohoConnection.is_active == True).first())
+        conn = self._get_connection()
+        return bool(conn and conn.is_active)
 
     # -------------------------------------------------------------------------
     # Phase 1: OAuth 2.0 Flow
@@ -199,9 +209,10 @@ class ZohoService:
         api_domain = (data.get("api_domain") or settings.zoho_api_domain or "https://www.zohoapis.in").rstrip("/")
 
         # Initialize connection entity temporarily to query org details
-        conn = self.session.query(ZohoConnection).first()
+        conn = self._get_connection()
         if not conn:
             conn = ZohoConnection(
+                organization_id=self.org_id,
                 org_id="pending_discovery",
                 org_name="Zoho Organization",
                 accounts_domain=accounts_domain,
@@ -243,8 +254,8 @@ class ZohoService:
 
     def get_connection_status(self) -> ZohoConnectionStatus:
         """Returns the current connection status."""
-        conn = self.session.query(ZohoConnection).filter(ZohoConnection.is_active == True).first()
-        if not conn:
+        conn = self._get_connection()
+        if not conn or not conn.is_active:
             return ZohoConnectionStatus(is_connected=False, connected=False)
 
         return ZohoConnectionStatus(
@@ -268,7 +279,7 @@ class ZohoService:
 
     def disconnect_crm(self):
         """Disconnects and deactivates the CRM integration."""
-        conn = self.session.query(ZohoConnection).first()
+        conn = self._get_connection()
         if conn:
             conn.is_active = False
             conn.access_token_encrypted = None
@@ -279,7 +290,7 @@ class ZohoService:
         Actively calls Zoho CRM API v8 (/org) to verify live API connectivity,
         refresh tokens if necessary, and refresh stored organization metadata.
         """
-        conn = self.session.query(ZohoConnection).first()
+        conn = self._get_connection()
         if not conn or not conn.is_active:
             return {
                 "success": False,
@@ -942,7 +953,7 @@ class ZohoService:
         job.records_failed = failed
         job.finished_at = zoho_now()
 
-        conn = self.session.query(ZohoConnection).first()
+        conn = self._get_connection()
         if conn:
             conn.last_synced_at = zoho_now()
 
@@ -1198,7 +1209,7 @@ class ZohoService:
         job.error_summary = "; ".join(errors[:5]) if errors else None
         job.finished_at = zoho_now()
 
-        conn = self.session.query(ZohoConnection).first()
+        conn = self._get_connection()
         if conn:
             conn.last_synced_at = zoho_now()
 

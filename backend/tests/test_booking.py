@@ -79,11 +79,29 @@ def test_merge_intervals():
 def test_booking_profile_service(workspace):
     _, factory = workspace
     with factory() as session:
-        # 1. Seeds default profile if empty
+        # 1. A workspace starts with no booking profiles; the user creates one.
         profiles = BookingProfileService.list_all(session)
         assert len(profiles) == 0
 
-        default_prof = BookingProfileService.get_or_create_default(session)
+        default_prof = BookingProfileService.create_profile(
+            session,
+            data=type("BookingProfileCreate", (), {
+                "display_name": "DENSO Solutions Team",
+                "public_slug": "denso-discovery",
+                "description": "Discovery call",
+                "company_name": "DENSO",
+                "meeting_title": "DENSO Solutions Discovery Call",
+                "meeting_description": None,
+                "duration_minutes": 30,
+                "buffer_before_minutes": 10,
+                "buffer_after_minutes": 10,
+                "minimum_notice_minutes": 120,
+                "booking_horizon_days": 30,
+                "max_meetings_per_day": 8,
+                "timezone": "Asia/Kolkata",
+                "availabilities": None,
+            })(),
+        )
         assert default_prof.public_slug == "denso-discovery"
         assert default_prof.is_active is True
         assert len(default_prof.availabilities) == 5  # Mon-Fri
@@ -490,12 +508,10 @@ def test_admin_booking_endpoints(workspace, monkeypatch):
     assert st["both_connected"] is True
     assert st["default_provider"] == "google_meet"
 
-    # 2. List profiles (seeds default)
+    # 2. Profiles are empty until this workspace creates one
     prof_list_res = client.get("/api/bookings/profiles")
     assert prof_list_res.status_code == 200
-    profiles = prof_list_res.json()
-    assert len(profiles) >= 1
-    default_p = profiles[0]
+    assert prof_list_res.json() == []
 
     # 3. Create new profile
     create_res = client.post(

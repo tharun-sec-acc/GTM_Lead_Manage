@@ -4,11 +4,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Channel = Literal["email", "whatsapp", "sms", "web_chat"]
+Channel = Literal["email", "whatsapp", "sms", "instagram", "linkedin", "web_chat"]
 
 
 class AccountCreate(BaseModel):
-    channel: Literal["whatsapp", "sms"]
+    channel: Literal["whatsapp", "sms", "instagram", "linkedin"]
     provider: str = Field(min_length=1, max_length=40)
     sender_id: str | None = Field(default=None, max_length=120)
     display_name: str | None = Field(default=None, max_length=200)

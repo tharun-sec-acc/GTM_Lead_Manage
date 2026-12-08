@@ -44,29 +44,30 @@ class BookingProfileService:
         return session.scalar(select(BookingProfile).where(BookingProfile.public_slug == slug))
 
     @staticmethod
-    def list_all(session: Session) -> list[BookingProfile]:
-        return list(
-            session.scalars(
-                select(BookingProfile).order_by(BookingProfile.created_at.desc())
-            ).all()
-        )
+    def list_all(session: Session, organization_id: str | None = None) -> list[BookingProfile]:
+        query = select(BookingProfile).order_by(BookingProfile.created_at.desc())
+        if organization_id is not None:
+            query = query.where(BookingProfile.organization_id == organization_id)
+        return list(session.scalars(query).all())
 
     @staticmethod
     def create_profile(
         session: Session,
         data: BookingProfileCreate,
         owner_user_id: str | None = None,
+        organization_id: str | None = None,
     ) -> BookingProfile:
         raw_slug = data.public_slug or slugify(data.display_name)
         slug = ensure_unique_slug(session, raw_slug)
 
         profile = BookingProfile(
             owner_user_id=owner_user_id,
+            organization_id=organization_id,
             public_slug=slug,
             display_name=data.display_name,
             description=data.description,
-            company_name=data.company_name or "DENSO",
-            meeting_title=data.meeting_title or "DENSO Solutions Discovery Call",
+            company_name=data.company_name or data.display_name,
+            meeting_title=data.meeting_title or "Discovery call",
             meeting_description=data.meeting_description,
             duration_minutes=data.duration_minutes,
             buffer_before_minutes=data.buffer_before_minutes,
@@ -176,35 +177,3 @@ class BookingProfileService:
         session.commit()
         session.refresh(profile)
         return profile
-
-    @staticmethod
-    def get_or_create_default(session: Session) -> BookingProfile:
-        default_slug = "denso-discovery"
-        existing = session.scalar(
-            select(BookingProfile).where(BookingProfile.public_slug == default_slug)
-        )
-        if existing:
-            return existing
-
-        # If any profile exists, return the first one
-        any_profile = session.scalar(select(BookingProfile).order_by(BookingProfile.created_at.asc()))
-        if any_profile:
-            return any_profile
-
-        return BookingProfileService.create_profile(
-            session,
-            BookingProfileCreate(
-                display_name="DENSO Solutions Team",
-                public_slug=default_slug,
-                description="Schedule a 30-minute discovery call to discuss DENSO Industrial Solutions (IM, MCE, VDI, TWMS).",
-                company_name="DENSO",
-                meeting_title="DENSO Solutions Discovery Call",
-                duration_minutes=30,
-                buffer_before_minutes=10,
-                buffer_after_minutes=10,
-                minimum_notice_minutes=120,
-                booking_horizon_days=30,
-                max_meetings_per_day=8,
-                timezone="Asia/Kolkata",
-            ),
-        )

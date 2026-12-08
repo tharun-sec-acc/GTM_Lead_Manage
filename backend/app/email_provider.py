@@ -22,9 +22,34 @@ class EmailProviderError(Exception):
     pass
 
 
+class EmailOutcomeUnknown(EmailProviderError):
+    """The provider may have accepted a message before the response was lost."""
+
+
 class BaseEmailProvider(ABC):
     def __init__(self, conn: OAuthConnection):
         self.conn = conn
+
+    def send_mime(self, session: Session, message: bytes) -> None:
+        token = self.refresh_credentials(session)
+        headers = {"Authorization": f"Bearer {token}"}
+        if self.conn.provider == "google":
+            url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+            payload = {"json": {"raw": base64.urlsafe_b64encode(message).decode("ascii")}}
+            success = (200, 201)
+        else:
+            url = f"{settings.microsoft_graph_base_url.rstrip('/')}/me/sendMail"
+            headers["Content-Type"] = "text/plain"
+            payload = {"content": base64.b64encode(message)}
+            success = (202,)
+        try:
+            response = httpx.post(url, headers=headers, timeout=25, **payload)
+        except httpx.RequestError as exc:
+            raise EmailOutcomeUnknown("Mail provider response was unavailable.") from exc
+        if response.status_code >= 500:
+            raise EmailOutcomeUnknown("Mail provider returned a server error.")
+        if response.status_code not in success:
+            raise EmailProviderError(f"Mail provider rejected sending (HTTP {response.status_code}).")
 
     @abstractmethod
     def refresh_credentials(self, session: Session) -> str:

@@ -1,4 +1,5 @@
 import logging
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select
@@ -141,17 +142,30 @@ def create_pipeline(
     )
     session.add(pipeline)
     session.flush()
-    for spec in service.DEFAULT_STAGES:
-        session.add(
-            PipelineStage(
-                pipeline_id=pipeline.id,
-                name=spec["name"],
-                position=spec["position"],
-                probability=spec["probability"],
-                is_won=spec.get("is_won", False),
-                is_lost=spec.get("is_lost", False),
+    if data.stages:
+        for idx, spec in enumerate(data.stages):
+            session.add(
+                PipelineStage(
+                    pipeline_id=pipeline.id,
+                    name=spec.name,
+                    position=spec.position if spec.position is not None else idx,
+                    probability=spec.probability,
+                    is_won=spec.is_won,
+                    is_lost=spec.is_lost,
+                )
             )
-        )
+    else:
+        for spec in service.DEFAULT_STAGES:
+            session.add(
+                PipelineStage(
+                    pipeline_id=pipeline.id,
+                    name=spec["name"],
+                    position=spec["position"],
+                    probability=spec["probability"],
+                    is_won=spec.get("is_won", False),
+                    is_lost=spec.get("is_lost", False),
+                )
+            )
     session.commit()
     session.refresh(pipeline)
     return service.serialize_pipeline(session, pipeline)
@@ -535,6 +549,187 @@ def get_pipeline_summary(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
 
 
+@router.get("/forecast")
+def get_sales_forecast(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Enterprise Sales Forecasting: Pipeline, Best Case, Committed, and Closed Won rollups."""
+    opps = list(
+        session.scalars(
+            select(Opportunity).where(Opportunity.organization_id == ctx.org_id)
+        ).all()
+    )
+    stages = {
+        s.id: s.name
+        for s in session.scalars(
+            select(PipelineStage)
+            .join(Pipeline, PipelineStage.pipeline_id == Pipeline.id)
+            .where(Pipeline.organization_id == ctx.org_id)
+        ).all()
+    }
+    open_opps = [o for o in opps if o.status == "open"]
+    won_opps = [o for o in opps if o.is_won]
+
+    pipeline_total = sum(float(o.amount or 0) for o in open_opps)
+    weighted_total = sum(float(o.amount or 0) * (float(o.probability or 0) / 100.0) for o in open_opps)
+    best_case = sum(float(o.amount or 0) for o in open_opps if (o.probability or 0) >= 50)
+    committed = sum(float(o.amount or 0) for o in open_opps if (o.probability or 0) >= 75)
+    closed_won = sum(float(o.amount or 0) for o in won_opps)
+
+    by_stage: dict[str, dict] = {}
+    for o in open_opps:
+        st_name = stages.get(o.stage_id or "", "Unassigned")
+        bucket = by_stage.setdefault(st_name, {"stage": st_name, "count": 0, "amount": 0.0, "weighted": 0.0})
+        bucket["count"] += 1
+        bucket["amount"] += float(o.amount or 0)
+        bucket["weighted"] += float(o.amount or 0) * (float(o.probability or 0) / 100.0)
+
+    base = get_predictive_revenue_forecast(ctx=ctx, session=session)
+    base.update(
+        {
+            "currency": "INR",
+            "open_count": len(open_opps),
+            "won_count": len(won_opps),
+            "pipeline_total": round(pipeline_total, 2),
+            "weighted_forecast": round(weighted_total, 2),
+            "best_case": round(best_case, 2),
+            "committed": round(committed, 2),
+            "closed_won": round(closed_won, 2),
+            "by_stage": list(by_stage.values()),
+        }
+    )
+    return base
+
+
+@router.get("/deal-risks")
+def get_deal_risks(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Detect stalled deals, overdue close dates, and missing buying-committee contacts."""
+    from datetime import datetime, timedelta, timezone
+
+    open_opps = list(
+        session.scalars(
+            select(Opportunity).where(
+                Opportunity.organization_id == ctx.org_id,
+                Opportunity.status == "open",
+            )
+        ).all()
+    )
+    now_dt = datetime.now(timezone.utc)
+    stale_cutoff = now_dt - timedelta(days=14)
+    risks = []
+
+    for opp in open_opps:
+        reasons = []
+        if opp.expected_close_date:
+            ecd = opp.expected_close_date
+            if ecd.tzinfo is None:
+                ecd = ecd.replace(tzinfo=timezone.utc)
+            if ecd < now_dt:
+                reasons.append("Expected close date has passed without closing.")
+        if opp.updated_at:
+            upd = opp.updated_at
+            if upd.tzinfo is None:
+                upd = upd.replace(tzinfo=timezone.utc)
+            if upd < stale_cutoff:
+                reasons.append("No deal stage movement or update in 14+ days.")
+        if opp.lead_id:
+            dm_count = session.scalar(
+                select(func.count(Contact.id)).where(
+                    Contact.lead_id == opp.lead_id,
+                    Contact.organization_id == ctx.org_id,
+                    Contact.is_key_decision_maker.is_(True),
+                )
+            ) or 0
+            if dm_count == 0:
+                reasons.append("No key decision-maker contact linked to account.")
+        if float(opp.amount or 0) >= 50000 and (opp.probability or 0) < 40:
+            reasons.append("High-value deal remains in low-confidence (<40%) stage.")
+
+        if reasons:
+            risks.append({
+                "opportunity_id": opp.id,
+                "name": opp.name,
+                "amount": float(opp.amount or 0),
+                "probability": opp.probability or 0,
+                "risk_level": "high" if len(risks) >= 0 and len(reasons) >= 2 else "medium",
+                "reasons": reasons,
+                "recommended_action": "Schedule executive check-in or multi-thread decision makers.",
+                "lead_id": opp.lead_id,
+            })
+
+    return {"total_at_risk": len(risks), "items": risks}
+
+
+@router.get("/performance")
+def get_sales_performance(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Rep-level quota/sales performance leaderboard strictly scoped to organization."""
+    opps = list(
+        session.scalars(
+            select(Opportunity).where(Opportunity.organization_id == ctx.org_id)
+        ).all()
+    )
+    members = list(
+        session.execute(
+            select(OrganizationMember, User)
+            .join(User, OrganizationMember.user_id == User.id)
+            .where(OrganizationMember.organization_id == ctx.org_id)
+        ).all()
+    )
+    user_map = {u.id: (u.full_name or u.email) for _, u in members}
+
+    stats: dict[str, dict] = {}
+    for uid, name in user_map.items():
+        stats[uid] = {
+            "user_id": uid,
+            "rep_name": name,
+            "open_deals": 0,
+            "pipeline_value": 0.0,
+            "won_deals": 0,
+            "won_revenue": 0.0,
+            "lost_deals": 0,
+            "win_rate_pct": 0.0,
+        }
+
+    for opp in opps:
+        uid = opp.owner_id or "unassigned"
+        if uid not in stats:
+            stats[uid] = {
+                "user_id": uid,
+                "rep_name": user_map.get(uid, "Unassigned"),
+                "open_deals": 0,
+                "pipeline_value": 0.0,
+                "won_deals": 0,
+                "won_revenue": 0.0,
+                "lost_deals": 0,
+                "win_rate_pct": 0.0,
+            }
+        b = stats[uid]
+        if opp.status == "open":
+            b["open_deals"] += 1
+            b["pipeline_value"] += float(opp.amount or 0)
+        elif opp.is_won:
+            b["won_deals"] += 1
+            b["won_revenue"] += float(opp.amount or 0)
+        elif opp.status == "lost":
+            b["lost_deals"] += 1
+
+    for b in stats.values():
+        closed = b["won_deals"] + b["lost_deals"]
+        b["win_rate_pct"] = round((b["won_deals"] / closed) * 100.0, 1) if closed > 0 else 0.0
+        b["pipeline_value"] = round(b["pipeline_value"], 2)
+        b["won_revenue"] = round(b["won_revenue"], 2)
+
+    leaderboard = sorted(stats.values(), key=lambda x: (x["won_revenue"], x["pipeline_value"]), reverse=True)
+    return {"reps": leaderboard}
+
+
 # ---------------------------------- tasks --------------------------------
 
 
@@ -568,7 +763,27 @@ def list_tasks(
         query.order_by(CrmTask.due_at.is_(None), CrmTask.due_at, CrmTask.created_at)
         .limit(limit)
     ).all()
-    return [service.serialize_task(row) for row in rows]
+
+    lead_ids = {r.lead_id for r in rows if r.lead_id}
+    contact_ids = {r.contact_id for r in rows if getattr(r, "contact_id", None)}
+    leads_map = {l.id: l for l in session.scalars(select(Lead).where(Lead.id.in_(lead_ids))).all()} if lead_ids else {}
+    from app.models import Contact
+    contacts_map = {c.id: c for c in session.scalars(select(Contact).where(Contact.id.in_(contact_ids))).all()} if contact_ids else {}
+
+    result = []
+    for row in rows:
+        st = service.serialize_task(row)
+        l = leads_map.get(row.lead_id)
+        c = contacts_map.get(getattr(row, "contact_id", None))
+        st["company_name"] = l.company_name if l else None
+        st["lifecycle_stage"] = l.lifecycle_stage if l else None
+        st["is_customer"] = (l.lifecycle_stage == "customer") if l else False
+        st["contact_name"] = c.name if c else None
+        st["contact_title"] = c.title if c else None
+        st["contact_phone"] = getattr(c, "phone", None) if c else None
+        st["contact_email"] = c.email if c else None
+        result.append(st)
+    return result
 
 
 @router.post("/tasks", status_code=201)
@@ -593,6 +808,7 @@ def create_task(
         priority=data.priority,
         due_at=data.due_at,
         lead_id=data.lead_id,
+        contact_id=data.contact_id,
         opportunity_id=data.opportunity_id,
         owner_id=data.owner_id or (ctx.user.id if ctx.user else None),
         created_by_id=ctx.user.id if ctx.user else None,
@@ -780,10 +996,20 @@ def update_crm_lead(
     _apply_values(
         lead,
         values,
-        {"lifecycle_stage", "qualification_status", "custom_fields", "score"},
+        {"company_name", "email", "phone", "designation", "location", "revenue", "remarks", "lifecycle_stage", "qualification_status", "custom_fields", "score"},
     )
     service.recalculate_lead_score(session, lead, commit=False)
     session.commit()
+    return service.serialize_lead(lead)
+
+
+@router.get("/leads/{lead_id}")
+def get_single_lead(
+    lead_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    lead = _require_lead(session, ctx, lead_id)
     return service.serialize_lead(lead)
 
 
@@ -1076,3 +1302,248 @@ def delete_saved_view(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This saved view belongs to another user.")
     session.delete(view)
     session.commit()
+
+
+# -------------------------- Data Migration Wizard -------------------------
+
+
+@router.post("/import-migration", status_code=status.HTTP_201_CREATED)
+def import_migration_data(
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Data migration endpoint for importing CRM data from HubSpot, Salesforce, Zoho, or CSV spreadsheets."""
+    source = payload.get("source", "csv").lower()
+    records = payload.get("records", [])
+    if not isinstance(records, list):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Field 'records' must be a list of objects.")
+
+    imported_leads = 0
+    imported_deals = 0
+
+    for r in records:
+        if not isinstance(r, dict):
+            continue
+
+        company_name = (
+            r.get("company_name")
+            or r.get("Company Name")
+            or r.get("Account Name")
+            or r.get("Company")
+            or "Unknown Company"
+        ).strip()
+
+        domain = (
+            r.get("domain")
+            or r.get("Website")
+            or r.get("Company Domain Name")
+            or r.get("domain_name")
+        )
+        if domain:
+            domain = domain.strip().lower().replace("https://", "").replace("http://", "").split("/")[0]
+
+        email = (
+            r.get("email")
+            or r.get("Email Address")
+            or r.get("Contact Email")
+            or r.get("Email")
+        )
+        if email:
+            email = email.strip().lower()
+
+        phone = r.get("phone") or r.get("Phone Number") or r.get("Mobile")
+        if phone:
+            phone = str(phone).strip()
+
+        # Check existing lead in organization
+        lead = None
+        if domain:
+            lead = session.scalar(
+                select(Lead).where(Lead.organization_id == ctx.org_id, Lead.domain == domain)
+            )
+        if not lead and email:
+            lead = session.scalar(
+                select(Lead).where(Lead.organization_id == ctx.org_id, Lead.email == email)
+            )
+
+        if not lead:
+            comp_key = re.sub(r"[^a-zA-Z0-9]+", "-", company_name.lower()).strip("-") or "company"
+            lead = Lead(
+                organization_id=ctx.org_id,
+                company_name=company_name,
+                company_key=comp_key,
+                domain=domain,
+                email=email,
+                phone=phone,
+                source=f"migration_{source}",
+                lifecycle_stage="lead",
+            )
+            session.add(lead)
+            session.flush()
+            imported_leads += 1
+
+        # Check for deal / opportunity data
+        deal_name = r.get("deal_name") or r.get("Deal Name") or r.get("Opportunity Name")
+        deal_amount = r.get("amount") or r.get("Deal Amount") or r.get("Deal Value") or r.get("Amount")
+        if deal_name or deal_amount:
+            try:
+                amt = float(deal_amount) if deal_amount else 0.0
+            except (ValueError, TypeError):
+                amt = 0.0
+
+            pipeline = session.scalar(
+                select(Pipeline).where(Pipeline.organization_id == ctx.org_id).order_by(Pipeline.is_default.desc())
+            )
+            first_stage = session.scalar(
+                select(PipelineStage).where(
+                    PipelineStage.pipeline_id == (pipeline.id if pipeline else None),
+                ).order_by(PipelineStage.position)
+            ) if pipeline else None
+
+            opp = Opportunity(
+                organization_id=ctx.org_id,
+                lead_id=lead.id,
+                pipeline_id=pipeline.id if pipeline else None,
+                stage_id=first_stage.id if first_stage else None,
+                name=deal_name or f"{company_name} - Solution Expansion",
+                amount=amt,
+                currency="USD",
+                owner_id=ctx.user.id if ctx.user else None,
+            )
+            session.add(opp)
+            imported_deals += 1
+
+    session.commit()
+    return {
+        "status": "success",
+        "source": source,
+        "records_processed": len(records),
+        "imported_leads": imported_leads,
+        "imported_deals": imported_deals,
+    }
+
+
+# -------------------------------- industry templates -------------------------------
+
+
+@router.get("/templates")
+def get_industry_templates():
+    """Retrieve catalog of pre-packaged industry operating templates."""
+    from app.crm.templates_catalog import list_templates
+    return list_templates()
+
+
+@router.post("/templates/apply")
+def apply_crm_industry_template(
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    """Apply an industry operating template (stages, fields, workflows) to the organization."""
+    from app.crm.templates_catalog import apply_industry_template
+    template_id = payload.get("template_id")
+    if not template_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "template_id is required.")
+    try:
+        return apply_industry_template(session, ctx.org_id, template_id)
+    except LookupError as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+# -------------------------------- predictive forecasting & deal risk -------------------------------
+
+
+@router.get("/forecast")
+def get_predictive_revenue_forecast(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Predictive revenue forecast and AI deal slippage risk analysis."""
+    from datetime import datetime, timezone, timedelta
+
+    opportunities = session.scalars(
+        select(Opportunity).where(
+            Opportunity.organization_id == ctx.org_id,
+            Opportunity.status == "open",
+        )
+    ).all()
+
+    stages = {s.id: s for s in session.scalars(select(PipelineStage)).all()}
+    leads = {l.id: l for l in session.scalars(select(Lead).where(Lead.organization_id == ctx.org_id)).all()}
+
+    # Contact count per lead to detect single-threaded risk
+    contact_counts = dict(
+        session.execute(
+            select(Contact.lead_id, func.count(Contact.id)).group_by(Contact.lead_id)
+        ).all()
+    )
+
+    total_pipeline_cents = sum(o.amount_cents for o in opportunities)
+    rep_weighted_cents = 0
+    ai_projected_cents = 0
+
+    single_threaded_deals = []
+    buyer_silence_deals = []
+    now_utc = datetime.now(timezone.utc)
+
+    for o in opportunities:
+        stage = stages.get(o.stage_id)
+        prob = stage.probability if stage else o.probability
+        rep_weighted_cents += int(o.amount_cents * (prob / 100.0))
+
+        # Check single-threaded risk (fewer than 2 contacts)
+        c_count = contact_counts.get(o.lead_id, 0)
+        is_single_threaded = c_count < 2
+
+        # Check silence (> 7 days since updated or created)
+        dt = o.updated_at or o.created_at
+        if dt:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            days_idle = (now_utc - dt).days
+        else:
+            days_idle = 0
+        is_silent = days_idle > 7
+
+        # AI probability adjustment
+        ai_prob = prob
+        if is_single_threaded:
+            ai_prob = max(10, ai_prob - 20)
+            single_threaded_deals.append({
+                "opportunity_id": o.id,
+                "name": o.name,
+                "amount": o.amount,
+                "company_name": leads.get(o.lead_id).company_name if leads.get(o.lead_id) else "Account",
+                "risk": "Single-threaded: Only 1 stakeholder engaged. Needs buying committee expansion.",
+            })
+        if is_silent:
+            ai_prob = max(5, ai_prob - 25)
+            buyer_silence_deals.append({
+                "opportunity_id": o.id,
+                "name": o.name,
+                "amount": o.amount,
+                "company_name": leads.get(o.lead_id).company_name if leads.get(o.lead_id) else "Account",
+                "days_silent": days_idle,
+                "risk": f"Buyer silence: No logged touchpoint in {days_idle} days.",
+            })
+
+        ai_projected_cents += int(o.amount_cents * (ai_prob / 100.0))
+
+    return {
+        "currency": "INR",
+        "total_pipeline_cents": total_pipeline_cents,
+        "total_pipeline_formatted": f"₹{total_pipeline_cents / 100:,.0f}",
+        "rep_weighted_commit_cents": rep_weighted_cents,
+        "rep_weighted_commit_formatted": f"₹{rep_weighted_cents / 100:,.0f}",
+        "ai_projected_commit_cents": ai_projected_cents,
+        "ai_projected_commit_formatted": f"₹{ai_projected_cents / 100:,.0f}",
+        "deal_count": len(opportunities),
+        "single_threaded_risk_count": len(single_threaded_deals),
+        "single_threaded_deals": single_threaded_deals[:5],
+        "buyer_silence_risk_count": len(buyer_silence_deals),
+        "buyer_silence_deals": buyer_silence_deals[:5],
+    }
+
+
+

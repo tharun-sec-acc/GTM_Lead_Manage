@@ -1,12 +1,14 @@
-﻿"""Product opportunity analysis, research fact diff, and manual override APIs."""
+"""Product opportunity analysis, research fact diff, and manual override APIs."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.auth.dependencies import TenantContext, get_tenant_context
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import bedrock
 from app.database import get_db
+from app.products import build_product_knowledge
 from app.models import (
     Lead, Product, ProductLead, ProductOpportunity, ResearchFactOverride, now,
 )
@@ -39,17 +41,23 @@ def _opp_response(opp: ProductOpportunity) -> dict:
         "research_job_id": opp.research_job_id,
         "opportunity_summary": opp.opportunity_summary,
         "pain_points": opp.pain_points, "use_cases": opp.use_cases,
-        "relevance_score": opp.relevance_score, "confidence": opp.confidence,
         "evidence_fact_ids": opp.evidence_fact_ids,
         "status": opp.status, "manual_override": opp.manual_override,
         "created_at": opp.created_at, "updated_at": opp.updated_at,
     }
 
 
-def _require_product_lead(session: Session, product_id: str, lead_id: str) -> ProductLead:
-    pl = session.scalar(select(ProductLead).where(
-        ProductLead.product_id == product_id, ProductLead.lead_id == lead_id
-    ))
+def _require_product_lead(
+    session: Session, product_id: str, lead_id: str, ctx: TenantContext,
+) -> ProductLead:
+    query = select(ProductLead).where(
+        ProductLead.product_id == product_id, ProductLead.lead_id == lead_id,
+    )
+    if not ctx.is_anonymous_fallback:
+        query = query.join(Product).join(Lead).where(
+            Product.organization_id == ctx.org_id, Lead.organization_id == ctx.org_id,
+        )
+    pl = session.scalar(query)
     if not pl:
         raise HTTPException(404, "Product-lead association not found.")
     return pl
@@ -61,15 +69,22 @@ def _require_product_lead(session: Session, product_id: str, lead_id: str) -> Pr
 def create_opportunity(
     product_id: str, lead_id: str,
     inference_profile_id: str | None = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     product = session.get(Product, product_id)
     if not product:
         raise HTTPException(404, "Product not found.")
-    lead = session.get(Lead, lead_id)
+    if ctx and ctx.org_id is not None and product.organization_id is not None:
+        if product.organization_id != ctx.org_id:
+            raise HTTPException(404, "Product not found.")
+    lead = session.scalar(select(Lead).where(Lead.id == lead_id))
     if not lead:
         raise HTTPException(404, "Lead not found.")
-    pl = _require_product_lead(session, product_id, lead_id)
+    if ctx and ctx.org_id is not None and lead.organization_id is not None:
+        if lead.organization_id != ctx.org_id:
+            raise HTTPException(404, "Lead not found.")
+    pl = _require_product_lead(session, product_id, lead_id, ctx)
 
     # Require completed research job for this company
     profile = session.scalar(
@@ -100,15 +115,15 @@ def create_opportunity(
     system_prompt = (
         "Return only a JSON object with these fields: "
         "opportunity_summary (string), pain_points (array of strings), "
-        "use_cases (array of strings), relevance_score (float 0-1), confidence (float 0-1). "
-        "Analyze the product fit for this company using only the supplied evidence. "
+        "use_cases (array of strings). "
+        "Suggest ways to sell this product to this company using the supplied evidence. Do not score or rank it. "
         "Do not invent facts. Mark hypotheses explicitly. "
         "Distinguish source-supported facts from inferences."
     )
     payload = {
         "product_name": product.name,
         "product_value_proposition": product.value_proposition or "",
-        "product_context": product.product_context or "",
+        "product_context": build_product_knowledge(session, product),
         "target_industries": product.target_industries or [],
         "company_name": lead.company_name,
         "company_domain": lead.domain or "",
@@ -129,8 +144,6 @@ def create_opportunity(
         opportunity_summary=result.get("opportunity_summary") or "",
         pain_points=result.get("pain_points") or [],
         use_cases=result.get("use_cases") or [],
-        relevance_score=result.get("relevance_score"),
-        confidence=result.get("confidence"),
         evidence_fact_ids=fact_ids,
         status="draft",  # Always draft — never auto-approved
         manual_override=False,
@@ -142,8 +155,11 @@ def create_opportunity(
 
 
 @router.get("/products/{product_id}/leads/{lead_id}/opportunity")
-def get_latest_opportunity(product_id: str, lead_id: str, session: Session = Depends(get_db)):
-    pl = _require_product_lead(session, product_id, lead_id)
+def get_latest_opportunity(
+    product_id: str, lead_id: str, session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
+    pl = _require_product_lead(session, product_id, lead_id, ctx)
     opp = session.scalar(
         select(ProductOpportunity).where(ProductOpportunity.product_lead_id == pl.id)
         .order_by(ProductOpportunity.created_at.desc())
@@ -158,10 +174,11 @@ def update_opportunity_status(
     product_id: str, lead_id: str, opp_id: str,
     data: OpportunityStatusUpdate,
     session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
 ):
     if data.status not in OPPORTUNITY_STATUSES:
         raise HTTPException(422, f"status must be one of: {sorted(OPPORTUNITY_STATUSES)}")
-    pl = _require_product_lead(session, product_id, lead_id)
+    pl = _require_product_lead(session, product_id, lead_id, ctx)
     opp = session.scalar(
         select(ProductOpportunity).where(
             ProductOpportunity.id == opp_id,

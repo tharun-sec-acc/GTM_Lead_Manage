@@ -17,6 +17,7 @@ from app.market_intelligence.models import (
     OpportunitySignal,
     now,
 )
+from app.security_utils import validate_safe_url
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,7 @@ class WebhookDispatcherService:
                 headers["X-GTM-Signature"] = signature
 
             try:
+                validate_safe_url(sub.target_url)
                 with httpx.Client(timeout=6.0) as client:
                     resp = client.post(sub.target_url, content=json_bytes, headers=headers)
                     sub.last_dispatched_at = now()
@@ -166,6 +168,7 @@ class WebhookDispatcherService:
 
         start = time.perf_counter()
         try:
+            validate_safe_url(target_url)
             with httpx.Client(timeout=8.0) as client:
                 resp = client.post(target_url, content=json_bytes, headers=headers)
                 elapsed_ms = round((time.perf_counter() - start) * 1000, 2)

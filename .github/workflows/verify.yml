@@ -1,0 +1,85 @@
+name: Verify
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-local
+          POSTGRES_DB: gtm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d gtm"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://ci:ci-local@127.0.0.1:5432/gtm
+      REDIS_URL: redis://127.0.0.1:6379/0
+      INTERNAL_API_URL: http://127.0.0.1:38100
+      NEXT_TELEMETRY_DISABLED: "1"
+      EMAIL_VERIFICATION_ENFORCED: "false"
+      AUTH_ALLOW_ANONYMOUS_FALLBACK: "false"
+      MAIL_SEND_ENABLED: "false"
+      RATE_LIMIT_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install -r requirements-dev.txt -c requirements.lock
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin
+      - name: Verify PostgreSQL migrations
+        working-directory: backend
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+          PGPASSWORD=ci-local psql -v ON_ERROR_STOP=1 -U ci -h 127.0.0.1 -d postgres -c 'CREATE DATABASE gtm_previous'
+          export DATABASE_URL=postgresql+psycopg://ci:ci-local@127.0.0.1:5432/gtm_previous
+          python -m alembic upgrade 0035_product_documents
+          python -m alembic upgrade head
+          python -m alembic check
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest -q tests
+      - name: Build frontend and run browser tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --only-shell --with-deps chromium
+          npm run typecheck
+          npm run build
+          npm test
+      - name: Run the full stack smoke test
+        run: bash scripts/run_stack_smoke.sh

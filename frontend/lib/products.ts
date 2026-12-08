@@ -18,6 +18,17 @@ export interface Product {
   updated_at: string;
 }
 
+export interface ProductDocument {
+  id: string;
+  product_id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  has_extracted_text: boolean;
+  extracted_characters: number;
+  created_at: string;
+}
+
 export interface ProductLead {
   id: string;
   product_id: string;
@@ -165,16 +176,17 @@ async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
     const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
     throw new Error(typeof detail === "string" ? detail : `Request failed (${response.status}).`);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
 export async function fetchProducts(status?: string): Promise<Product[]> {
   const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-  return apiRequest<Product[]>(`/products${qs}`);
+  return apiRequest<Product[]>(`/api/products${qs}`);
 }
 
 export async function fetchProduct(productId: string): Promise<Product> {
-  return apiRequest<Product>(`/products/${productId}`);
+  return apiRequest<Product>(`/api/products/${productId}`);
 }
 
 export async function fetchProductBySlug(slug: string, products: Product[]): Promise<Product | undefined> {
@@ -186,7 +198,7 @@ export async function fetchProductOverview(productId: string, startDate?: string
   if (startDate) params.set("start_date", startDate);
   if (endDate) params.set("end_date", endDate);
   const qs = params.toString() ? `?${params.toString()}` : "";
-  return apiRequest<ProductOverview>(`/products/${productId}/overview${qs}`);
+  return apiRequest<ProductOverview>(`/api/products/${productId}/overview${qs}`);
 }
 
 export async function fetchGlobalOverview(startDate?: string, endDate?: string): Promise<GlobalOverview> {
@@ -194,15 +206,16 @@ export async function fetchGlobalOverview(startDate?: string, endDate?: string):
   if (startDate) params.set("start_date", startDate);
   if (endDate) params.set("end_date", endDate);
   const qs = params.toString() ? `?${params.toString()}` : "";
-  return apiRequest<GlobalOverview>(`/overview${qs}`);
+  return apiRequest<GlobalOverview>(`/api/overview${qs}`);
 }
 
-export async function fetchLeads(): Promise<LeadSummary[]> {
-  return apiRequest<LeadSummary[]>("/leads");
+export async function fetchLeads(search: string, excludeProductId: string, signal: AbortSignal): Promise<LeadSummary[]> {
+  const params = new URLSearchParams({ search, exclude_product_id: excludeProductId, limit: "50" });
+  return apiRequest<LeadSummary[]>(`/leads?${params}`, { signal });
 }
 
 export async function fetchProductLeads(productId: string): Promise<ProductLead[]> {
-  return apiRequest<ProductLead[]>(`/products/${productId}/leads`);
+  return apiRequest<ProductLead[]>(`/api/products/${productId}/leads`);
 }
 
 export async function associateProductLead(
@@ -210,7 +223,7 @@ export async function associateProductLead(
   leadId: string,
   patch: Partial<Pick<ProductLead, "stage" | "priority" | "sales_notes">> = {},
 ): Promise<ProductLead> {
-  return apiRequest<ProductLead>(`/products/${productId}/leads`, {
+  return apiRequest<ProductLead>(`/api/products/${productId}/leads`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ lead_id: leadId, ...patch }),
@@ -222,7 +235,7 @@ export async function updateProductLead(
   leadId: string,
   patch: Partial<Pick<ProductLead, "stage" | "priority" | "status" | "sales_notes">>,
 ): Promise<ProductLead> {
-  return apiRequest<ProductLead>(`/products/${productId}/leads/${leadId}`, {
+  return apiRequest<ProductLead>(`/api/products/${productId}/leads/${leadId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
@@ -230,22 +243,22 @@ export async function updateProductLead(
 }
 
 export async function removeProductLead(productId: string, leadId: string): Promise<void> {
-  await fetch(`${API}/products/${productId}/leads/${leadId}`, { method: "DELETE" });
+  await apiRequest<void>(`/api/products/${productId}/leads/${leadId}`, { method: "DELETE" });
 }
 
 export async function fetchProductContacts(productId: string): Promise<ProductContact[]> {
-  return apiRequest<ProductContact[]>(`/products/${productId}/contacts`);
+  return apiRequest<ProductContact[]>(`/api/products/${productId}/contacts`);
 }
 
 export async function fetchProductCampaigns(productId: string): Promise<ProductCampaign[]> {
-  return apiRequest<ProductCampaign[]>(`/products/${productId}/campaigns`);
+  return apiRequest<ProductCampaign[]>(`/api/products/${productId}/campaigns`);
 }
 
 export async function createProductCampaign(
   productId: string,
   data: { name: string; mode: "manual" | "automatic"; delays: number[] },
 ): Promise<ProductCampaign> {
-  return apiRequest<ProductCampaign>(`/products/${productId}/campaigns`, {
+  return apiRequest<ProductCampaign>(`/api/products/${productId}/campaigns`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -253,27 +266,63 @@ export async function createProductCampaign(
 }
 
 export async function fetchProductBatches(productId: string): Promise<ProductBatch[]> {
-  return apiRequest<ProductBatch[]>(`/products/${productId}/batches`);
+  return apiRequest<ProductBatch[]>(`/api/products/${productId}/batches`);
 }
 
 export async function fetchProductResearch(productId: string): Promise<ProductResearchJob[]> {
-  return apiRequest<ProductResearchJob[]>(`/products/${productId}/research`);
+  return apiRequest<ProductResearchJob[]>(`/api/products/${productId}/research`);
 }
 
 export async function fetchProductSalesTasks(productId: string): Promise<ProductSalesTask[]> {
-  return apiRequest<ProductSalesTask[]>(`/products/${productId}/sales-tasks`);
+  return apiRequest<ProductSalesTask[]>(`/api/products/${productId}/sales-tasks`);
 }
 
 export async function createProduct(data: Partial<Product>): Promise<Product> {
-  return apiRequest<Product>("/products", {
+  return apiRequest<Product>("/api/products", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
 }
 
+export async function updateProduct(productId: string, data: Partial<Product>): Promise<Product> {
+  return apiRequest<Product>(`/api/products/${productId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function fetchProductDocuments(productId: string): Promise<ProductDocument[]> {
+  return apiRequest<ProductDocument[]>(`/api/products/${productId}/documents`);
+}
+
+export async function uploadProductDocument(productId: string, file: File): Promise<ProductDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API}/api/products/${productId}/documents`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+    throw new Error(typeof detail === "string" ? detail : `Upload failed (${response.status}).`);
+  }
+  return response.json() as Promise<ProductDocument>;
+}
+
+export async function deleteProductDocument(productId: string, documentId: string): Promise<void> {
+  const response = await fetch(`${API}/api/products/${productId}/documents/${documentId}`, { method: "DELETE" });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+    throw new Error(typeof detail === "string" ? detail : `Delete failed (${response.status}).`);
+  }
+}
+
 export async function updateProductStatus(productId: string, status: "active" | "archived"): Promise<Product> {
-  return apiRequest<Product>(`/products/${productId}/status`, {
+  return apiRequest<Product>(`/api/products/${productId}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),

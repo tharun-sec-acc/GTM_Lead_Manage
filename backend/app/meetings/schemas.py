@@ -96,7 +96,7 @@ class MeetingSummarySchema(BaseModel):
     product_name: str | None = None
     title: str
     description: str | None = None
-    meeting_type: Literal["instant", "scheduled"] = "scheduled"
+    meeting_type: Literal["instant", "scheduled", "discovery_demo"] = "scheduled"
     join_url: str
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None
@@ -123,7 +123,7 @@ class MeetingDetailSchema(BaseModel):
     product_name: str | None = None
     title: str
     description: str | None = None
-    meeting_type: Literal["instant", "scheduled"] = "scheduled"
+    meeting_type: Literal["instant", "scheduled", "discovery_demo"] = "scheduled"
     join_url: str
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None

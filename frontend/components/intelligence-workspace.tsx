@@ -228,7 +228,7 @@ export default function IntelligenceWorkspace({ lead, initialJobId }: { lead?: L
             {profileError && <p role="alert" className="error">{profileError}</p>}
           </div>
           <label className="consent-option"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
-            <span>I confirm this public-company research and its processing through the selected AWS model are approved. Research may incur provider charges.</span></label>
+            <span>I confirm this public-company research and its processing through my chosen inference profile are approved. Processing may incur provider charges.</span></label>
           <label className="consent-option"><input type="checkbox" checked={forceRefresh} onChange={event => setForceRefresh(event.target.checked)} />
             <span>Force fresh crawl &amp; extraction (bypass 24-hour cache)</span></label>
           <div className="request-footer"><small>{status?.search_configured ? `Search provider: ${status.search_provider}` : "Without a configured search provider, discovery is limited to the supplied website and its accessible sources."}</small>

@@ -66,6 +66,12 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Incremented when the password is changed or reset. Every token embeds the
+    # epoch it was minted under, so all older sessions die at once without
+    # depending on clock resolution.
+    session_epoch: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -87,9 +93,11 @@ class OrganizationMember(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    # Roles: owner, admin, manager, rep, read_only
+    # Roles: owner, admin, manager, rep, read_only, custom
     role: Mapped[str] = mapped_column(String(50), default="rep", nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="active", nullable=False)  # active, suspended
+    data_scope: Mapped[str] = mapped_column(String(50), default="org_wide", nullable=False)  # org_wide, team, own_only
+    permissions: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     organization: Mapped["Organization"] = relationship("Organization", back_populates="members")

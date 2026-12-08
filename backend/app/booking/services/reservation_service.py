@@ -39,6 +39,7 @@ class ReservationService:
         timezone_str: str = "UTC",
         require_both_calendars: bool = True,
     ) -> tuple[str, datetime]:
+        session.execute(select(BookingProfile.id).where(BookingProfile.id == profile.id).with_for_update())
         start_utc = normalize_utc(start_time)
         end_utc = normalize_utc(end_time)
         now_utc = datetime.now(timezone.utc)
@@ -101,6 +102,7 @@ class ReservationService:
         session: Session,
         profile_id: str,
         raw_token: str,
+        allow_confirmed: bool = False,
     ) -> BookingReservation:
         token_hash = hash_token(raw_token)
         now_utc = datetime.now(timezone.utc)
@@ -111,12 +113,14 @@ class ReservationService:
                     BookingReservation.booking_profile_id == profile_id,
                     BookingReservation.reservation_token_hash == token_hash,
                 )
-            )
+            ).with_for_update()
         )
 
         if not reservation:
             raise ReservationExpiredError("Reservation not found.")
 
+        if allow_confirmed and reservation.status == "confirmed":
+            return reservation
         if reservation.status != "pending":
             raise ReservationExpiredError(f"Reservation is already {reservation.status}.")
 

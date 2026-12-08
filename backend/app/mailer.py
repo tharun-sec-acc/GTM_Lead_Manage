@@ -4,6 +4,7 @@ import re
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
+from email.policy import SMTP
 from email.message import EmailMessage as MimeMessage
 from urllib.parse import urlsplit
 
@@ -12,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
+from app.mail_suppressions import is_suppressed
 from app.mailbox import lock_mail_workflow, poll_mailbox
 from app.models import (Campaign, EmailAttachment, EmailEvent, EmailMessage, EmailReply, Enrollment,
-                        MailboxState, Suppression, TrackingLink, now)
+                        MailboxState, SalesTask, TrackingLink, now)
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +153,7 @@ def message_content(
     message: EmailMessage,
     enrollment: Enrollment,
     explicit_attachments: list[EmailAttachment] | None = None,
+    sender: str | None = None,
 ):
     base = public_base() if settings.mail_unsubscribe_enabled else None
     tracking = settings.tracking_enabled
@@ -171,7 +174,7 @@ def message_content(
         unsubscribe_url = f"{base}/public/unsubscribe/{enrollment.unsubscribe_token}"
         body += f"\n\nTo unsubscribe: {unsubscribe_url}"
     mime = MimeMessage()
-    mime["From"] = settings.gmail_address
+    mime["From"] = sender or settings.gmail_address
     mime["To"] = enrollment.recipient
     mime["Subject"] = message.subject
     mime["Message-ID"] = message.message_id
@@ -236,7 +239,7 @@ def message_content(
                     safe_name, len(raw_bytes), message.id,
                 )
             except Exception as exc:
-                logger.warning("Failed to attach file %s: %s", getattr(att, "filename_safe", "unknown"), exc)
+                raise RuntimeError(f"Could not read attachment {att.filename_safe}.") from exc
     return mime
 
 
@@ -269,26 +272,19 @@ def send_claimed(message_id: str):
         from app.auth.models import OAuthConnection
         from app.email_provider import get_email_provider, EmailProviderError
 
-        oauth_conn = None
-        org_id = getattr(campaign, "organization_id", None)
-        if org_id:
-            oauth_conn = session.scalar(
-                select(OAuthConnection).where(
-                    OAuthConnection.organization_id == org_id,
-                    OAuthConnection.provider.in_(["google", "microsoft"]),
-                    OAuthConnection.status == "connected",
-                ).order_by(OAuthConnection.updated_at.desc())
-            )
-        if not oauth_conn:
-            oauth_conn = session.scalar(
-                select(OAuthConnection).where(
-                    OAuthConnection.provider.in_(["google", "microsoft"]),
-                    OAuthConnection.status == "connected",
-                ).order_by(OAuthConnection.updated_at.desc())
-            )
-
-        if not oauth_conn and (not settings.gmail_address or not settings.gmail_app_password):
-            message.status, message.last_error = "failed", "No connected email account or Gmail SMTP credentials configured."
+        org_id = campaign.organization_id
+        oauth_conn = session.scalar(
+            select(OAuthConnection).where(
+                OAuthConnection.organization_id == org_id,
+                OAuthConnection.provider.in_(["google", "microsoft"]),
+                OAuthConnection.status == "connected",
+            ).order_by(OAuthConnection.updated_at.desc()).limit(1)
+        ) if org_id else None
+        legacy_smtp = settings.environment.lower() != "production" and (
+            org_id is None or settings.anonymous_fallback_active
+        )
+        if not oauth_conn and not (legacy_smtp and settings.gmail_address and settings.gmail_app_password):
+            message.status, message.last_error = "failed", "Connect a workspace email account before sending."
             return
         if not message.approved_at:
             message.status, message.last_error = "draft", "This email requires approval."
@@ -299,24 +295,31 @@ def send_claimed(message_id: str):
         if message.step_number > 0 and not message.manual_reply and campaign.mode == "automatic" and not campaign.sequence_approved_at:
             message.status, message.last_error = "approved", "Automatic sequence approval is required."
             return
-        if session.get(Suppression, enrollment.recipient):
+        if is_suppressed(session, enrollment.recipient, org_id):
             message.status, message.last_error = "approved", "Recipient is suppressed."
+            message.due_at = now() + timedelta(minutes=5)
             return
-        uncertain = session.scalar(select(EmailMessage.id).join(Enrollment).where(
+        uncertain = session.scalar(select(EmailMessage.id).join(Enrollment).join(Campaign).where(
+            Campaign.organization_id == org_id,
             Enrollment.recipient == enrollment.recipient, EmailMessage.id != message.id,
             EmailMessage.status.in_(["sending", "unknown"]),
         ))
         if uncertain:
             message.status, message.last_error = "approved", "A previous send to this recipient needs reconciliation."
+            message.due_at = now() + timedelta(minutes=5)
             return
 
         # Synchronize mailbox before sending to prevent outreach if customer recently replied
         if oauth_conn:
             try:
                 provider = get_email_provider(oauth_conn)
-                provider.sync_inbox(session, max_messages=25)
+                with session.begin_nested():
+                    provider.sync_inbox(session, max_messages=25)
             except Exception as sync_exc:
-                logger.warning("Pre-send OAuth inbox sync warning for %s: %s", oauth_conn.account_email, sync_exc)
+                logger.warning("Pre-send inbox sync failed for account %s: %s", oauth_conn.id, sync_exc)
+                message.status, message.last_error = "approved", "Inbox synchronization will retry."
+                message.due_at = now() + timedelta(minutes=5)
+                return
         else:
             try:
                 synced = poll_mailbox(session)
@@ -331,53 +334,42 @@ def send_claimed(message_id: str):
                 return
 
         session.flush()
-        if (enrollment.reply_blocked and not message.manual_reply) or session.get(Suppression, enrollment.recipient):
+        if (enrollment.reply_blocked and not message.manual_reply) or is_suppressed(session, enrollment.recipient, org_id):
             message.status, message.last_error = "approved", "Reply or suppression detected."
+            message.due_at = now() + timedelta(minutes=5)
             return
         unresolved = session.scalar(select(EmailReply.id).where(
-            EmailReply.enrollment_id.is_(None), EmailReply.classification == "bounce_review"))
+            EmailReply.enrollment_id.is_(None), EmailReply.organization_id == org_id,
+            EmailReply.classification == "bounce_review"))
         if unresolved:
             message.status, message.last_error = "approved", "Review unmatched delivery reports before sending."
+            message.due_at = now() + timedelta(minutes=5)
             return
         cutoff = now() - timedelta(hours=24)
-        attempts = session.scalar(select(func.count()).select_from(EmailMessage).where(
+        attempts = session.scalar(select(func.count()).select_from(EmailMessage).join(Enrollment).join(Campaign).where(
+            Campaign.organization_id == org_id,
             EmailMessage.attempted_at >= cutoff,
             EmailMessage.status.in_(["sent", "sending", "unknown"]),
         ))
         if settings.daily_send_limit < 1 or attempts > settings.daily_send_limit:
             message.status, message.last_error = "approved", "Configured daily sending limit reached."
+            message.due_at = now() + timedelta(minutes=5)
             return
 
-        # Dispatch via OAuth provider (Gmail API / Microsoft Graph API) if connected
         if oauth_conn:
-            try:
-                provider = get_email_provider(oauth_conn)
-                base = public_base() if (settings.tracking_enabled and settings.public_base_url) else ""
-                tracking = settings.tracking_enabled and bool(base)
-                pixel = f"{base}/public/open/{message.open_token}" if (tracking and base) else None
-                html_markup = _markdown_to_email_html(message.body, tracking_pixel_url=pixel)
+            from app.email_provider import EmailOutcomeUnknown
 
-                provider.send_email(
-                    session=session,
-                    recipient=enrollment.recipient,
-                    subject=message.subject,
-                    body_html=html_markup,
-                    body_text=_clean_plain_text(message.body),
-                    lead_id=enrollment.lead_id,
-                )
-                message.status, message.sent_at, message.last_error = "sent", now(), None
-                session.add(EmailEvent(email_id=message.id, event_type=f"{oauth_conn.provider}_accepted"))
-                logger.info(
-                    "Sent campaign email %s to %s via %s (%s)",
-                    message.id, enrollment.recipient, oauth_conn.provider, oauth_conn.account_email,
-                )
-            except EmailProviderError as prov_err:
-                message.status, message.last_error = "failed", str(prov_err)
+            try:
+                mime = message_content(session, message, enrollment, sender=oauth_conn.account_email)
+                provider.send_mime(session, mime.as_bytes(policy=SMTP))
+            except EmailOutcomeUnknown:
+                message.status, message.last_error = "unknown", "Provider outcome requires reconciliation."
                 return
-            except Exception as prov_exc:
-                logger.exception("Unexpected error during OAuth campaign sending: %s", prov_exc)
-                message.status, message.last_error = "failed", f"OAuth sending failed: {prov_exc}"
+            except (EmailProviderError, RuntimeError, ValueError) as exc:
+                message.status, message.last_error = "failed", str(exc)
                 return
+            message.status, message.sent_at, message.last_error = "sent", now(), None
+            session.add(EmailEvent(email_id=message.id, event_type=f"{oauth_conn.provider}_accepted"))
         else:
             # Fallback to legacy SMTP
             try:
@@ -407,10 +399,14 @@ def send_claimed(message_id: str):
                 smtp.close()
             message.status, message.sent_at, message.last_error = "sent", now(), None
             session.add(EmailEvent(email_id=message.id, event_type="smtp_accepted"))
+        if message.manual_reply and message.reply_to_id:
+            task = session.scalar(select(SalesTask).where(SalesTask.reply_id == message.reply_to_id))
+            if task and task.status == "open":
+                task.status, task.completed_at = "completed", now()
         next_message = session.scalar(select(EmailMessage).where(
             EmailMessage.enrollment_id == enrollment.id,
             EmailMessage.step_number == message.step_number + 1,
             EmailMessage.manual_reply.is_(False),
         ))
-        if next_message and not message.manual_reply:
+        if next_message and not message.manual_reply and message.step_number < len(campaign.delays):
             next_message.due_at = message.sent_at + timedelta(days=campaign.delays[message.step_number])

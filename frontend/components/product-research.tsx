@@ -10,6 +10,7 @@ import {
 } from "../lib/products";
 import { useProduct } from "./product-workspace";
 import UiIcon from "./ui-icon";
+import ProductMarketSuggestions from "./product-market-suggestions";
 
 export default function ProductResearch() {
   const product = useProduct();
@@ -40,13 +41,13 @@ export default function ProductResearch() {
 
   return (
     <section>
+      <ProductMarketSuggestions key={product.id} productId={product.id} />
       <div className="page-heading">
         <div>
           <p className="eyebrow">RESEARCH</p>
           <h1>Company research</h1>
           <p>
-            Company facts are collected once and shared across products. Product opportunity analysis is
-            separate and always starts as a draft.
+            Review the company research already collected for this product’s associated accounts.
           </p>
         </div>
       </div>
@@ -117,7 +118,7 @@ export default function ProductResearch() {
                       <td>
                         <Link
                           className="button-link secondary"
-                          href={`/?lead=${encodeURIComponent(lead.lead_id)}#company-workbench`}
+                          href={`/dashboard?lead=${encodeURIComponent(lead.lead_id)}#company-workbench`}
                         >
                           Run research
                         </Link>

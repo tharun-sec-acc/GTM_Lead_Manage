@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   associateProductLead,
   fetchLeads,
@@ -27,19 +27,17 @@ export default function ProductCompanies() {
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
   const [associateId, setAssociateId] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
+  const [masterSearch, setMasterSearch] = useState("");
+  const [masterResultsVersion, setMasterResultsVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    abortRef.current = controller;
     setLoading(true);
     setLeads([]);
-    setAllLeads([]);
-    Promise.all([fetchProductLeads(product.id), fetchLeads()])
-      .then(([productLeads, masterLeads]) => {
+    fetchProductLeads(product.id)
+      .then((productLeads) => {
         if (controller.signal.aborted) return;
         setLeads(productLeads);
-        setAllLeads(masterLeads);
       })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setMessage(error.message);
@@ -49,6 +47,23 @@ export default function ProductCompanies() {
       });
     return () => controller.abort();
   }, [product.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAllLeads([]);
+    setAssociateId("");
+    const timer = window.setTimeout(() => {
+      fetchLeads(masterSearch.trim(), product.id, controller.signal)
+        .then(setAllLeads)
+        .catch((error: Error) => {
+          if (!controller.signal.aborted) setMessage(error.message);
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [masterSearch, masterResultsVersion, product.id]);
 
   const associatedIds = useMemo(() => new Set(leads.map((lead) => lead.lead_id)), [leads]);
   const availableLeads = useMemo(
@@ -82,7 +97,7 @@ export default function ProductCompanies() {
     void run(async () => {
       const created = await associateProductLead(product.id, lead.id);
       setLeads((current) => [created, ...current]);
-      setAllLeads((current) => current);
+      setAllLeads((current) => current.filter((item) => item.id !== lead.id));
       setAssociateId("");
       setMessage(`${lead.company_name} was associated with ${product.name}.`);
     });
@@ -102,6 +117,7 @@ export default function ProductCompanies() {
     void run(async () => {
       await removeProductLead(product.id, lead.lead_id);
       setLeads((current) => current.filter((item) => item.lead_id !== lead.lead_id));
+      setMasterResultsVersion((version) => version + 1);
     });
   }
 
@@ -123,6 +139,8 @@ export default function ProductCompanies() {
           Reuses the master company record instead of importing a duplicate. New companies arrive through Import.
         </p>
         <div className="actions">
+          <input type="search" aria-label="Search master companies" value={masterSearch}
+            onChange={(event) => setMasterSearch(event.target.value)} placeholder="Search companies…" />
           <select aria-label="Company to associate" value={associateId} onChange={(event) => setAssociateId(event.target.value)}>
             <option value="">Select a company…</option>
             {availableLeads.map((lead) => (

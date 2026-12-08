@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.auth.dependencies import TenantContext, get_tenant_context
+from app.models import Lead, Contact
 from app.zoho.models import ZohoConnection, ZohoSyncJob, ZohoSyncLog, ZohoSyncConflict, ZohoRecordMapping
 from app.zoho.schemas import (
     ZohoConnectionStatus, ZohoAuthUrlResponse, ZohoSyncTriggerRequest,
@@ -71,35 +73,48 @@ def zoho_oauth_callback(
 
 
 @router.get("/connection", response_model=ZohoConnectionStatus)
-def get_connection(response: Response, session: Session = Depends(get_db)):
+def get_connection(
+    response: Response,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Retrieves current Zoho CRM connection status and organization details."""
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     return service.get_connection_status()
 
 
 @router.post("/disconnect")
-def disconnect_crm(session: Session = Depends(get_db)):
+def disconnect_crm(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Disconnects and deactivates Zoho CRM integration."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     service.disconnect_crm()
     session.commit()
     return {"message": "Zoho CRM disconnected successfully."}
 
 
 @router.post("/verify")
-def verify_connection(session: Session = Depends(get_db)):
+def verify_connection(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Actively verifies live connection to Zoho CRM API v8 and returns org metadata."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     result = service.verify_connection()
     session.commit()
     return result
 
 
 @router.get("/modules")
-def get_modules(session: Session = Depends(get_db)):
+def get_modules(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Discovers active CRM modules from Zoho API."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     try:
         return service.client.get_modules()
     except Exception as exc:
@@ -107,9 +122,13 @@ def get_modules(session: Session = Depends(get_db)):
 
 
 @router.get("/modules/{module}/fields")
-def get_module_fields(module: str, session: Session = Depends(get_db)):
+def get_module_fields(
+    module: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Discovers fields and picklist values for a given Zoho module."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     try:
         return service.client.get_module_fields(module)
     except Exception as exc:
@@ -117,9 +136,13 @@ def get_module_fields(module: str, session: Session = Depends(get_db)):
 
 
 @router.get("/mappings", response_model=List[ZohoFieldMappingItem])
-def get_field_mappings(module: Optional[str] = Query(default=None), session: Session = Depends(get_db)):
+def get_field_mappings(
+    module: Optional[str] = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Returns configured field mappings for modules."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     mappings = service.get_field_mappings(module=module)
     session.commit()
     return [
@@ -142,10 +165,11 @@ def get_field_mappings(module: Optional[str] = Query(default=None), session: Ses
 def update_field_mapping(
     mapping_id: str,
     updates: ZohoFieldMappingUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """Updates field mapping rules or conflict policies."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     try:
         m = service.update_field_mapping(mapping_id, updates)
         session.commit()
@@ -168,10 +192,11 @@ def update_field_mapping(
 @router.post("/sync", response_model=ZohoSyncJobResponse)
 def trigger_sync(
     data: ZohoSyncTriggerRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """Triggers on-demand synchronization (outbound, inbound, or reconcile)."""
-    service = ZohoService(session)
+    service = ZohoService(session, org_id=ctx.org_id)
     try:
         if data.direction == "inbound":
             job = service.run_inbound_sync()
@@ -199,7 +224,11 @@ def trigger_sync(
 
 
 @router.get("/sync/jobs", response_model=List[ZohoSyncJobResponse])
-def get_sync_jobs(limit: int = Query(default=20, le=100), session: Session = Depends(get_db)):
+def get_sync_jobs(
+    limit: int = Query(default=20, le=100),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Returns recent synchronization job records."""
     jobs = session.query(ZohoSyncJob).order_by(ZohoSyncJob.started_at.desc()).limit(limit).all()
     return [
@@ -220,7 +249,11 @@ def get_sync_jobs(limit: int = Query(default=20, le=100), session: Session = Dep
 
 
 @router.get("/sync/logs", response_model=List[ZohoSyncLogResponse])
-def get_sync_logs(limit: int = Query(default=50, le=200), session: Session = Depends(get_db)):
+def get_sync_logs(
+    limit: int = Query(default=50, le=200),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Returns detailed synchronization audit logs."""
     logs = session.query(ZohoSyncLog).order_by(ZohoSyncLog.created_at.desc()).limit(limit).all()
     return [
@@ -241,7 +274,10 @@ def get_sync_logs(limit: int = Query(default=50, le=200), session: Session = Dep
 
 
 @router.get("/conflicts", response_model=List[ZohoConflictItem])
-def get_conflicts(session: Session = Depends(get_db)):
+def get_conflicts(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Returns unresolved synchronization conflicts."""
     conflicts = session.query(ZohoSyncConflict).filter(
         ZohoSyncConflict.resolution_status == "unresolved"
@@ -268,6 +304,7 @@ def get_conflicts(session: Session = Depends(get_db)):
 def resolve_conflict(
     conflict_id: str,
     data: ZohoConflictResolveRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """Resolves an existing conflict record."""
@@ -276,16 +313,25 @@ def resolve_conflict(
         raise HTTPException(status_code=404, detail="Conflict record not found.")
 
     c.resolution_status = f"resolved_{data.resolution}"
-    c.resolved_by = "user_manual"
-    c.resolved_at = ZohoService(session).session.query(ZohoConnection).first().updated_at
+    c.resolved_by = ctx.user_id or "user_manual"
+    conn = ZohoService(session, org_id=ctx.org_id)._get_connection()
+    c.resolved_at = conn.updated_at if conn else None
     session.commit()
     return {"message": "Conflict resolved successfully."}
 
 
 @router.post("/sync/leads/{lead_id}")
-def sync_specific_lead(lead_id: str, session: Session = Depends(get_db)):
+def sync_specific_lead(
+    lead_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Instantly syncs a specific lead as a Zoho Account."""
-    service = ZohoService(session)
+    lead = session.get(Lead, lead_id)
+    if not lead or (lead.organization_id and lead.organization_id != ctx.org_id):
+        raise HTTPException(status_code=404, detail="Lead not found.")
+
+    service = ZohoService(session, org_id=ctx.org_id)
     res = service.sync_account_outbound(lead_id)
     if not res:
         raise HTTPException(status_code=400, detail="Failed to sync lead to Zoho CRM.")
@@ -294,9 +340,19 @@ def sync_specific_lead(lead_id: str, session: Session = Depends(get_db)):
 
 
 @router.post("/sync/contacts/{contact_id}")
-def sync_specific_contact(contact_id: str, session: Session = Depends(get_db)):
+def sync_specific_contact(
+    contact_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     """Instantly syncs a specific contact to Zoho Contacts."""
-    service = ZohoService(session)
+    contact = session.get(Contact, contact_id)
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found.")
+    if contact.organization_id and contact.organization_id != ctx.org_id:
+        raise HTTPException(status_code=404, detail="Contact not found.")
+
+    service = ZohoService(session, org_id=ctx.org_id)
     res = service.sync_contact_outbound(contact_id)
     if not res:
         raise HTTPException(status_code=400, detail="Failed to sync contact to Zoho CRM.")

@@ -55,10 +55,15 @@ _HTML_BOUNDARY_TAGS = {
 
 
 class _HTMLDocument(HTMLParser):
-    def __init__(self):
+    def __init__(self, prefer_main: bool = False):
         super().__init__(convert_charrefs=True)
         self.title_parts: list[str] = []
         self.text_parts: list[str] = []
+        self.main_parts: list[str] = []
+        self.wiki_content_parts: list[str] = []
+        self.prefer_main = prefer_main
+        self.in_main = False
+        self.wiki_content_depth = 0
         self.links: list[str] = []
         self.metadata: dict[str, str] = {}
         self.in_title = False
@@ -68,6 +73,10 @@ class _HTMLDocument(HTMLParser):
         attrs = dict(attrs)
         if tag == "title":
             self.in_title = True
+        if self.prefer_main and tag == "main":
+            self.in_main = True
+        if self.in_main and tag == "div" and (self.wiki_content_depth or attrs.get("id") == "mw-content-text"):
+            self.wiki_content_depth += 1
         if tag in {"script", "style", "noscript", "svg", "template"}:
             self.hidden_depth += 1
         if tag == "a" and attrs.get("href"):
@@ -78,21 +87,32 @@ class _HTMLDocument(HTMLParser):
             if key and value:
                 self.metadata[key] = value
         if tag in _HTML_BOUNDARY_TAGS:
-            self.text_parts.append(" ")
+            self._append_text(" ")
 
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
+        if tag == "main":
+            self.in_main = False
         if tag in {"script", "style", "noscript", "svg", "template"} and self.hidden_depth:
             self.hidden_depth -= 1
         if tag in _HTML_BOUNDARY_TAGS:
-            self.text_parts.append(" ")
+            self._append_text(" ")
+        if tag == "div" and self.wiki_content_depth:
+            self.wiki_content_depth -= 1
 
     def handle_data(self, data):
         if self.in_title:
             self.title_parts.append(data)
         if not self.hidden_depth:
-            self.text_parts.append(data)
+            self._append_text(data)
+
+    def _append_text(self, data: str) -> None:
+        self.text_parts.append(data)
+        if self.in_main:
+            self.main_parts.append(data)
+        if self.wiki_content_depth:
+            self.wiki_content_parts.append(data)
 
 
 def normalize_domain(value: str) -> str:
@@ -362,7 +382,7 @@ def _text_from_pdf(content: bytes) -> list[tuple[int, str]]:
         raise SourceError("Company website returned an unreadable PDF.") from exc
 
 
-def _make_page(response: _Response, base_domain: str) -> Page | None:
+def _make_page(response: _Response, base_domain: str, *, prefer_main: bool = False) -> Page | None:
     media_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media_type == "application/pdf" or response.url.lower().endswith(".pdf") or response.body.startswith(b"%PDF-"):
         from app.company_intelligence.sources.document import extract_pdf_document
@@ -391,10 +411,11 @@ def _make_page(response: _Response, base_domain: str) -> Page | None:
         html = response.body.decode(match.group(1) if match else "utf-8", errors="replace")
     except LookupError:
         html = response.body.decode("utf-8", errors="replace")
-    parser = _HTMLDocument()
+    parser = _HTMLDocument(prefer_main)
     parser.feed(html)
     parser.close()
-    text = re.sub(r"\s+", " ", " ".join(parser.text_parts)).strip()
+    main_text = "".join(parser.wiki_content_parts or parser.main_parts).strip()
+    text = re.sub(r"\s+", " ", main_text or " ".join(parser.text_parts)).strip()
     desc = (parser.metadata.get("description") or parser.metadata.get("og:description") or "").strip()
     if desc and desc not in text:
         text = f"{desc}. {text}"
@@ -654,11 +675,11 @@ def fetch_public_text(url: str, max_bytes: int, deadline: float | None = None,
 
 
 def fetch_public_page(url: str, max_bytes: int, deadline: float | None = None,
-                      can_fetch: Callable[[str], bool] | None = None) -> Page:
+                      can_fetch: Callable[[str], bool] | None = None, *, prefer_main: bool = False) -> Page:
     """Fetch a public page or PDF, validating SSRF and redirect rules at every hop."""
     response = _pinned_request(url, None, max_bytes, can_fetch=can_fetch, deadline=deadline)
     host = (urlsplit(response.url).hostname or "").lower().rstrip(".")
-    page = _make_page(response, host)
+    page = _make_page(response, host, prefer_main=prefer_main)
     if not page:
         raise SourceError("The page contained no usable text.")
     return page

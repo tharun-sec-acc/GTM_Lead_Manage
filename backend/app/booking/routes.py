@@ -37,6 +37,8 @@ from app.booking.services.reservation_service import (
     ReservationService,
 )
 from app.config import settings
+from app.booking.providers.google_calendar_provider import BookingCalendarError
+from app.auth.dependencies import TenantContext, get_tenant_context
 from app.database import get_db
 
 logger = logging.getLogger(__name__)
@@ -187,6 +189,8 @@ def get_public_availability(
             end_dt=end_dt,
             duration_minutes=duration_minutes,
         )
+    except BookingCalendarError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except AvailabilityServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except Exception as exc:
@@ -230,6 +234,8 @@ def reserve_slot(
             status_code=status.HTTP_409_CONFLICT,
             detail=exc.message,
         ) from exc
+    except BookingCalendarError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except AvailabilityServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except ValueError as exc:
@@ -265,6 +271,8 @@ def confirm_booking(
             status_code=status.HTTP_409_CONFLICT,
             detail=exc.message,
         ) from exc
+    except BookingCalendarError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except AvailabilityServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except ValueError as exc:
@@ -309,6 +317,8 @@ def reschedule_booking(
             reason=data.reason,
         )
         return _format_booking_public_details(booking, secure_token)
+    except BookingCalendarError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except AvailabilityServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except ValueError as exc:
@@ -332,6 +342,8 @@ def cancel_booking(
             reason=data.reason,
         )
         return _format_booking_public_details(booking, secure_token)
+    except BookingCalendarError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -344,35 +356,35 @@ def cancel_booking(
 # -----------------------------------------------------------------------------
 
 @router.get("/bookings/profiles", response_model=list[BookingProfileResponse])
-def list_booking_profiles(session: Session = Depends(get_db)):
-    """List all booking profiles."""
-    profiles = BookingProfileService.list_all(session)
-    if not profiles:
-        # Seed default profile if none exists
-        default_profile = BookingProfileService.get_or_create_default(session)
-        profiles = [default_profile]
+def list_booking_profiles(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """List all booking profiles for the caller's organization."""
+    profiles = BookingProfileService.list_all(session, organization_id=ctx.org_id)
     return [_format_profile_response(p) for p in profiles]
 
 
 @router.post("/bookings/profiles", response_model=BookingProfileResponse, status_code=status.HTTP_201_CREATED)
 def create_booking_profile(
     data: BookingProfileCreate,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """Create a new booking profile."""
-    profile = BookingProfileService.create_profile(session, data)
+    profile = BookingProfileService.create_profile(session, data, ctx.user_id, organization_id=ctx.org_id)
     return _format_profile_response(profile)
 
 
 @router.get("/bookings/profiles/{profile_id}", response_model=BookingProfileResponse)
-def get_booking_profile(profile_id: str, session: Session = Depends(get_db)):
+def get_booking_profile(
+    profile_id: str, session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
     """Get single booking profile by ID."""
     profile = BookingProfileService.get_by_id(session, profile_id)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Booking profile not found.",
-        )
+    if not profile or (not ctx.is_anonymous_fallback and profile.organization_id != ctx.org_id):
+        raise HTTPException(404, "Booking profile not found.")
     return _format_profile_response(profile)
 
 
@@ -380,9 +392,11 @@ def get_booking_profile(profile_id: str, session: Session = Depends(get_db)):
 def update_booking_profile(
     profile_id: str,
     data: BookingProfileUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """Update booking profile settings, working hours, and buffers."""
+    get_booking_profile(profile_id, session, ctx)
     try:
         profile = BookingProfileService.update_profile(session, profile_id, data)
         return _format_profile_response(profile)
@@ -394,8 +408,12 @@ def update_booking_profile(
 
 
 @router.post("/bookings/profiles/{profile_id}/activate", response_model=BookingProfileResponse)
-def activate_booking_profile(profile_id: str, session: Session = Depends(get_db)):
+def activate_booking_profile(
+    profile_id: str, session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
     """Activate a booking profile."""
+    get_booking_profile(profile_id, session, ctx)
     try:
         profile = BookingProfileService.set_active(session, profile_id, True)
         return _format_profile_response(profile)
@@ -407,8 +425,12 @@ def activate_booking_profile(profile_id: str, session: Session = Depends(get_db)
 
 
 @router.post("/bookings/profiles/{profile_id}/deactivate", response_model=BookingProfileResponse)
-def deactivate_booking_profile(profile_id: str, session: Session = Depends(get_db)):
+def deactivate_booking_profile(
+    profile_id: str, session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
     """Deactivate a booking profile."""
+    get_booking_profile(profile_id, session, ctx)
     try:
         profile = BookingProfileService.set_active(session, profile_id, False)
         return _format_profile_response(profile)
@@ -420,8 +442,13 @@ def deactivate_booking_profile(profile_id: str, session: Session = Depends(get_d
 
 
 @router.get("/bookings/calendar-connections")
-def get_calendar_connections_status(session: Session = Depends(get_db)):
+def get_calendar_connections_status(
+    session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
     """Status of Google Calendar and Microsoft Outlook connections."""
+    if not settings.booking_calendar_available_to(ctx.org_id):
+        return {"google_connected": False, "microsoft_connected": False, "default_provider": "google_meet"}
     status_info = AvailabilityService.check_calendar_connections(session)
     return {
         **status_info,
@@ -435,11 +462,12 @@ def get_calendar_connections_status(session: Session = Depends(get_db)):
 def list_bookings(
     profile_id: str | None = None,
     status_filter: str | None = Query(None, alias="status"),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     """List bookings with filters."""
     bookings = BookingService.list_bookings(
-        session, profile_id=profile_id, status=status_filter
+        session, profile_id=profile_id, status=status_filter, organization_id=ctx.org_id
     )
     return [
         {
@@ -466,14 +494,14 @@ def list_bookings(
 
 
 @router.get("/bookings/{booking_id}")
-def get_booking_details(booking_id: str, session: Session = Depends(get_db)):
+def get_booking_details(
+    booking_id: str, session: Session = Depends(get_db),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
     """Get single booking details with audit logs."""
     booking = BookingService.get_by_id(session, booking_id)
-    if not booking:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Booking not found.",
-        )
+    if not booking or (not ctx.is_anonymous_fallback and booking.profile.organization_id != ctx.org_id):
+        raise HTTPException(404, "Booking not found.")
     return {
         "id": booking.id,
         "profile_id": booking.booking_profile_id,

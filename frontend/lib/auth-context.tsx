@@ -31,8 +31,8 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (data: { email: string; password: string; full_name: string; organization_name?: string; invitation_token?: string }) => Promise<void>;
+  login: (email: string, password: string, redirectTo?: string) => Promise<void>;
+  register: (data: { email: string; password: string; full_name: string; organization_name?: string; invitation_token?: string }) => Promise<{ verification_token?: string | null; verification_email_sent?: boolean }>;
   logout: () => Promise<void>;
   switchOrganization: (orgId: string) => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -43,7 +43,25 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const getEndpoint = (path: string) => {
   const base = getApiBase();
-  return path.startsWith("/") ? `${base}${path}` : `${base}/${path}`;
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  return base ? `${base}${cleanPath}` : cleanPath;
+};
+
+// FastAPI returns `detail` either as a string or as a list of validation
+// errors. Rendering the list directly produced "[object Object]" in the form.
+const apiErrorMessage = (detail: unknown, fallback: string): string => {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) =>
+        item && typeof item === "object" && typeof (item as { msg?: unknown }).msg === "string"
+          ? (item as { msg: string }).msg
+          : ""
+      )
+      .filter(Boolean);
+    if (messages.length > 0) return messages.join(" ");
+  }
+  return fallback;
 };
 
 const PUBLIC_ROUTES = [
@@ -52,7 +70,19 @@ const PUBLIC_ROUTES = [
   "/register",
   "/forgot-password",
   "/reset-password",
+  "/verify-email",
 ];
+
+function loginDestination(target?: string): string {
+  if (!target || !target.startsWith("/") || target.startsWith("//") || /[\\\s\x00-\x1f\x7f]/.test(target)) {
+    return "/dashboard";
+  }
+
+  const base = new URL(window.location.origin);
+  const url = new URL(target, base);
+  if (url.origin !== base.origin || url.pathname.startsWith("//")) return "/dashboard";
+  return url.pathname + url.search + url.hash;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -157,12 +187,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isLoading && !user && !isPublicRoute(pathname)) {
+    if (!isLoading && !user && !isPublicRoute(pathname) && !document.getElementById("workspace-page-not-found")) {
       router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [isLoading, user, pathname]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, redirectTo?: string) => {
     setIsLoading(true);
     try {
       let res: Response;
@@ -174,12 +204,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           credentials: "include",
         });
       } catch (networkErr: any) {
-        throw new Error(`Unable to connect to backend at ${getApiBase()}. Please ensure the API is running.`);
+        throw new Error("Unable to connect to the backend server. Please ensure the backend API is running on port 8000.");
       }
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: "Login failed" }));
-        throw new Error(err.detail || "Invalid email or password");
+        throw new Error(apiErrorMessage(err.detail, "Invalid email or password"));
       }
 
       const data = await res.json();
@@ -188,7 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setToken(data.access_token);
       await loadCurrentUser(data.access_token);
-      router.push("/dashboard");
+      router.push(loginDestination(redirectTo));
     } finally {
       setIsLoading(false);
     }
@@ -206,21 +236,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           credentials: "include",
         });
       } catch (networkErr: any) {
-        throw new Error(`Unable to connect to backend at ${getApiBase()}. Please ensure the API is running.`);
+        throw new Error("Unable to connect to the backend server. Please ensure the backend API is running on port 8000.");
       }
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: "Registration failed" }));
-        throw new Error(err.detail || "Registration failed");
+        throw new Error(apiErrorMessage(err.detail, "Registration failed"));
       }
 
+      // Registration no longer signs the visitor in: the address has to be
+      // verified first, so hold the token back and let the UI show next steps.
       const resData = await res.json();
-      if (typeof window !== "undefined") {
-        localStorage.setItem("gtm_access_token", resData.access_token);
-      }
-      setToken(resData.access_token);
-      await loadCurrentUser(resData.access_token);
-      router.push("/dashboard");
+      return {
+        verification_token: resData.verification_token ?? null,
+        verification_email_sent: Boolean(resData.verification_email_sent),
+      };
     } finally {
       setIsLoading(false);
     }
@@ -229,8 +259,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     setIsLoading(true);
     try {
+      const activeToken = token || (typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null);
       await fetch(getEndpoint("/auth/logout"), {
         method: "POST",
+        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
         credentials: "include",
       });
     } catch {
@@ -284,12 +316,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (organization?.id) {
       headers.set("X-Organization-Id", organization.id);
     }
+    // Distributed request tracing
+    const traceId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
+    if (!headers.has("X-Trace-Id")) {
+      headers.set("X-Trace-Id", traceId);
+    }
+    if (!headers.has("X-Request-Id")) {
+      headers.set("X-Request-Id", traceId);
+    }
+
     const targetUrl = url.startsWith("http") ? url : getEndpoint(url);
-    return fetch(targetUrl, {
+    const response = await fetch(targetUrl, {
       ...init,
       headers,
       credentials: "include",
     });
+
+    if (!response.ok) {
+      const respTraceId = response.headers.get("X-Trace-Id") || traceId;
+      console.warn(`[Security/Audit] API Response ${response.status} on ${url} [trace_id: ${respTraceId}]`);
+    }
+
+    return response;
   };
 
   return (

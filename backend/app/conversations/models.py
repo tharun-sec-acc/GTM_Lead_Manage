@@ -23,8 +23,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
-VALID_CHANNELS = ("email", "whatsapp", "sms", "web_chat")
-SENDING_CHANNELS = ("email", "whatsapp", "sms")
+VALID_CHANNELS = ("email", "whatsapp", "sms", "instagram", "linkedin", "web_chat")
+SENDING_CHANNELS = ("email", "whatsapp", "sms", "instagram", "linkedin")
 VALID_STATUS = {"open", "pending", "resolved", "snoozed"}
 VALID_PRIORITY = {"low", "normal", "high", "urgent"}
 VALID_DIRECTIONS = {"inbound", "outbound", "note"}

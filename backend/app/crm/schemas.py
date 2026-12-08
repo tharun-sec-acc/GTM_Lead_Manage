@@ -4,23 +4,24 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-class PipelineCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=2000)
-
-
-class PipelineUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=2000)
-    is_archived: bool | None = None
-
-
 class StageCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     position: int = Field(default=0, ge=0, le=10000)
     probability: int = Field(default=0, ge=0, le=100)
     is_won: bool = False
     is_lost: bool = False
+
+
+class PipelineCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    stages: list[StageCreate] | None = None
+
+
+class PipelineUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    is_archived: bool | None = None
 
 
 class StageUpdate(BaseModel):
@@ -74,6 +75,7 @@ class TaskCreate(BaseModel):
     priority: Literal["high", "medium", "low"] = "medium"
     due_at: datetime | None = None
     lead_id: str | None = None
+    contact_id: str | None = None
     opportunity_id: str | None = None
     owner_id: str | None = None
 
@@ -84,6 +86,7 @@ class TaskUpdate(BaseModel):
     status: Literal["open", "done", "cancelled"] | None = None
     priority: Literal["high", "medium", "low"] | None = None
     due_at: datetime | None = None
+    contact_id: str | None = None
     owner_id: str | None = None
 
 
@@ -99,6 +102,14 @@ class ActivityCreate(BaseModel):
 
 class LeadCrmUpdate(BaseModel):
     owner_id: str | None = None
+    company_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    designation: str | None = None
+    location: str | None = None
+    revenue: str | None = None
+    remarks: str | None = None
+    score: int | None = None
     lifecycle_stage: Literal["lead", "qualified", "opportunity", "customer"] | None = None
     qualification_status: Literal["unqualified", "qualified", "disqualified"] | None = None
     source: str | None = Field(default=None, max_length=60)

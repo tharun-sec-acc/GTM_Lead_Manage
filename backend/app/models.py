@@ -57,6 +57,14 @@ class Lead(Base):
     remarks: Mapped[str | None] = mapped_column(Text)
     key_person_info: Mapped[str | None] = mapped_column(Text)
     extra: Mapped[dict] = mapped_column(JSON, default=dict)
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    lifecycle_stage: Mapped[str] = mapped_column(String(30), default="lead", server_default="lead")
+    qualification_status: Mapped[str] = mapped_column(String(30), default="unqualified", server_default="unqualified")
+    score: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    source: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    source_detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    custom_fields: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    merged_into_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -83,6 +91,7 @@ class Contact(Base):
     name: Mapped[str | None] = mapped_column(String(500))
     title: Mapped[str | None] = mapped_column(String(500))
     email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(100), nullable=True)
     department: Mapped[str | None] = mapped_column(String(255))
     seniority: Mapped[str | None] = mapped_column(String(100))
     linkedin_url: Mapped[str | None] = mapped_column(Text)
@@ -173,6 +182,9 @@ class EmailReply(Base):
     __tablename__ = "email_replies"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     mailbox_uid: Mapped[str] = mapped_column(String(128), unique=True)
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
     incoming_message_id: Mapped[str | None] = mapped_column(String(998))
     enrollment_id: Mapped[str | None] = mapped_column(ForeignKey("enrollments.id"))
     original_email_id: Mapped[str | None] = mapped_column(ForeignKey("email_messages.id"))
@@ -188,6 +200,15 @@ class Suppression(Base):
     email: Mapped[str] = mapped_column(String(320), primary_key=True)
     reason: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkspaceMailSuppression(Base):
+    __tablename__ = "workspace_mail_suppressions"
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(100))
 
 
 class MailboxState(Base):
@@ -273,6 +294,24 @@ class Product(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ProductDocument(Base):
+    """A source document (datasheet, deck, spec) attached to a product.
+
+    The extracted text is stored alongside the file so every intelligence
+    engine can use the product's own material without re-parsing it.
+    """
+    __tablename__ = "product_documents"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(127))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    storage_key: Mapped[str] = mapped_column(String(500))
+    extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class ProductLead(Base):
     __tablename__ = "product_leads"
     __table_args__ = (UniqueConstraint("product_id", "lead_id", name="uq_product_lead"),)
@@ -337,6 +376,9 @@ class EmailAttachment(Base):
     __tablename__ = "email_attachments"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     message_id: Mapped[str | None] = mapped_column(ForeignKey("email_messages.id"), nullable=True)
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
     upload_session_id: Mapped[str] = mapped_column(String(36), default=new_id)
     filename_safe: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(127))

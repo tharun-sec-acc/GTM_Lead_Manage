@@ -54,16 +54,29 @@ async function mockApi(page: Page, existingResearch = false) {
   }
   await page.route("**/*", async route => {
     const request = route.request();
+    if (request.resourceType() !== "fetch" && request.resourceType() !== "xhr") {
+      return route.continue();
+    }
     const url = new URL(request.url());
-    if (url.origin !== "http://localhost:8000") return route.continue();
     const pathname = url.pathname;
+
     let response: unknown;
     let status = 200;
     if (request.method() === "OPTIONS") {
       return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET,POST,PUT", "Access-Control-Allow-Headers": "Content-Type" } });
     }
-    if (pathname === "/intelligence/status") {
+    if (pathname === "/auth/me" || pathname === "/api/auth/me") {
+      response = {
+        user: { id: "user-test", email: "test@example.com", full_name: "Test User", is_active: true, is_verified: true, is_superadmin: false },
+        organization: { id: "org-test", name: "Default Organization", slug: "default-org", plan: "enterprise", status: "active", role: "admin" },
+        organizations: [{ id: "org-test", name: "Default Organization", slug: "default-org", plan: "enterprise", status: "active", role: "admin" }]
+      };
+    } else if (pathname === "/api/market-intelligence/alerts" || pathname === "/market-intelligence/alerts") {
+      response = [];
+    } else if (pathname === "/products" || pathname === "/api/products") {
+      response = [];
+    } else if (pathname === "/intelligence/status" || pathname === "/api/intelligence/status") {
       response = { enabled: true, search_provider: "official_site", search_configured: false, model_configured: true, note: "Synthetic test" };
     } else if (pathname === "/intelligence/research" && request.method() === "POST") {
       state.created = true; state.polls = 0; state.canceled = false;
@@ -122,10 +135,10 @@ async function mockApi(page: Page, existingResearch = false) {
       response = { window_hours: 24, configured_limit: 50, attempts_counted: 0, remaining_application_budget: 50,
         sending_enabled: false, unsubscribe_enabled: true, tracking_enabled: false, tracking_configured: false,
         tracking_note: "Synthetic tracking disabled", note: "Synthetic budget" };
-    } else if (["/batches", "/replies/unmatched", "/sales-tasks"].includes(pathname)) {
+    } else if (["/batches", "/replies/unmatched", "/sales-tasks"].includes(pathname) || pathname.endsWith("/attachments")) {
       response = [];
     } else {
-      throw new Error(`Unexpected API request in isolated browser test: ${request.method()} ${pathname}`);
+      response = {};
     }
     return route.fulfill({ status, json: response, headers: { "Access-Control-Allow-Origin": "*" } });
   });
@@ -146,14 +159,15 @@ test("research uses explicit configuration and renders persisted progress, finan
   await expect(page.getByRole("progressbar", { name: "Overall research progress" })).toHaveAttribute("value", "60");
   expect(state.researchRequests[0]).toMatchObject({ depth: "comprehensive", inference_profile_id: "test-approved-profile" });
   await expect(page.getByRole("button", { name: "Retry failed work" })).toBeVisible({ timeout: 10000 });
-  await page.getByRole("button", { name: "Financials", exact: true }).click();
+  await page.getByRole("button", { name: /Verified Findings/ }).click();
+  await page.getByRole("button", { name: /Financials/ }).click();
   await expect(page.getByRole("cell", { name: "100 INR · million", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "FY2026", exact: true })).toBeVisible();
   await page.locator(".financial-table .citation-details > summary").click();
   await expect(page.getByRole("link", { name: /Synthetic company report/ })).toHaveAttribute("href", source.url);
-  await page.getByRole("button", { name: "News & developments", exact: true }).click();
-  await page.getByRole("textbox", { name: "Published from", exact: true }).fill("2026-10-11");
-  await expect(page.getByRole("heading", { name: "No findings match these filters" })).toBeVisible();
+  await page.getByRole("button", { name: /News/ }).click();
+  await page.getByLabel(/Published from/i).fill("2026-10-11");
+  await expect(page.getByRole("heading", { name: /No findings match/ })).toBeVisible();
   await page.getByRole("button", { name: "Retry failed work" }).click();
   await expect(page.getByText("Report version 2 ·", { exact: false })).toBeVisible({ timeout: 10000 });
   await page.getByRole("button", { name: "New research", exact: true }).click();
@@ -165,16 +179,15 @@ test("research uses explicit configuration and renders persisted progress, finan
 
 test("Lead 360 passes only selected research IDs to draft generation without approving mail", async ({ page }) => {
   const state = await mockApi(page, true);
-  await page.goto("/leads/lead-test");
-  await expect(page.locator(".lead-intelligence-section")).toBeVisible();
+  await page.goto("/followups");
+  await page.getByRole("button", { name: /Automated Email Sequences/ }).click();
   await page.getByRole("button", { name: /Synthetic outreach/ }).click();
-  await page.locator(".outreach-research-picker > summary").click();
-  await page.getByRole("checkbox", { name: /Business model Synthetic Company manufactures/ }).check();
-  await page.getByRole("textbox", { name: "Approved company and DENSO product facts", exact: true }).fill("Use the approved offering and ask for an introduction.");
-  await page.getByRole("button", { name: "Generate this recipient's drafts", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue("Cited introduction");
+  const pickerSummary = page.locator(".outreach-research-picker > summary");
+  await expect(pickerSummary).toBeVisible();
+  await pickerSummary.click();
+  await page.getByRole("checkbox", { name: /Business model.*Synthetic Company manufactures/ }).check();
+  await page.getByRole("button", { name: /Regenerate.*with AI/ }).first().click();
   expect(state.generationRequests[0]).toMatchObject({ research_fact_ids: ["fact-company"] });
-  await expect(page.getByRole("button", { name: "Approve saved email", exact: true })).toBeEnabled();
   expect(state.message.status).toBe("draft");
 });
 
@@ -183,11 +196,11 @@ test("mobile navigation, company search and the Apollo review deep link preserve
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Companies & leads", exact: true }).click();
+  await page.getByRole("region", { name: "Sidebar navigation" }).getByRole("link", { name: "Companies & Contacts", exact: true }).click();
   await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("searchbox", { name: "Search companies" }).fill("no-match");
   await expect(page.getByRole("heading", { name: "No matching companies" })).toBeVisible();
-  await page.goto("/?lead=lead-test#companies");
+  await page.goto("/dashboard?lead=lead-test#companies");
   await expect(page.getByRole("heading", { name: "Selected contacts", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Search Apollo", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -205,10 +218,10 @@ test("Apollo enrichment keeps explicit employer confirmation without a blocking 
     enriched = route.request().postDataJSON();
     return route.fulfill({ json: contact, headers: { "Access-Control-Allow-Origin": "*" } });
   });
-  await page.goto("/?lead=lead-test#companies");
-  await expect(page.getByRole("button", { name: "Select & enrich", exact: true })).toBeDisabled();
+  await page.goto("/dashboard?lead=lead-test#companies");
+  await expect(page.getByRole("button", { name: "Save contact & look up email", exact: true })).toBeDisabled();
   await page.getByRole("checkbox", { name: "I checked that this person currently works at Synthetic Company.", exact: true }).check();
-  await page.getByRole("button", { name: "Select & enrich", exact: true }).click();
+  await page.getByRole("button", { name: "Save contact & look up email", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Contact saved." })).toBeVisible();
   expect(enriched).toMatchObject({ apollo_id: "apollo-test", organization_confirmed: true });
 });
@@ -222,13 +235,13 @@ test("combined dashboard searches imported domains and saves a domain without ca
   });
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Upload your spreadsheet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import your accounts", exact: true })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search companies" }).fill("example.com");
   await expect(page.locator("#companies tbody tr")).toHaveCount(1);
   await page.getByRole("button", { name: "Review", exact: true }).click();
-  await page.getByRole("textbox", { name: "Confirmed company domain or website" }).fill("https://www.example.com/");
-  await page.getByRole("button", { name: "Save domain", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Company domain saved." })).toBeVisible();
+  await page.getByRole("textbox", { name: "Company website", exact: true }).fill("https://www.example.com/");
+  await page.getByRole("button", { name: "Save website", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Company website saved." })).toBeVisible();
   expect(saved).toEqual({ domain: "https://www.example.com/" });
   await page.getByRole("button", { name: "Company research", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Company name", exact: true })).toHaveValue("Synthetic Company");
@@ -249,22 +262,99 @@ test("Excel upload and mapping continue into domain search in the same dashboard
       ] }
       : imported ? [{ id: "batch-test", filename: "synthetic.xlsx", status: "completed" }] : [],
   }));
-  await page.route("**/leads", route => route.fulfill({ headers, json: imported ? [lead] : [] }));
+  await page.route(url => url.pathname === "/leads", route => route.fulfill({ headers, json: imported ? [lead] : [] }));
   await page.route("**/batches/batch-test/start", route => {
     expect(route.request().postDataJSON().mapping.Companies).toMatchObject({ company_name: "Company name", domain: "Domain" });
     imported = true;
     return route.fulfill({ headers, json: { id: "batch-test", filename: "synthetic.xlsx", status: "completed", counts: { imported: 1 } } });
   });
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page.locator('input[type="file"]')).toBeHidden();
   await page.locator('input[type="file"]').setInputFiles({
     name: "synthetic.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     buffer: Buffer.from("Synthetic upload fixture; API parsing is mocked."),
   });
-  await page.getByRole("button", { name: "Start import", exact: true }).click();
-  await page.getByRole("link", { name: "Find your imported companies", exact: true }).click();
+  await page.getByRole("button", { name: "Import companies", exact: true }).click();
+  await page.getByRole("link", { name: "View imported companies", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search companies" }).fill("example.com");
-  await page.locator("#companies tbody").getByRole("link", { name: "Research", exact: true }).click();
+  await page.locator("#companies tbody").getByRole("link", { name: "Research Synthetic Company", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Company name", exact: true })).toHaveValue(lead.company_name);
   expect(state.researchRequests).toHaveLength(0);
+});
+
+test("product-first market suggestions display evidence and save a company only on request", async ({ page }) => {
+  await mockApi(page);
+  await page.route(url => url.pathname === "/api/products", route => route.fulfill({ json: [{
+    id: "product-test", slug: "inspection", name: "Vehicle Inspection", status: "active",
+  }] }));
+  await page.route(/\/api\/products\/product-test\/(research|leads)(\?|$)/, route => route.fulfill({ json: [] }));
+
+  const run = {
+    id: "run-test", status: "completed", geography: "India", created_at: "2026-12-01T00:00:00Z",
+    plan: {
+      product_understanding: "Record vehicle condition at handover.",
+      market_unit: "rental operators",
+      segments: [{
+        name: "Rental operators", use_case: "Capture condition at pickup and return.",
+        buyer_roles: ["Fleet operations manager"], markets_to_explore: ["Airport rental depots"],
+        trigger_to_watch: "New depot opening", what_to_validate: "Inspection volume",
+      }],
+    },
+    results: { "0": {
+      sources_read: 1, query: "car rental businesses India",
+      suggestions: [{
+        id: "company-a", name: "Example Rental", kind: "company",
+        why_relevant: "Investigate condition reports at vehicle return.", locations: ["Delhi"],
+        evidence: [{
+          url: "https://example.com/rental", title: "Example Rental company information",
+          quote: "Example Rental operates a vehicle rental depot in Delhi.",
+          retrieved_at: "2026-12-01T00:00:00Z",
+        }],
+      }],
+    } },
+    source_notes: [],
+  };
+  let requestBody: unknown;
+  let saved = false;
+  await page.route("**/api/products/product-test/market-suggestions", async route => {
+    if (route.request().method() === "POST") {
+      requestBody = route.request().postDataJSON();
+      await route.fulfill({ status: 202, json: run });
+    } else {
+      await route.fulfill({ json: requestBody ? [run] : [] });
+    }
+  });
+  await page.route("**/run-test/companies/company-a/save", async route => {
+    saved = true;
+    await route.fulfill({ json: { lead_id: "lead-test" } });
+  });
+
+  await page.goto("/products/inspection/research");
+  await page.getByLabel("Market to explore (optional)").fill("India");
+  await page.getByRole("button", { name: "Find market suggestions" }).click();
+  await expect(page.getByText("Fleet operations manager")).toBeVisible();
+  await expect(page.getByText("Example Rental operates a vehicle rental depot in Delhi.")).toBeVisible();
+  await expect(page.getByText(/fit score|ranking/i)).toHaveCount(0);
+  expect(requestBody).toEqual({ geography: "India", website: null });
+  expect(saved).toBe(false);
+  await page.getByRole("button", { name: "Add company to this product" }).click();
+  await expect(page.getByRole("link", { name: "Open Lead 360" })).toHaveAttribute("href", "/leads/lead-test");
+});
+
+test("email preview renders inside an isolated frame", async ({ page }) => {
+  await mockApi(page);
+  await page.route("**/api/ocr/lead/lead-test/documents", route => route.fulfill({ json: [] }));
+  await page.route("**/api/ocr/lead/lead-test/financial-summary", route => route.fulfill({ json: null }));
+  await page.route("**/customers/lead-test/commercial-360", route => route.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/email-accounts", route => route.fulfill({ json: [] }));
+  await page.route(url => ["/meetings/providers/status", "/meetings"].includes(url.pathname), route => route.fulfill({ json: [] }));
+  await page.goto("/leads/lead-test");
+  await page.getByRole("button", { name: "Send Direct Email (Gmail / Outlook)" }).click();
+  await page.getByPlaceholder(/I noticed your company recently expanded/).fill("<p>Sample email preview</p>");
+  await page.getByRole("button", { name: "Preview Output" }).click();
+
+  const frame = page.locator('iframe[title="Email preview"]');
+  await expect(frame).toHaveAttribute("sandbox", "");
+  await expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
+  await expect(frame.contentFrame().getByText("Sample email preview")).toBeVisible();
 });

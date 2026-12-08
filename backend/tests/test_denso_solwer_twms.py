@@ -209,7 +209,7 @@ def test_bulk_outreach_recipients_and_send(denso_workflow):
     assert send_data["dispatched"][0]["recipient"] == "vijay@vrl.example"
 
 
-def test_single_email_has_body_and_collateral_together(denso_workflow):
+def test_single_email_has_body_and_collateral_together(denso_workflow, monkeypatch):
     client, factory, lead_id, contact_id = denso_workflow
 
     # 1. Upload collateral attachment
@@ -235,6 +235,8 @@ def test_single_email_has_body_and_collateral_together(denso_workflow):
             pass
 
     from app import mailer
+    monkeypatch.setattr(mailer.settings, "mail_send_enabled", True)
+    monkeypatch.setattr(mailer, "poll_mailbox", lambda session: True)
     orig_smtp = mailer.smtplib.SMTP
     orig_unsub = mailer.settings.mail_unsubscribe_enabled
     mailer.smtplib.SMTP = MockSMTP
@@ -247,7 +249,7 @@ def test_single_email_has_body_and_collateral_together(denso_workflow):
                     {
                         "lead_id": lead_id,
                         "contact_id": contact_id,
-                        "email": "single_mail_test@vrl.example",
+                        "email": "vijay@vrl.example",
                         "recipient_name": "Vijay Sankeshwar",
                         "company_name": "VRL Logistics",
                     }
@@ -259,6 +261,10 @@ def test_single_email_has_body_and_collateral_together(denso_workflow):
             },
         )
         assert send_resp.status_code == 200
+        queued = send_resp.json()["dispatched"][0]
+        assert queued["status"] == "queued"
+        assert mailer.claim(queued["message_id"])
+        mailer.send_claimed(queued["message_id"])
     finally:
         mailer.smtplib.SMTP = orig_smtp
         mailer.settings.mail_unsubscribe_enabled = orig_unsub
@@ -267,7 +273,7 @@ def test_single_email_has_body_and_collateral_together(denso_workflow):
     assert len(sent_mimes) == 1, f"Expected 1 email sent, but got {len(sent_mimes)}"
     mime = sent_mimes[0]
     assert mime["Subject"] == "DENSO Solwer TWMS for VRL Logistics"
-    assert mime["To"] == "single_mail_test@vrl.example"
+    assert mime["To"] == "vijay@vrl.example"
     assert mime.get_content_type() == "multipart/mixed"
 
     parts = list(mime.walk())

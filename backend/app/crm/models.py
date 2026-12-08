@@ -111,6 +111,30 @@ class Opportunity(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
+    @property
+    def amount(self) -> float:
+        return round(self.amount_cents / 100.0, 2)
+
+    @amount.setter
+    def amount(self, val: float) -> None:
+        self.amount_cents = int(round(val * 100))
+
+    @property
+    def is_won(self) -> bool:
+        return self.status == "won"
+
+    @property
+    def is_lost(self) -> bool:
+        return self.status == "lost"
+
+    @property
+    def probability(self) -> int:
+        if self.is_won:
+            return 100
+        if self.is_lost:
+            return 0
+        return 50
+
 
 class OpportunityStageEvent(Base):
     """Immutable stage history for an opportunity."""
@@ -171,6 +195,7 @@ class CrmTask(Base):
     priority: Mapped[str] = mapped_column(String(10), default="medium", server_default="medium", nullable=False)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     lead_id: Mapped[str | None] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), nullable=True, index=True)
+    contact_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     opportunity_id: Mapped[str | None] = mapped_column(
         ForeignKey("crm_opportunities.id", ondelete="CASCADE"), nullable=True, index=True
     )

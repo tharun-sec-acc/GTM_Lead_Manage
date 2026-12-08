@@ -57,14 +57,21 @@ class ZohoClient:
         "Events": "id,Event_Title,Start_DateTime,End_DateTime,What_Id,Who_Id,Modified_Time",
     }
 
-    def __init__(self, session: Session, connection: Optional[ZohoConnection] = None):
+    def __init__(self, session: Session, connection: Optional[ZohoConnection] = None, org_id: Optional[str] = None):
         self.session = session
         self._connection = connection
+        self.org_id = org_id
 
     def get_connection(self) -> ZohoConnection:
         if self._connection:
             return self._connection
-        conn = self.session.query(ZohoConnection).filter(ZohoConnection.is_active == True).first()
+        query = self.session.query(ZohoConnection).filter(ZohoConnection.is_active == True)
+        if self.org_id:
+            conn = query.filter(ZohoConnection.organization_id == self.org_id).first()
+            if conn:
+                self._connection = conn
+                return conn
+        conn = query.first()
         if not conn:
             raise ZohoAPIError("Zoho CRM is not connected or active.", status_code=401, code="NOT_CONNECTED")
         self._connection = conn

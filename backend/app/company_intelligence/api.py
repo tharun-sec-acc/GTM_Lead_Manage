@@ -3,9 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import TenantContext, get_tenant_context
 from app.config import settings
 from app.company_intelligence.models import (CompanyResearchProfile, ResearchAgentRun,
                                              ResearchCandidateSource, ResearchCitation,
@@ -108,17 +109,24 @@ def _require_enabled():
         raise HTTPException(503, "Company Intelligence is disabled by configuration.")
 
 
-def _profile(session: Session, profile_id: str) -> CompanyResearchProfile:
+def _profile(session: Session, profile_id: str, ctx: TenantContext | None = None) -> CompanyResearchProfile:
     profile = session.get(CompanyResearchProfile, profile_id)
     if not profile:
         raise HTTPException(404, "Company intelligence profile not found.")
+    if ctx is not None and not ctx.is_anonymous_fallback:
+        if profile.organization_id is not None and profile.organization_id != ctx.org_id:
+            raise HTTPException(404, "Company intelligence profile not found.")
     return profile
 
 
-def _job(session: Session, job_id: str) -> ResearchJob:
+def _job(session: Session, job_id: str, ctx: TenantContext | None = None) -> ResearchJob:
     job = session.get(ResearchJob, job_id)
     if not job:
         raise HTTPException(404, "Research job not found.")
+    if ctx is not None and not ctx.is_anonymous_fallback:
+        comp = session.get(CompanyResearchProfile, job.company_id)
+        if comp and comp.organization_id is not None and comp.organization_id != ctx.org_id:
+            raise HTTPException(404, "Research job not found.")
     return job
 
 
@@ -181,7 +189,11 @@ def _lead_domain(lead: Lead) -> str | None:
 
 
 @router.post("/research", status_code=status.HTTP_202_ACCEPTED)
-def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
+def create_research(
+    data: ResearchRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
     _require_enabled()
     name = data.company_name.strip()
     if not name:
@@ -193,6 +205,8 @@ def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
     lead = session.get(Lead, data.lead_id) if data.lead_id else None
     if data.lead_id and not lead:
         raise HTTPException(404, "Lead not found.")
+    if lead and not ctx.is_anonymous_fallback and lead.organization_id != ctx.org_id:
+        raise HTTPException(404, "Lead not found.")
     if lead and _lead_domain(lead) and _lead_domain(lead) != domain:
         raise HTTPException(409, "The website domain does not match the selected lead's confirmed company domain.")
     if session.get_bind().dialect.name == "postgresql":
@@ -200,13 +214,21 @@ def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
     if lead:
         name = lead.company_name
     company = session.scalar(select(CompanyResearchProfile).where(
-        CompanyResearchProfile.domain == domain
+        CompanyResearchProfile.domain == domain,
+        or_(
+            CompanyResearchProfile.organization_id == ctx.org_id,
+            CompanyResearchProfile.organization_id.is_(None) if ctx.is_anonymous_fallback else False,
+        )
     ))
     if company and lead and company.lead_id and company.lead_id != lead.id:
         raise HTTPException(409, "This company profile is already linked to another lead.")
     if company is None:
         company = session.scalar(select(CompanyResearchProfile).where(
-            CompanyResearchProfile.lead_id == data.lead_id
+            CompanyResearchProfile.lead_id == data.lead_id,
+            or_(
+                CompanyResearchProfile.organization_id == ctx.org_id,
+                CompanyResearchProfile.organization_id.is_(None) if ctx.is_anonymous_fallback else False,
+            )
         )) if data.lead_id else None
     if company and company.domain != domain:
         raise HTTPException(409, "The selected lead already has a company profile with a different domain.")
@@ -214,6 +236,7 @@ def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
         company = CompanyResearchProfile(
             company_name=name, domain=domain, lead_id=lead.id if lead else None,
             country=data.country, registration_id=data.registration_id,
+            organization_id=ctx.org_id,
         )
         session.add(company)
         session.flush()
@@ -223,6 +246,8 @@ def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
         company.company_name = name
         company.country = data.country or company.country
         company.registration_id = data.registration_id or company.registration_id
+        if not company.organization_id and ctx.org_id:
+            company.organization_id = ctx.org_id
 
     active = session.scalar(select(ResearchJob).where(
         ResearchJob.company_id == company.id,
@@ -277,10 +302,33 @@ def create_research(data: ResearchRequest, session: Session = Depends(get_db)):
 
 
 @router.get("/research")
-def list_research(lead_id: str | None = None, limit: int = Query(20, ge=1, le=100),
-                  offset: int = Query(0, ge=0), session: Session = Depends(get_db)):
-    query = select(ResearchJob)
-    count_query = select(func.count(ResearchJob.id))
+def list_research(
+    lead_id: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    query = (
+        select(ResearchJob)
+        .join(CompanyResearchProfile, ResearchJob.company_id == CompanyResearchProfile.id)
+        .where(
+            or_(
+                CompanyResearchProfile.organization_id == ctx.org_id,
+                CompanyResearchProfile.organization_id.is_(None) if ctx.is_anonymous_fallback else False,
+            )
+        )
+    )
+    count_query = (
+        select(func.count(ResearchJob.id))
+        .join(CompanyResearchProfile, ResearchJob.company_id == CompanyResearchProfile.id)
+        .where(
+            or_(
+                CompanyResearchProfile.organization_id == ctx.org_id,
+                CompanyResearchProfile.organization_id.is_(None) if ctx.is_anonymous_fallback else False,
+            )
+        )
+    )
     if lead_id:
         query = query.where(ResearchJob.lead_id == lead_id)
         count_query = count_query.where(ResearchJob.lead_id == lead_id)
@@ -290,19 +338,31 @@ def list_research(lead_id: str | None = None, limit: int = Query(20, ge=1, le=10
 
 
 @router.get("/research/{job_id}")
-def get_research(job_id: str, session: Session = Depends(get_db)):
-    return _detail(session, _job(session, job_id))
+def get_research(
+    job_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    return _detail(session, _job(session, job_id, ctx))
 
 
 @router.get("/research/{job_id}/progress")
-def get_research_progress(job_id: str, session: Session = Depends(get_db)):
-    return _detail(session, _job(session, job_id))
+def get_research_progress(
+    job_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    return _detail(session, _job(session, job_id, ctx))
 
 
 @router.get("/research/{job_id}/discovery")
-def research_discovery(job_id: str, limit: int = Query(200, ge=1, le=500),
-                       session: Session = Depends(get_db)):
-    job = _job(session, job_id)
+def research_discovery(
+    job_id: str,
+    limit: int = Query(200, ge=1, le=500),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    job = _job(session, job_id, ctx)
     run = session.scalar(select(ResearchDiscoveryRun).where(
         ResearchDiscoveryRun.job_id == job.id
     ).order_by(ResearchDiscoveryRun.started_at.desc()))
@@ -391,8 +451,12 @@ def cancel_research(job_id: str, session: Session = Depends(get_db)):
 
 
 @router.get("/companies/{company_id}")
-def company_detail(company_id: str, session: Session = Depends(get_db)):
-    company = _profile(session, company_id)
+def company_detail(
+    company_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    company = _profile(session, company_id, ctx)
     latest = session.get(ResearchJob, company.latest_job_id) if company.latest_job_id else None
     report = _report_for_job(session, latest.id) if latest else None
     return {
@@ -543,3 +607,45 @@ def get_report(report_id: str, session: Session = Depends(get_db)):
         "product_opportunities": report.product_opportunities,
         "what_changed": report.what_changed,
     }
+
+
+@router.get("/leads/{lead_id}/opportunity-score")
+def get_lead_opportunity_score(
+    lead_id: str,
+    w_f: float = Query(0.35, ge=0.0, le=1.0),
+    w_i: float = Query(0.25, ge=0.0, le=1.0),
+    w_e: float = Query(0.25, ge=0.0, le=1.0),
+    w_r: float = Query(0.15, ge=0.0, le=1.0),
+    session: Session = Depends(get_db),
+):
+    """Retrieve transparent, evidence-backed opportunity score and Why-this-Company intelligence."""
+    from app.company_intelligence.services.opportunity_score import calculate_opportunity_score
+    try:
+        return calculate_opportunity_score(session, lead_id, w_f, w_i, w_e, w_r)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/leads/{lead_id}/why-this-company")
+def get_why_this_company_panel(
+    lead_id: str,
+    session: Session = Depends(get_db),
+):
+    """Shorthand endpoint specifically powering the 'Why this company?' UI panel."""
+    from app.company_intelligence.services.opportunity_score import calculate_opportunity_score
+    try:
+        score_data = calculate_opportunity_score(session, lead_id)
+        return {
+            "lead_id": score_data["lead_id"],
+            "company_name": score_data["company_name"],
+            "qualification_tier": score_data["qualification_tier"],
+            "overall_score": score_data["overall_score"],
+            "why_this_company": score_data["why_this_company"],
+            "buying_signals": score_data["buying_signals"],
+            "data_gaps": score_data["data_gaps"],
+            "recommended_action": score_data["recommended_action"],
+            "confidence_level": score_data["confidence_level"],
+            "components": score_data["components"],
+        }
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))

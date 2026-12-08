@@ -3,13 +3,29 @@ import { getApiBase } from "./api-config";
 export const API = getApiBase();
 
 export async function intelligenceRequest<T>(path: string, method = "GET", data?: unknown): Promise<T> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
+  const traceId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
+  const headers: Record<string, string> = {
+    "X-Trace-Id": traceId,
+    "X-Request-Id": traceId,
+  };
+  if (data !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const response = await fetch(API + path, {
     method, cache: "no-store",
-    ...(data === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+    headers,
+    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
   });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+    const respTrace = response.headers.get("X-Trace-Id") || traceId;
+    console.warn(`[Security/Audit] Intelligence request ${response.status} [trace_id: ${respTrace}]`);
     throw new Error(typeof detail === "string" ? detail : `Request failed (${response.status}). Check the submitted fields and integration configuration.`);
   }
   return response.json() as Promise<T>;

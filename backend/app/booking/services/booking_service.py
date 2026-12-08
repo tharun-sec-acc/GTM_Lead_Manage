@@ -10,7 +10,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.booking.models import Booking, BookingEventLog, BookingProfile, BookingReservation
-from app.booking.providers.google_calendar_provider import GoogleCalendarProvider
+from app.booking.providers.google_calendar_provider import BookingCalendarError, GoogleCalendarProvider
 from app.booking.schemas import BookingConfirmRequest
 from app.booking.services.booking_profile_service import BookingProfileService
 from app.booking.services.reservation_service import (
@@ -38,8 +38,13 @@ class BookingService:
         profile_id: str | None = None,
         status: str | None = None,
         limit: int = 100,
+        organization_id: str | None = None,
     ) -> list[Booking]:
         query = select(Booking).order_by(Booking.start_time.desc()).limit(limit)
+        if organization_id is not None:
+            query = query.join(
+                BookingProfile, Booking.booking_profile_id == BookingProfile.id
+            ).where(BookingProfile.organization_id == organization_id)
         if profile_id:
             query = query.where(Booking.booking_profile_id == profile_id)
         if status:
@@ -62,26 +67,35 @@ class BookingService:
         - Create Booking record and log audit entry.
         Returns (booking, cancellation_token, reschedule_token).
         """
-        # Idempotency check
-        if data.idempotency_key:
-            existing = session.scalar(
-                select(Booking).where(Booking.idempotency_key == data.idempotency_key)
-            )
-            if existing:
-                return existing, "", ""
-
         profile = BookingProfileService.get_by_slug(session, profile_slug)
         if not profile:
             raise ValueError(f"Booking profile '{profile_slug}' not found.")
         if not profile.is_active:
             raise ValueError(f"Booking profile '{profile.display_name}' is currently inactive.")
+        if not settings.booking_calendar_available_to(profile.organization_id):
+            raise BookingCalendarError("A booking calendar is not configured for this workspace.")
 
         # Validate reservation hold
         reservation = ReservationService.get_valid_reservation(
             session=session,
             profile_id=profile.id,
             raw_token=data.reservation_token,
+            allow_confirmed=bool(data.idempotency_key),
         )
+        if reservation.status == "confirmed":
+            existing = session.scalar(select(Booking).where(
+                Booking.booking_profile_id == profile.id,
+                Booking.idempotency_key == data.idempotency_key,
+                Booking.customer_email == data.customer_email.strip().lower(),
+                Booking.start_time == reservation.start_time,
+            ))
+            if existing:
+                return existing, "", ""
+            raise ReservationConflictError("This reservation was already confirmed.")
+        if data.idempotency_key and session.scalar(select(Booking.id).where(
+            Booking.idempotency_key == data.idempotency_key
+        )):
+            raise ReservationConflictError("The confirmation key is already in use.")
 
         customer_email = data.customer_email.strip().lower()
         customer_name = data.customer_name.strip()
@@ -116,11 +130,14 @@ class BookingService:
             timezone_str=data.timezone,
             customer_name=customer_name,
             customer_email=customer_email,
+            event_id=reservation.id.replace("-", ""),
         )
 
         # CRM Integration: Match or create Contact & Lead
         contact = session.scalar(
-            select(Contact).where(Contact.email == customer_email)
+            select(Contact).join(Lead).where(
+                Contact.email == customer_email, Lead.organization_id == profile.organization_id,
+            ).order_by(Contact.id).limit(1)
         )
         lead = None
         if contact and contact.lead_id:
@@ -128,12 +145,15 @@ class BookingService:
 
         if not lead and customer_company:
             comp_key = clean_company_key(customer_company)
-            lead = session.scalar(select(Lead).where(Lead.company_key == comp_key))
+            lead = session.scalar(select(Lead).where(
+                Lead.company_key == comp_key, Lead.organization_id == profile.organization_id,
+            ).order_by(Lead.id).limit(1))
 
         if not lead:
             comp_name = customer_company or f"{customer_name} (Inbound)"
             comp_key = clean_company_key(comp_name)
             lead = Lead(
+                organization_id=profile.organization_id,
                 company_name=comp_name,
                 company_key=comp_key,
                 email=customer_email,
@@ -159,6 +179,7 @@ class BookingService:
 
         # Core Meeting record
         meeting = Meeting(
+            organization_id=profile.organization_id,
             provider="google_meet",
             external_meeting_id=google_event_id,
             organizer_email=settings.google_workspace_organizer_email,

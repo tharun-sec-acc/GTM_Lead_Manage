@@ -1,4 +1,6 @@
 __pycache__
 .pytest_cache
 *.pyc
-.env
+.env*
+.venv-install*.log
+attachments

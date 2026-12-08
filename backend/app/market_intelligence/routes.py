@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, select
 
+from app.auth.dependencies import get_tenant_context
 from app.database import get_db
 from app.models import Lead, new_id, now
 from app.market_intelligence.models import (
@@ -45,7 +46,13 @@ from app.market_intelligence.services.webhook_dispatcher import WebhookDispatche
 from app.market_intelligence.providers.playwright_provider import normalize_url
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/market-intelligence", tags=["Market Intelligence"])
+# Market intelligence data is shared across the workspace, but it is internal
+# intelligence: every endpoint requires a signed-in session.
+router = APIRouter(
+    prefix="/api/market-intelligence",
+    tags=["Market Intelligence"],
+    dependencies=[Depends(get_tenant_context)],
+)
 
 
 @router.get("/overview", response_model=MarketIntelligenceOverview)

@@ -1,0 +1,164 @@
+:root {
+  --ip-ink: #18233b;
+  --ip-muted: #4d5972;
+  --ip-paper: #f8fafc;
+  --ip-line: #dfe5ef;
+  --ip-primary: #4b3ab2;
+  --ip-primary-hover: #3d2e93;
+  --ip-violet: #ede9ff;
+  --ip-mint: #e5f7ed;
+  --ip-green: #14674b;
+  --ip-arrival: ip-arrive;
+  --ip-fade: ip-fade-in;
+  --ip-ease: cubic-bezier(.22, .75, .24, 1);
+  --ip-glow: radial-gradient(ellipse at 87% 14%, #e6e0ff 0, transparent 61%),
+    radial-gradient(ellipse at 9% 89%, #e0f7ed 0, transparent 59%), #fcfbff;
+}
+
+.ip-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  color: inherit;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ip-brand img { flex: none; width: 36px; height: 36px; transition: transform .28s var(--ip-ease); }
+.ip-brand:hover { color: inherit; text-decoration: none; }
+.ip-brand:hover img { transform: rotate(-7deg) scale(1.05); }
+.ip-brand:focus-visible { outline-offset: 5px; border-radius: 9px; }
+
+@keyframes ip-arrive {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ip-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.app-shell { background: var(--ip-paper); }
+.app-shell .sidebar {
+  color: var(--ip-ink);
+  background: #fff;
+  border-color: var(--ip-line);
+  box-shadow: 5px 0 26px #22295009;
+}
+.app-shell :is(.sidebar-top, .sidebar-bottom-fixed) { background: #fff; border-color: var(--ip-line); }
+.sidebar-top .ip-brand { margin: 2px 4px 12px; }
+.app-shell .sidebar-scrollable { scrollbar-color: #c7cbe1 transparent; }
+.app-shell .sidebar-scrollable::-webkit-scrollbar-thumb { background: #c7cbe1; }
+.app-shell .nav-caption { color: #647087; }
+.app-shell .nav-link, .app-shell .nav-link svg { color: var(--ip-muted); }
+.app-shell .nav-link { transition: background .2s, color .2s; }
+.app-shell .nav-link svg { transition: color .2s, transform .22s var(--ip-ease); }
+.app-shell .nav-link:hover { background: #f1effb; color: var(--ip-primary); }
+.app-shell .nav-link:hover svg { color: var(--ip-primary); transform: translateX(2px); }
+.app-shell .nav-link.active { color: var(--ip-primary); background: var(--ip-violet); }
+.app-shell .nav-link.active svg { color: var(--ip-primary); }
+.app-shell .nav-link.active::before { background: var(--ip-primary); }
+
+.app-shell .org-trigger, .app-shell .sidebar-signout {
+  background: #f7f8fd !important;
+  color: var(--ip-ink) !important;
+  border-color: var(--ip-line) !important;
+}
+.app-shell .org-trigger > svg { color: var(--ip-primary); }
+.app-shell .org-trigger:hover:not(:disabled), .app-shell .sidebar-signout:hover:not(:disabled) {
+  background: var(--ip-violet) !important;
+  border-color: #d5cdf6 !important;
+  color: var(--ip-primary) !important;
+}
+.app-shell .sidebar-user strong { color: var(--ip-ink); }
+.app-shell .sidebar-user small { color: var(--ip-muted); }
+.app-shell .sidebar-guide { background: #f6f4ff; border-color: var(--ip-line); }
+.app-shell .sidebar-guide strong { color: var(--ip-ink); }
+.app-shell .sidebar-guide p { color: var(--ip-muted); }
+.app-shell .sidebar-guide a { color: var(--ip-primary); }
+.app-shell .sidebar-guide .icon-tile { background: var(--ip-violet); color: var(--ip-primary); }
+.app-shell .workspace-topbar { background: #fafbffee; border-color: var(--ip-line); }
+.app-shell .topbar-search { background: #f1f2fb; border-color: #e0e2f2; }
+.app-shell .topbar-search:hover:not(:disabled) { background: #fff; color: var(--ip-primary); }
+.app-shell #workspace-content > main { animation: ip-arrive .42s var(--ip-ease); }
+.topbar-brand { display: none; }
+
+.pilot-standalone .mobile-pilot-header {
+  background: var(--ip-glow);
+  color: var(--ip-ink);
+  border-color: var(--ip-line);
+}
+.pilot-standalone .mobile-pilot-header h1 { color: inherit; }
+.pilot-standalone .mobile-pilot-header p { color: var(--ip-muted); }
+.pilot-standalone .mobile-pilot-header .ip-brand { margin-bottom: 13px; }
+
+.account-surface {
+  min-height: 100svh;
+  color: var(--ip-ink);
+  background: var(--ip-glow);
+}
+
+.account-brandbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 72px;
+  border-bottom: 1px solid var(--ip-line);
+}
+
+.account-view { color: var(--ip-ink); animation: ip-arrive .48s var(--ip-ease) both; }
+.account-view > div { min-height: calc(100svh - 72px) !important; }
+.account-view :is(h1, p) { overflow-wrap: anywhere; }
+
+@media (max-width: 768px) {
+  .topbar-brand { display: inline-flex; flex: none; }
+  .topbar-brand .ip-brand img { width: 29px; height: 29px; }
+  .topbar-brand .ip-brand > span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .ip-brand:hover img, .app-shell .nav-link:hover svg { transform: none; }
+}
+
+@media (max-width: 420px) {
+  .ip-brand { gap: 6px; font-size: 18px; }
+  .ip-brand img { width: 32px; height: 32px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-scroll-reveal="entered"] { animation: ip-scroll-reveal .52s var(--ip-ease) backwards; }
+  [data-scroll-reveal="entered"]:nth-child(3n + 2) { animation-delay: .07s; }
+  [data-scroll-reveal="entered"]:nth-child(3n) { animation-delay: .13s; }
+}
+
+@keyframes ip-scroll-reveal {
+  from { opacity: .55; translate: 0 15px; }
+  to { opacity: 1; translate: none; }
+}
+
+.ip-recovery {
+  max-width: 580px;
+  margin: clamp(32px, 9vw, 110px) auto;
+  padding: 26px;
+  background: #fff;
+  border: 1px solid var(--ip-line);
+  border-radius: 17px;
+  color: var(--ip-ink);
+}
+.ip-recovery-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; color: var(--ip-primary); background: var(--ip-violet); }
+.ip-recovery p { color: var(--ip-muted); }
+.ip-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ip-recovery-actions a { padding: 8px 0; color: var(--ip-primary); font-weight: 650; }
+
+.app-shell:has(#workspace-page-not-found) :is(.sidebar, .workspace-topbar) { display: none; }
+.app-shell:has(#workspace-page-not-found) .app-content { margin-left: 0; }
+
+@media (max-width: 630px) {
+  .ip-recovery { margin-inline: 16px; }
+}

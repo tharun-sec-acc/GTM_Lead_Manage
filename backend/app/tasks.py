@@ -1,17 +1,16 @@
 import logging
+from datetime import timedelta
 
 from celery import Celery
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.config import settings
 from app.database import SessionLocal
 from app.imports import process_batch
-from app.models import Batch
-from app.models import EmailMessage, MailboxState, now
+from app.models import Batch, Campaign, EmailMessage, EmailReply, Enrollment, MailboxState, now
 from app.mailbox import lock_mail_workflow, poll_mailbox
 from app.mailer import claim, send_claimed
 from app import bedrock
-from app.models import EmailReply
 from app.reply_actions import apply_classification
 
 logger = logging.getLogger(__name__)
@@ -20,6 +19,7 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
+        "dispatch-market-suggestions": {"task": "app.tasks.dispatch_market_suggestions", "schedule": 30.0},
         "dispatch-pending-imports": {"task": "app.tasks.dispatch_pending", "schedule": 10.0},
         "poll-inbox": {"task": "app.tasks.poll_inbox", "schedule": 30.0},
         "dispatch-due-mail": {"task": "app.tasks.dispatch_due_mail", "schedule": 30.0},
@@ -33,6 +33,11 @@ celery_app.conf.update(
         "sync-connected-mailboxes": {"task": "app.tasks.sync_connected_mailboxes", "schedule": 60.0},
     },
 )
+
+
+@celery_app.task(name="app.tasks.ping")
+def ping_task() -> str:
+    return "pong"
 
 
 @celery_app.task(name="app.tasks.dispatch_pending")
@@ -60,7 +65,7 @@ def import_batch(batch_id: str):
 
 @celery_app.task(name="app.tasks.poll_inbox")
 def poll_inbox():
-    if not settings.gmail_address or not settings.gmail_app_password:
+    if settings.environment.lower() == "production" or not settings.gmail_address or not settings.gmail_app_password:
         return
     try:
         with SessionLocal.begin() as session:
@@ -80,10 +85,18 @@ def poll_inbox():
 def dispatch_due_mail():
     if not settings.mail_send_enabled:
         return
-    with SessionLocal() as session:
-        ids = session.scalars(select(EmailMessage.id).where(
-            EmailMessage.status == "approved", EmailMessage.due_at <= now()
-        ).limit(100)).all()
+    with SessionLocal.begin() as session:
+        lock_mail_workflow(session)
+        session.execute(update(EmailMessage).where(
+            EmailMessage.status == "sending", EmailMessage.attempted_at < now() - timedelta(minutes=10),
+        ).values(status="unknown", last_error="Send attempt interrupted. Reconcile before retrying."))
+        ids = session.scalars(select(EmailMessage.id).join(Enrollment).join(Campaign).where(
+            EmailMessage.status == "approved", EmailMessage.due_at <= now(),
+            Campaign.status == "active", Enrollment.status == "active",
+            Enrollment.reply_blocked.is_(False) | EmailMessage.manual_reply.is_(True),
+            (EmailMessage.step_number == 0) | EmailMessage.manual_reply.is_(True)
+            | (Campaign.mode != "automatic") | Campaign.sequence_approved_at.is_not(None),
+        ).order_by(EmailMessage.due_at, EmailMessage.id).limit(100)).all()
     for message_id in ids:
         send_due_mail.delay(message_id)
 
@@ -168,7 +181,6 @@ def sync_meeting_artifacts_task(meeting_id: str):
 
 @celery_app.task(name="app.tasks.poll_meeting_artifacts")
 def poll_meeting_artifacts():
-    from datetime import timedelta
     from sqlalchemy import or_
     from app.meetings.models import Meeting
 
@@ -263,3 +275,28 @@ def sync_single_connected_mailbox(conn_id: str):
 
 
 
+
+
+@celery_app.task(name="app.tasks.run_market_suggestions")
+def run_market_suggestions(run_id: str):
+    from app.market_suggestions.service import process_run
+
+    process_run(run_id)
+
+
+@celery_app.task(name="app.tasks.dispatch_market_suggestions")
+def dispatch_market_suggestions():
+    from sqlalchemy import and_, or_
+
+    from app.market_suggestions.models import MarketSuggestionRun
+    from app.market_suggestions.service import RUN_LEASE
+
+    with SessionLocal() as session:
+        ids = session.scalars(select(MarketSuggestionRun.id).where(
+            or_(MarketSuggestionRun.status == "queued", and_(
+                MarketSuggestionRun.status == "running",
+                MarketSuggestionRun.updated_at < now() - RUN_LEASE,
+            )),
+        ).order_by(MarketSuggestionRun.updated_at).limit(10)).all()
+    for run_id in ids:
+        run_market_suggestions.delay(run_id)

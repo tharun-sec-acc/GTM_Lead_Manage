@@ -57,7 +57,7 @@ def normalize_address(channel: str, value: str | None) -> str:
     if not value:
         return ""
     cleaned = value.strip()
-    if channel == "email":
+    if channel in ("email", "instagram", "linkedin"):
         return cleaned.lower()
     return "".join(ch for ch in cleaned if ch.isdigit() or ch == "+")
 
@@ -113,6 +113,13 @@ def serialize_conversation(
         "lead_name": (lead.company_name if lead else None),
         "lead_email": (lead.email if lead else None),
         "lead_phone": (lead.phone if lead else None),
+        "lead_lifecycle_stage": (lead.lifecycle_stage if lead else None),
+        "lead_qualification_status": (lead.qualification_status if lead else None),
+        "lead_score": (lead.score if lead else None),
+        "lead_industry": (lead.industry if lead else None),
+        "lead_location": (lead.location if lead else None),
+        "lead_designation": (lead.designation if lead else None),
+        "lead_domain": (lead.domain if lead else None),
         "contact_id": conversation.contact_id,
         "assignee_id": conversation.assignee_id,
         "team": conversation.team,
@@ -457,6 +464,10 @@ def _recipient(conversation: Conversation, lead: Lead | None) -> str:
         if not lead.email:
             raise ValueError("The linked lead has no email address.")
         return lead.email
+    if conversation.channel in ("instagram", "linkedin"):
+        extra = lead.extra or {}
+        handle = extra.get(f"{conversation.channel}_handle") or lead.email or lead.phone or lead.company_name
+        return str(handle)
     if not lead.phone:
         raise ValueError("The linked lead has no phone number.")
     return lead.phone
@@ -666,6 +677,7 @@ def conversation_detail(session: Session, conversation: Conversation, limit: int
         .limit(limit)
     ).all()
     consent = None
+    lead_360 = None
     if lead:
         address = lead.email if conversation.channel == "email" else lead.phone
         if address:
@@ -677,10 +689,90 @@ def conversation_detail(session: Session, conversation: Conversation, limit: int
                 )
             )
             consent = record.status if record else None
+
+        from app.models import Contact
+        from app.crm.models import Opportunity, Activity, CrmTask
+        contacts = list(session.scalars(select(Contact).where(Contact.lead_id == lead.id)).all())
+        deals = list(session.scalars(select(Opportunity).where(Opportunity.lead_id == lead.id)).all())
+        activities = list(session.scalars(select(Activity).where(Activity.lead_id == lead.id).order_by(Activity.created_at.desc()).limit(8)).all())
+        tasks = list(session.scalars(select(CrmTask).where(CrmTask.lead_id == lead.id).order_by(CrmTask.status == "done", CrmTask.due_at.is_(None), CrmTask.due_at)).all())
+        contact_map = {c.id: c.name for c in contacts}
+
+        lead_360 = {
+            "id": lead.id,
+            "company_name": lead.company_name,
+            "domain": lead.domain,
+            "industry": lead.industry,
+            "designation": lead.designation,
+            "location": lead.location,
+            "email": lead.email,
+            "phone": lead.phone,
+            "revenue": lead.revenue,
+            "score": lead.score,
+            "lifecycle_stage": lead.lifecycle_stage,
+            "qualification_status": lead.qualification_status,
+            "is_customer": lead.lifecycle_stage == "customer",
+            "entity_type": "Customer Organization" if lead.lifecycle_stage == "customer" else "Lead Organization",
+            "extra": lead.extra or {},
+            "contacts": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "title": c.title,
+                    "email": c.email,
+                    "phone": getattr(c, "phone", None),
+                    "department": c.department,
+                    "seniority": c.seniority,
+                    "linkedin_url": c.linkedin_url,
+                    "is_key_decision_maker": c.is_key_decision_maker,
+                    "verification_status": c.verification_status,
+                    "open_followups_count": sum(1 for t in tasks if getattr(t, "contact_id", None) == c.id and t.status == "open"),
+                }
+                for c in contacts
+            ],
+            "followups": [
+                {
+                    "id": t.id,
+                    "title": t.title,
+                    "description": t.description,
+                    "status": t.status,
+                    "priority": t.priority,
+                    "due_at": t.due_at.isoformat() if t.due_at else None,
+                    "contact_id": getattr(t, "contact_id", None),
+                    "contact_name": contact_map.get(getattr(t, "contact_id", None)),
+                    "completed_at": t.completed_at.isoformat() if t.completed_at else None,
+                    "created_at": t.created_at.isoformat() if t.created_at else None,
+                }
+                for t in tasks
+            ],
+            "opportunities": [
+                {
+                    "id": d.id,
+                    "name": d.name,
+                    "stage": d.stage,
+                    "amount_cents": d.amount_cents,
+                    "probability": d.probability,
+                    "expected_close_date": str(d.expected_close_date) if d.expected_close_date else None,
+                }
+                for d in deals
+            ],
+            "recent_activities": [
+                {
+                    "id": a.id,
+                    "activity_type": a.activity_type,
+                    "subject": a.subject,
+                    "body": a.body,
+                    "created_at": a.created_at.isoformat() if a.created_at else None,
+                }
+                for a in activities
+            ],
+        }
+
     return {
         **serialize_conversation(conversation, lead),
         "messages": [serialize_message(message) for message in messages],
         "consent": consent,
+        "lead_360": lead_360,
     }
 
 

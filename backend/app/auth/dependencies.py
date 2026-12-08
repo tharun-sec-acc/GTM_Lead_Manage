@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Organization, OrganizationMember, RevokedToken, User
-from app.auth.security import decode_jwt_token
+from app.auth.security import decode_jwt_token, token_session_is_stale
 from app.config import settings
 from app.database import get_db
 
@@ -42,12 +42,31 @@ class TenantContext:
             if user and user.is_superadmin
             else (member.role if member else "owner")
         )
+        self.data_scope = getattr(member, "data_scope", "org_wide") if member else "org_wide"
+        self.permissions = getattr(member, "permissions", {}) if member else {}
         self.is_anonymous_fallback = is_anonymous_fallback
+
+    @property
+    def organization_id(self) -> str:
+        return self.org_id
+
+    @property
+    def user_id(self) -> str | None:
+        return self.user.id if self.user else None
 
     def has_role(self, minimum_role: str) -> bool:
         user_rank = ROLE_HIERARCHY.get(self.role, 0)
         req_rank = ROLE_HIERARCHY.get(minimum_role, 0)
         return user_rank >= req_rank
+
+    def has_permission(self, permission_key: str) -> bool:
+        """Check if user holds a specific privilege, checking superadmin, admin bypass, explicit overrides, or baseline."""
+        if self.role in ("super_admin", "owner", "admin"):
+            return True
+        if self.permissions and permission_key in self.permissions:
+            return bool(self.permissions[permission_key])
+        from app.auth.permissions import get_role_default_permissions
+        return get_role_default_permissions(self.role).get(permission_key, False)
 
 
 def get_default_organization(session: Session) -> Organization:
@@ -92,6 +111,12 @@ def get_current_user_optional(
         logger.debug("JWT decode failed: %s", exc)
         return None, None
 
+    # A refresh token lives for two weeks; it must never be accepted in place of
+    # a short-lived access token.
+    if payload.get("type") != "access":
+        logger.warning("Non-access token presented as a bearer credential")
+        return None, None
+
     jti = payload.get("jti")
     if jti:
         revoked = session.scalar(select(RevokedToken).where(RevokedToken.jti == jti))
@@ -105,6 +130,15 @@ def get_current_user_optional(
 
     user = session.get(User, user_id)
     if not user or not user.is_active:
+        return None, None
+
+    # When email verification is enforced, unverified accounts must not hold a
+    # usable session until they confirm ownership of the address.
+    if settings.email_verification_enforced and not user.is_verified:
+        return None, None
+
+    if token_session_is_stale(payload, user.session_epoch):
+        logger.warning("Stale session token rejected for user %s", user.id)
         return None, None
 
     return user, payload
@@ -175,13 +209,13 @@ def get_tenant_context(
             return TenantContext(user=user, organization=org, member=member)
 
     # Anonymous / Unauthenticated
-    if settings.auth_allow_anonymous_fallback:
+    if settings.anonymous_fallback_active:
         default_org = get_default_organization(session)
         return TenantContext(user=None, organization=default_org, is_anonymous_fallback=True)
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Valid organization context required. Please log in.",
+        detail="Authentication required. Please log in.",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -202,3 +236,22 @@ def require_role(minimum_role: str):
         return ctx
 
     return _role_checker
+
+
+def require_permission(permission_key: str):
+    """Dependency factory checking that the user possesses a specific granular privilege in the tenant."""
+    def _perm_checker(ctx: TenantContext = Depends(get_tenant_context)) -> TenantContext:
+        if ctx.is_anonymous_fallback and not settings.auth_allow_anonymous_fallback:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required.",
+            )
+        if not ctx.has_permission(permission_key):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied. Missing privilege: '{permission_key}'.",
+            )
+        return ctx
+
+    return _perm_checker
+

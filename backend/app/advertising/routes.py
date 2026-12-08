@@ -7,8 +7,12 @@ provider sync) needs ``manager``.
 
 import json
 import logging
+import uuid
+from html import escape
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -353,6 +357,63 @@ def report_summary(
     }
 
 
+@router.get("/funnel")
+def advertising_revenue_funnel(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """End-to-end Advertising-to-Revenue funnel using observed campaign, CRM, and invoice records."""
+    from app.commerce.models import Invoice
+    from app.crm.models import Opportunity
+
+    report = service.campaign_report(session, ctx.organization)
+    totals = report["totals"]
+    impressions = int(totals.get("impressions", 0))
+    clicks = int(totals.get("clicks", 0))
+    spend_inr = round(float(totals.get("spend_cents", 0)) / 100.0, 2)
+    captured_leads = int(totals.get("submissions", totals.get("provider_leads", 0)))
+    qualified_leads = int(totals.get("qualified_leads", 0))
+    opportunities = int(totals.get("opportunities", 0))
+    won_deals = int(totals.get("won_deals", 0))
+    won_revenue_inr = round(float(totals.get("won_revenue_cents", 0)) / 100.0, 2)
+
+    # Also cross-check settled invoices for the tenant
+    paid_invoices_inr = round(
+        sum(
+            float(inv.amount or 0)
+            for inv in session.scalars(
+                select(Invoice).where(Invoice.organization_id == ctx.org_id, Invoice.status == "paid")
+            ).all()
+        ),
+        2,
+    )
+    ctr_pct = round((clicks / impressions) * 100.0, 2) if impressions > 0 else 0.0
+    cpc_inr = round(spend_inr / clicks, 2) if clicks > 0 else 0.0
+    cpl_inr = round(spend_inr / captured_leads, 2) if captured_leads > 0 else 0.0
+    roas = round(won_revenue_inr / spend_inr, 2) if spend_inr > 0 else 0.0
+
+    return {
+        "funnel": {
+            "impressions": impressions,
+            "clicks": clicks,
+            "captured_leads": captured_leads,
+            "qualified_leads": qualified_leads,
+            "opportunities": opportunities,
+            "won_deals": won_deals,
+        },
+        "economics": {
+            "spend_inr": spend_inr,
+            "won_revenue_inr": won_revenue_inr,
+            "settled_invoices_inr": paid_invoices_inr,
+            "ctr_pct": ctr_pct,
+            "cpc_inr": cpc_inr,
+            "cpl_inr": cpl_inr,
+            "roas": roas,
+        },
+        "data_source": "observed_records",
+    }
+
+
 # ---------------------------------- forms ---------------------------------
 
 
@@ -431,34 +492,72 @@ def form_embed(
     """Ready-to-paste snippet for an existing website."""
     form = _require_form(session, ctx, form_id)
     base = (settings.public_base_url or "http://localhost:8000").rstrip("/")
-    endpoint = f"{base}/api/public/forms/{form.slug}/submit"
+    endpoint = f"{base}/api/public/forms/id/{form.id}/submit"
+    fields = {
+        "name": '<label>Name <input name="name" autocomplete="name"></label>',
+        "email": '<label>Work email <input name="email" type="email" autocomplete="email"></label>',
+        "phone": '<label>Phone <input name="phone" type="tel" autocomplete="tel"></label>',
+        "company": '<label>Company <input name="company" autocomplete="organization"></label>',
+        "message": '<label>How can we help? <textarea name="message"></textarea></label>',
+    }
+    selected = [field for field in dict.fromkeys(form.fields) if field in fields]
+    if "email" not in selected and "phone" not in selected:
+        selected.append("email")
+    consent = escape(form.consent_text or "I agree to be contacted about this enquiry.")
     snippet = (
-        f'<form id="gtm-{form.slug}" data-endpoint="{endpoint}">'
-        '<input name="name" placeholder="Name" required />'
-        '<input name="email" type="email" placeholder="Work email" required />'
-        '<input name="company" placeholder="Company" />'
-        '<input name="phone" placeholder="Phone" />'
-        '<textarea name="message" placeholder="How can we help?"></textarea>'
-        '<input name="gtm_hp" tabindex="-1" autocomplete="off" aria-hidden="true" '
-        'style="position:absolute;left:-9999px" />'
-        f'<label><input type="checkbox" name="consent" required /> '
-        f'{(form.consent_text or "I agree to be contacted about this enquiry.")}</label>'
-        '<button type="submit">Send</button></form>'
-        "<script>(function(){var f=document.getElementById('gtm-" + form.slug + "');"
-        "if(!f)return;f.addEventListener('submit',function(e){e.preventDefault();"
-        "var d=new FormData(f);var u=new URLSearchParams(location.search);"
-        "var body={name:d.get('name'),email:d.get('email'),company:d.get('company'),"
-        "phone:d.get('phone'),message:d.get('message'),consent:!!d.get('consent'),"
-        "honeypot:d.get('gtm_hp')||null,campaign_id:u.get('utm_campaign'),"
-        "landing_page:location.href,referrer:document.referrer,"
-        "utm:{utm_source:u.get('utm_source'),utm_medium:u.get('utm_medium'),"
-        "utm_campaign:u.get('utm_campaign'),utm_term:u.get('utm_term'),"
-        "utm_content:u.get('utm_content')}};"
-        "fetch(f.dataset.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},"
-        "body:JSON.stringify(body)}).then(function(){f.reset();"
-        "f.innerHTML='<p>Thanks — we will be in touch.</p>';});});})();</script>"
+        f'<form data-endpoint="{escape(endpoint, quote=True)}">'
+        + "".join(fields[field] for field in selected)
+        + '<input name="gtm_hp" tabindex="-1" autocomplete="off" aria-hidden="true" '
+          'style="position:absolute;left:-9999px">'
+        + (f'<label><input type="checkbox" name="consent" required> {consent}</label>' if form.requires_consent else "")
+        + '<button type="submit">Send</button><p role="status" aria-live="polite"></p></form>'
+        + WEBSITE_EMBED_SCRIPT
     )
     return {"slug": form.slug, "endpoint": endpoint, "snippet": snippet}
+
+
+WEBSITE_EMBED_SCRIPT = """<script>
+(() => {
+  const form = document.currentScript.previousElementSibling;
+  const status = form.querySelector('[role="status"]');
+  const button = form.querySelector('[type="submit"]');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const query = new URLSearchParams(location.search);
+    const utm = Object.fromEntries(
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+        .map(key => [key, query.get(key)])
+    );
+    button.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      const response = await fetch(form.dataset.endpoint, {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.get('name'), email: data.get('email'), phone: data.get('phone'),
+          company: data.get('company'), message: data.get('message'),
+          consent: data.has('consent'), honeypot: data.get('gtm_hp') || null,
+          campaign_id: utm.utm_campaign, utm, landing_page: location.href, referrer: document.referrer,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        status.textContent = typeof result.detail === 'string' ? result.detail : 'Couldn’t send. Please try again.';
+        return;
+      }
+      form.reset();
+      status.textContent = result.message || 'Thanks, we’ll be in touch.';
+    } catch {
+      status.textContent = 'Couldn’t connect. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+</script>"""
 
 
 @router.get("/forms/{form_id}/submissions")
@@ -551,23 +650,30 @@ def process_submission(
 # ------------------------------ public form -------------------------------
 
 
-def _form_by_slug(session: Session, slug: str) -> LeadCaptureForm | None:
-    return session.scalar(
-        select(LeadCaptureForm).where(
-            LeadCaptureForm.slug == slug, LeadCaptureForm.is_active.is_(True)
-        )
-    )
-
-
 @public_router.post("/forms/{slug}/submit", status_code=201)
 def submit_website_form(
     slug: str,
     data: WebsiteSubmission,
     session: Session = Depends(get_db),
 ):
-    """Public lead capture for an existing website (no tenant session needed)."""
-    form = _form_by_slug(session, slug)
-    if form is None:
+    """Keep unambiguous legacy website embeds working."""
+    matches = session.scalars(select(LeadCaptureForm).where(LeadCaptureForm.slug == slug).limit(2)).all()
+    if len(matches) != 1:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Form not found.")
+    return _submit_website_form(session, matches[0], data)
+
+
+@public_router.post("/forms/id/{form_id}/submit", status_code=201)
+def submit_website_form_by_id(
+    form_id: str,
+    data: WebsiteSubmission,
+    session: Session = Depends(get_db),
+):
+    return _submit_website_form(session, session.get(LeadCaptureForm, form_id), data)
+
+
+def _submit_website_form(session: Session, form: LeadCaptureForm | None, data: WebsiteSubmission):
+    if form is None or not form.is_active or form.provider != "website":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Form not found.")
     if not settings.advertising_enabled:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Lead capture is disabled.")
@@ -622,13 +728,116 @@ def submit_website_form(
 # -------------------------------- webhooks --------------------------------
 
 
+class WebhookSimulatorRequest(BaseModel):
+    provider: Literal["meta", "google"]
+    lead_name: str = "Test Prospect"
+    lead_email: str = "prospect@example.com"
+    lead_phone: str = "+919876543210"
+    company_name: str = "Test Industries Ltd"
+    job_title: str = "VP Sales"
+    form_id: str | None = None
+    campaign_id: str | None = None
+
+
+@router.post("/simulate-webhook")
+def simulate_webhook(
+    data: WebhookSimulatorRequest,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Simulates an incoming lead callback from Meta or Google Ads to test CRM ingestion pipelines."""
+    org = session.get(Organization, ctx.org_id)
+    if not org:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
+
+    if data.provider == "google":
+        form, _ = service.resolve_or_create_google_form(
+            session,
+            form_id=data.form_id or "google-ext-simulated",
+            matched_org=org,
+            campaign_id=data.campaign_id,
+        )
+        fields = {
+            "name": data.lead_name,
+            "email": data.lead_email,
+            "phone": data.lead_phone,
+            "company": data.company_name,
+            "title": data.job_title,
+        }
+        lead_id = f"gsim_{uuid.uuid4().hex[:12]}"
+        submission = service.record_submission(
+            session,
+            org,
+            provider="google",
+            fields=fields,
+            form=form,
+            provider_submission_id=lead_id,
+            provider_form_id=form.provider_form_id if form else None,
+            campaign_external_id=data.campaign_id or "camp_google_001",
+            source="google_ads_simulator",
+            payload={"simulated": True, "provider": "google"},
+        )
+        return {
+            "status": "success",
+            "message": "Simulated Google Ads Lead Form webhook processed successfully.",
+            "lead_id": submission.lead_id,
+            "form_id": form.provider_form_id if form else None,
+            "form_name": form.name if form else None,
+        }
+    else:
+        form, _ = service.resolve_or_create_meta_form(
+            session, form_id=data.form_id or "meta-sim-form-01"
+        )
+        if form is None:
+            form = LeadCaptureForm(
+                organization_id=org.id,
+                name="Meta Lead Form Simulated",
+                slug=f"meta-sim-{uuid.uuid4().hex[:6]}",
+                provider="meta",
+                provider_form_id="meta-sim-form-01",
+                is_active=True,
+            )
+            session.add(form)
+            session.commit()
+            session.refresh(form)
+
+        fields = {
+            "name": data.lead_name,
+            "email": data.lead_email,
+            "phone": data.lead_phone,
+            "company": data.company_name,
+            "title": data.job_title,
+        }
+        leadgen_id = f"msim_{uuid.uuid4().hex[:12]}"
+        submission = service.record_submission(
+            session,
+            org,
+            provider="meta",
+            fields=fields,
+            form=form,
+            provider_submission_id=leadgen_id,
+            provider_form_id=form.provider_form_id,
+            campaign_external_id=data.campaign_id or "camp_meta_001",
+            source="meta_ads_simulator",
+            payload={"simulated": True, "provider": "meta"},
+        )
+        return {
+            "status": "success",
+            "message": "Simulated Meta Ads Lead webhook processed successfully.",
+            "lead_id": submission.lead_id,
+            "form_id": form.provider_form_id,
+            "form_name": form.name,
+        }
+
+
 @webhook_router.get("/meta")
 def meta_webhook_verification(
     hub_mode: str | None = Query(default=None, alias="hub.mode"),
     hub_verify_token: str | None = Query(default=None, alias="hub.verify_token"),
     hub_challenge: str | None = Query(default=None, alias="hub.challenge"),
+    session: Session = Depends(get_db),
 ):
-    if hub_mode != "subscribe" or not service.verify_meta_verify_token(hub_verify_token):
+    if hub_mode != "subscribe" or not service.verify_meta_verify_token(hub_verify_token, session=session):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Verification failed.")
     return int(hub_challenge) if hub_challenge and hub_challenge.isdigit() else hub_challenge
 
@@ -637,7 +846,7 @@ def meta_webhook_verification(
 async def meta_webhook(request: Request, session: Session = Depends(get_db)):
     """Meta Lead Ads delivery. Requires a valid X-Hub-Signature-256."""
     raw = await request.body()
-    if not service.verify_meta_signature(raw, request.headers.get("x-hub-signature-256")):
+    if not service.verify_meta_signature(raw, request.headers.get("x-hub-signature-256"), session=session):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid webhook signature.")
 
     try:
@@ -648,20 +857,19 @@ async def meta_webhook(request: Request, session: Session = Depends(get_db)):
     accepted = 0
     pending = 0
     for entry in payload.get("entry", []):
+        entry_page_id = str(entry.get("id") or "")
         for change in entry.get("changes", []):
             value = change.get("value") or {}
             leadgen_id = value.get("leadgen_id")
             form_id = value.get("form_id")
+            page_id = str(value.get("page_id") or entry_page_id or "")
             if not leadgen_id:
                 continue
             event_id = str(leadgen_id)
-            form = session.scalar(
-                select(LeadCaptureForm).where(
-                    LeadCaptureForm.provider == "meta",
-                    LeadCaptureForm.provider_form_id == form_id,
-                )
+
+            form, organization = service.resolve_or_create_meta_form(
+                session, form_id=form_id, page_id=page_id
             )
-            organization = session.get(Organization, form.organization_id) if form else None
             if organization is None:
                 logger.warning("Meta lead %s has no matching organization form.", leadgen_id)
                 continue
@@ -689,7 +897,7 @@ async def meta_webhook(request: Request, session: Session = Depends(get_db)):
                     organization,
                     provider="meta",
                     provider_submission_id=event_id,
-                    provider_form_id=form_id,
+                    provider_form_id=str(form_id) if form_id else None,
                     payload=value,
                     error=str(exc),
                 )
@@ -701,35 +909,40 @@ async def meta_webhook(request: Request, session: Session = Depends(get_db)):
 @webhook_router.post("/google")
 def google_lead_webhook(data: GoogleLeadWebhook, session: Session = Depends(get_db)):
     """Google Ads lead-form delivery, authenticated with the shared form key."""
-    if not service.verify_google_key(data.google_key):
+    if not service.verify_google_key(data.google_key, session=session):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid lead form key.")
 
-    form = None
-    if data.form_id:
-        form = session.scalar(
-            select(LeadCaptureForm).where(
-                LeadCaptureForm.provider == "google",
-                LeadCaptureForm.provider_form_id == data.form_id,
-            )
-        )
-    if form is None:
+    matched_org = service.get_organization_by_google_key(session, data.google_key)
+    form, organization = service.resolve_or_create_google_form(
+        session,
+        form_id=data.form_id,
+        matched_org=matched_org,
+        campaign_id=data.campaign_id,
+    )
+
+    if organization is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
-            "No Google lead form is registered for this form id.",
+            "Could not determine tenant organization for this Google Ads lead.",
         )
-    organization = session.get(Organization, form.organization_id)
-    if organization is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
+
     if not service.record_webhook_receipt(
         session, provider="google", event_id=data.lead_id, organization_id=organization.id
     ):
         return {"status": "duplicate"}
 
+    fields = service.google_lead_fields(data.user_column_data)
+    if data.is_test or (not fields.get("email") and not fields.get("phone")):
+        if data.is_test:
+            fields.setdefault("name", "Google Ads Test Lead")
+            fields.setdefault("email", f"test_{data.lead_id}@googleads.test")
+            fields.setdefault("company", "Google Ads Webhook Verification")
+
     submission = service.record_submission(
         session,
         organization,
         provider="google",
-        fields=service.google_lead_fields(data.user_column_data),
+        fields=fields,
         form=form,
         provider_submission_id=data.lead_id,
         provider_form_id=data.form_id,
@@ -737,4 +950,8 @@ def google_lead_webhook(data: GoogleLeadWebhook, session: Session = Depends(get_
         source="google_lead_form",
         payload=data.model_dump(),
     )
-    return {"status": submission.status, "lead_id": submission.lead_id}
+    return {
+        "status": submission.status,
+        "lead_id": submission.lead_id,
+        "is_test": data.is_test,
+    }

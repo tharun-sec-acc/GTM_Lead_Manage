@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field as dc_field
@@ -49,7 +50,18 @@ def _normalize_bedrock_model_id(model_id: str | None, region: str | None = None)
         return "us.anthropic.claude-sonnet-4-6"
     if mid == "anthropic.claude-3-5-haiku-20241022-v1:0":
         return "us.anthropic.claude-3-haiku-20240307-v1:0"
+    # OpenAI models on bedrock-runtime require a system inference profile.
+    if mid.startswith("openai.") and not mid.startswith(("us.", "in.", "global.", "us-gov.")):
+        region_name = (region or settings.aws_region or "").lower()
+        prefix = "in" if region_name.startswith("ap-south-") else "us"
+        return f"{prefix}.{mid}"
     return mid
+
+
+def _configure_bedrock_api_key() -> None:
+    """Expose the repository's BEDROCK_API_KEY through the AWS bearer-token standard."""
+    if settings.bedrock_api_key:
+        os.environ.setdefault("AWS_BEARER_TOKEN_BEDROCK", settings.bedrock_api_key)
 
 
 def list_inference_profiles(next_token: str | None = None):
@@ -151,6 +163,7 @@ def _salvage_json(text: str) -> dict | list | None:
 
 def converse_json(instruction: str, data: dict, model_id: str | None = None, *,
                   include_usage: bool = False, max_tokens: int = 4096):
+    _configure_bedrock_api_key()
     target_model = _normalize_bedrock_model_id(model_id, settings.aws_region)
     if not settings.aws_region or not target_model:
         raise RuntimeError("AWS_REGION and BEDROCK_MODEL_ID are required.")
@@ -758,9 +771,11 @@ def resolve_generation_context(
     if product_id:
         p = db.get(Product, product_id)
         if p:
+            from app.products import build_product_knowledge
+
             ctx.product_name = p.name or ""
             ctx.product_value_proposition = p.value_proposition or ""
-            ctx.product_context = p.product_context or ""
+            ctx.product_context = build_product_knowledge(db, p)
         else:
             ctx.missing_context.append("product")
     else:

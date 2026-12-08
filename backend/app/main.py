@@ -1,15 +1,33 @@
+import logging
 import re
+import sys
 from collections import Counter
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import urlsplit
 
+import redis
 from email_validator import EmailNotValidError, validate_email
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+
+from app.tracing import (
+    configure_security_logging,
+    get_request_id,
+    get_trace_id,
+    parse_or_generate_trace_context,
+    set_trace_context,
+)
+from app.security_utils import sanitize_filename
+
+configure_security_logging()
 
 from app import apollo
 from app.database import get_db
@@ -27,6 +45,7 @@ from app.products import router as products_router
 from app.email_templates import router as templates_router
 from app.attachments import router as attachments_router
 from app.product_research import router as product_research_router
+from app.market_suggestions.routes import router as market_suggestions_router
 from app.meetings import router as meetings_router
 from app.meetings.service import meeting_service
 from app.booking.routes import router as booking_router
@@ -48,11 +67,51 @@ from app.conversations.routes import (
     router as conversations_router,
     webhook_router as conversations_webhook_router,
 )
+import time
+import uuid
+
+from app.admin.routes import router as admin_router, search_router
 from app.email_accounts_api import router as email_accounts_router
+from app.automation.routes import router as automation_router
+from app.commerce.routes import router as commerce_router
+from app.customers.routes import router as customers_router
+from app.projects.routes import router as projects_router
+from app.telephony.routes import router as telephony_router
+from app.analytics.routes import router as analytics_router
+from app.events.routes import router as events_router
+from app.deliverability.routes import router as deliverability_router
+from app.agents.routes import router as agents_router
+from app.compliance.routes import router as compliance_router, privacy_router
+from app.connectors.routes import connectors_router, public_webhook_router
+from app.signals.routes import router as signals_router
+from app.deal_rooms.routes import router as deal_rooms_router, public_router as public_deal_rooms_router
+from app.renewals.routes import router as renewals_router
+from app.prospecting.routes import router as prospecting_router
+from app.studio.routes import router as studio_router
+from app.ocr.routes import router as ocr_router
+from app.tenant_integrations.routes import router as tenant_integrations_router
 from app.auth.dependencies import get_tenant_context, TenantContext
 from app.config import settings
 
-app = FastAPI(title="Solwer GTM Lead Management & Sales Intelligence Platform")
+logger = logging.getLogger("gtmprospecting.main")
+APP_START_TIME = datetime.now(timezone.utc)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    warnings = settings.validate_environment()
+    unsafe = set(warnings) & {"jwt_secret_key", "cookie_secure", "database_url", "cors_allowed_origins"}
+    if unsafe:
+        raise RuntimeError("Unsafe production settings: " + ", ".join(sorted(unsafe)))
+    if warnings:
+        logger.warning("Startup environment checks detected warnings: %s", warnings)
+    yield
+
+
+app = FastAPI(
+    title="InsightPilots Sales Intelligence Platform",
+    lifespan=lifespan,
+)
 app.include_router(auth_router)
 app.include_router(auth_router, prefix="/api")
 app.include_router(org_router)
@@ -66,11 +125,47 @@ app.include_router(crm_router, prefix="/api")
 app.include_router(advertising_router)
 app.include_router(advertising_router, prefix="/api")
 app.include_router(advertising_public_router)
+app.include_router(advertising_public_router, prefix="/api")
 app.include_router(advertising_webhook_router)
+app.include_router(advertising_webhook_router, prefix="/api")
 app.include_router(conversations_router)
 app.include_router(conversations_router, prefix="/api")
 app.include_router(conversations_public_router)
 app.include_router(conversations_webhook_router)
+app.include_router(automation_router)
+app.include_router(automation_router, prefix="/api")
+app.include_router(commerce_router)
+app.include_router(commerce_router, prefix="/api")
+app.include_router(customers_router)
+app.include_router(customers_router, prefix="/api")
+app.include_router(projects_router)
+app.include_router(projects_router, prefix="/api")
+app.include_router(telephony_router)
+app.include_router(telephony_router, prefix="/api")
+app.include_router(analytics_router)
+app.include_router(analytics_router, prefix="/api")
+app.include_router(events_router)
+app.include_router(events_router, prefix="/api")
+app.include_router(deliverability_router)
+app.include_router(deliverability_router, prefix="/api")
+app.include_router(agents_router)
+app.include_router(agents_router, prefix="/api")
+app.include_router(compliance_router)
+app.include_router(compliance_router, prefix="/api")
+app.include_router(privacy_router)
+app.include_router(privacy_router, prefix="/api")
+app.include_router(connectors_router)
+app.include_router(connectors_router, prefix="/api")
+app.include_router(public_webhook_router)
+app.include_router(public_webhook_router, prefix="/api")
+app.include_router(signals_router)
+app.include_router(signals_router, prefix="/api")
+app.include_router(deal_rooms_router)
+app.include_router(deal_rooms_router, prefix="/api")
+app.include_router(public_deal_rooms_router)
+app.include_router(public_deal_rooms_router, prefix="/api")
+app.include_router(renewals_router)
+app.include_router(renewals_router, prefix="/api")
 app.include_router(email_accounts_router)
 app.include_router(followup_router)
 app.include_router(public_router)
@@ -78,43 +173,212 @@ app.include_router(google_router)
 app.include_router(microsoft_router)
 app.include_router(intelligence_router)
 app.include_router(products_router)
+app.include_router(products_router, prefix="/api")
 app.include_router(templates_router)
 app.include_router(attachments_router)
 app.include_router(product_research_router)
+app.include_router(market_suggestions_router)
 app.include_router(meetings_router)
 app.include_router(booking_router)
 app.include_router(booking_router, prefix="/api")
 app.include_router(zoho_router)
 app.include_router(zoho_router, prefix="/api")
 app.include_router(market_intelligence_router)
+app.include_router(admin_router)
+app.include_router(admin_router, prefix="/api")
+app.include_router(search_router)
+app.include_router(search_router, prefix="/api")
+app.include_router(prospecting_router)
+app.include_router(prospecting_router, prefix="/api")
+app.include_router(studio_router)
+app.include_router(studio_router, prefix="/api")
+app.include_router(ocr_router)
+app.include_router(ocr_router, prefix="/api")
+app.include_router(tenant_integrations_router)
+app.include_router(tenant_integrations_router, prefix="/api")
 
-cors_origins = [o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()]
+cors_origins = settings.cors_origins
+allowed_origins = frozenset(cors_origins)
+local_origin_pattern = (
+    r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$"
+    if settings.environment.lower() != "production" else None
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$",
+    allow_origin_regex=local_origin_pattern,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[
+        "X-Trace-Id", "X-Request-Id", "traceparent",
+        "X-Has-More", "X-Workspace-Companies", "X-Workspace-Domains",
+    ],
 )
+
+
+@app.middleware("http")
+async def correlation_id_and_logging_middleware(request: Request, call_next):
+    trace_info = parse_or_generate_trace_context(request.headers)
+    trace_id = trace_info["trace_id"]
+    request_id = trace_info["request_id"]
+    traceparent = trace_info["traceparent"]
+
+    request.state.trace_id = trace_id
+    request.state.request_id = request_id
+    set_trace_context(trace_id=trace_id, request_id=request_id)
+
+    t_start = time.time()
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        duration_ms = round((time.time() - t_start) * 1000, 2)
+        logger.exception(
+            'trace_id=%s request_id=%s method=%s path="%s" status=500 latency_ms=%.2f error="%s"',
+            trace_id,
+            request_id,
+            request.method,
+            getattr(request.scope.get("route"), "path", "unmatched"),
+            duration_ms,
+            exc,
+        )
+        raise
+
+    duration_ms = round((time.time() - t_start) * 1000, 2)
+    response.headers["X-Trace-Id"] = trace_id
+    response.headers["X-Request-Id"] = request_id
+    response.headers["traceparent"] = traceparent
+
+    logger.info(
+        'trace_id=%s request_id=%s method=%s path="%s" status=%d latency_ms=%.2f',
+        trace_id,
+        request_id,
+        request.method,
+        getattr(request.scope.get("route"), "path", "unmatched"),
+        response.status_code,
+        duration_ms,
+    )
+    return response
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = (
+        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+    )
+    if _is_auth_path(request.url.path):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _is_auth_path(path: str) -> bool:
+    return path.startswith(("/auth/", "/api/auth/"))
+
+
+@app.middleware("http")
+async def allow_public_form_embeds(request: Request, call_next):
+    """A website can submit an embedded lead form without sending app cookies."""
+    if not request.headers.get("origin") or not re.fullmatch(
+        r"/(?:api/)?public/forms/(?:id/)?[a-z0-9-]+/submit", request.url.path
+    ):
+        return await call_next(request)
+
+    cors_headers = {"Access-Control-Allow-Origin": "*"}
+    if request.method == "OPTIONS" and request.headers.get("access-control-request-method") == "POST":
+        return Response(
+            status_code=204,
+            headers={
+                **cors_headers,
+                "Access-Control-Allow-Methods": "POST",
+                "Access-Control-Allow-Headers": "Content-Type",
+            },
+        )
+
+    response = await call_next(request)
+    if request.method == "POST":
+        if "access-control-allow-credentials" in response.headers:
+            del response.headers["access-control-allow-credentials"]
+        response.headers.update(cors_headers)
+    return response
 
 
 @app.middleware("http")
 async def reject_cross_origin_mutations(request: Request, call_next):
     origin = request.headers.get("origin")
-    allowed_set = set(cors_origins)
     is_allowed = (
         not origin or
-        origin in allowed_set or
-        bool(re.match(r"^https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$", origin))
+        origin in allowed_origins or
+        bool(local_origin_pattern and re.match(local_origin_pattern, origin))
     )
     if (request.method not in ("GET", "HEAD", "OPTIONS") and
         not request.url.path.startswith("/public/") and
-        not request.url.path.startswith("/auth/") and
         not request.url.path.startswith("/api/public/") and
         not is_allowed):
-        return JSONResponse(status_code=403, content={"detail": "Origin not allowed."})
+        headers = {"Cache-Control": "private, no-store"} if _is_auth_path(request.url.path) else None
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Origin not allowed.", "trace_id": get_trace_id()},
+            headers=headers,
+        )
     return await call_next(request)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    trace_id = getattr(request.state, "trace_id", None) or get_trace_id()
+    request_id = getattr(request.state, "request_id", None) or get_request_id()
+    headers = dict(exc.headers or {})
+    headers["X-Trace-Id"] = trace_id
+    headers["X-Request-Id"] = request_id
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "trace_id": trace_id, "request_id": request_id},
+        headers=headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    trace_id = getattr(request.state, "trace_id", None) or get_trace_id()
+    request_id = getattr(request.state, "request_id", None) or get_request_id()
+    # Pydantic puts the original exception object in `ctx` for custom
+    # validators (e.g. ValueError from a slug check); jsonable_encoder keeps the
+    # payload serialisable so a bad request can never become a 500.
+    errors = exc.errors()
+    if _is_auth_path(request.url.path):
+        errors = [{key: value for key, value in error.items() if key not in {"input", "ctx"}} for error in errors]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": jsonable_encoder(errors),
+            "trace_id": trace_id,
+            "request_id": request_id,
+        },
+        headers={"X-Trace-Id": trace_id, "X-Request-Id": request_id},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    trace_id = getattr(request.state, "trace_id", None) or get_trace_id()
+    request_id = getattr(request.state, "request_id", None) or get_request_id()
+    logger.exception("UNHANDLED_EXCEPTION trace_id=%s request_id=%s: %s", trace_id, request_id, exc)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": (
+                "An internal error occurred. If the issue continues, share the request "
+                "reference shown in the response with support."
+            ),
+            "trace_id": trace_id,
+            "request_id": request_id,
+        },
+        headers={"X-Trace-Id": trace_id, "X-Request-Id": request_id},
+    )
 
 
 class MappingRequest(BaseModel):
@@ -134,6 +398,7 @@ class ContactCreate(BaseModel):
     name: str = Field(min_length=1, max_length=500)
     title: str | None = Field(default=None, max_length=500)
     email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=100)
     department: str | None = Field(default=None, max_length=255)
     seniority: str | None = Field(default=None, max_length=100)
     linkedin_url: str | None = Field(default=None, max_length=2048)
@@ -145,6 +410,7 @@ class ContactUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=500)
     title: str | None = Field(default=None, max_length=500)
     email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=100)
     department: str | None = Field(default=None, max_length=255)
     seniority: str | None = Field(default=None, max_length=100)
     linkedin_url: str | None = Field(default=None, max_length=2048)
@@ -171,7 +437,8 @@ def domain_matches(candidate: str | None, expected: str | None) -> bool:
 def contact_response(contact: Contact):
     return {
         "id": contact.id, "apollo_id": contact.apollo_id, "name": contact.name,
-        "title": contact.title, "email": contact.email, "department": contact.department,
+        "title": contact.title, "email": contact.email, "phone": getattr(contact, "phone", None),
+        "department": contact.department,
         "seniority": contact.seniority, "linkedin_url": contact.linkedin_url,
         "location": contact.location, "is_key_decision_maker": contact.is_key_decision_maker,
         "verification_status": contact.verification_status, "source": contact.source,
@@ -246,8 +513,85 @@ def lead_response(lead: Lead):
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    """Liveness probe: verifies that the FastAPI process is responsive."""
+    return {
+        "status": "ok",
+        "healthy": True,
+        "service": "gtmprospecting-api",
+        "environment": settings.environment,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/ready")
+@app.get("/api/ready")
+def ready(session: Session = Depends(get_db)):
+    """Readiness probe: validates database and Redis broker connections."""
+    db_ok = False
+    redis_ok = False
+    details = {}
+
+    # Check Database connection
+    try:
+        session.execute(select(1)).scalar()
+        db_ok = True
+        details["database"] = "connected"
+    except Exception as exc:
+        logger.error("Readiness check database failed: %s", exc)
+        details["database"] = "error: unavailable"
+
+    # Check Redis broker connection
+    try:
+        r = redis.Redis.from_url(settings.redis_url, socket_timeout=2.0)
+        r.ping()
+        redis_ok = True
+        details["redis"] = "connected"
+    except Exception as exc:
+        logger.error("Readiness check redis failed: %s", exc)
+        details["redis"] = "error: unavailable"
+
+    overall_ready = db_ok and redis_ok
+    status_code = 200 if overall_ready else 503
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "status": "ready" if overall_ready else "not_ready",
+            "service": "gtmprospecting-api",
+            "checks": details,
+            "version": settings.app_version,
+            "commit_sha": settings.git_commit_sha,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+
+
+@app.get("/version")
+@app.get("/api/version")
+def version():
+    """Deployment version and git commit visibility."""
+    uptime = (datetime.now(timezone.utc) - APP_START_TIME).total_seconds()
+    return {
+        "service": "gtmprospecting-api",
+        "version": settings.app_version,
+        "commit_sha": settings.git_commit_sha,
+        "build_date": settings.build_date,
+        "environment": settings.environment,
+        "uptime_seconds": round(uptime, 2),
+        "python_version": sys.version.split()[0],
+        "features": {
+            "crm_pipelines": True,
+            "commerce_cpq": True,
+            "customer_portal": True,
+            "projects": True,
+            "telephony": True,
+            "marketing_automation": True,
+            "revenue_bi": True,
+            "email_integrations": True,
+            "meetings_booking": True,
+        },
+    }
 
 
 @app.post("/batches", status_code=201)
@@ -258,11 +602,17 @@ async def upload_batch(file: UploadFile = File(...), product_id: str | None = Fo
         raise HTTPException(400, "Upload an .xlsx file.")
     if product_id:
         product = session.get(Product, product_id)
-        if product is None:
+        if product is None or not tenant_owns(product.organization_id, ctx):
             raise HTTPException(404, "Product not found.")
         if product.status != "active":
             raise HTTPException(422, "Product is archived and cannot receive imports.")
     content = await file.read(MAX_FILE_BYTES + 1)
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(
+            413,
+            f"Uploaded workbook exceeds the maximum allowed size of {MAX_FILE_BYTES // (1024 * 1024)} MB.",
+        )
+    clean_name = sanitize_filename(file.filename)
     try:
         sheets = workbook_sheets(content)
     except ValueError as exc:
@@ -271,9 +621,15 @@ async def upload_batch(file: UploadFile = File(...), product_id: str | None = Fo
     active = sheets.get(active_name) if active_name else None
     active = active or next((sheet for sheet in sheets.values() if sheet["headers"]), None)
     headers = active["headers"] if active else []
-    batch = Batch(filename=file.filename[:255], content=content, headers=headers,
-                  sheet_headers={name: sheet["headers"] for name, sheet in sheets.items()}, status="draft",
-                  product_id=product_id, organization_id=ctx.org_id)
+    batch = Batch(
+        filename=clean_name[:255],
+        content=content,
+        headers=headers,
+        sheet_headers={name: sheet["headers"] for name, sheet in sheets.items()},
+        status="draft",
+        product_id=product_id,
+        organization_id=ctx.org_id,
+    )
     session.add(batch)
     session.commit()
     return {"id": batch.id, "headers": headers,
@@ -372,13 +728,49 @@ def preview_batch(batch_id: str,
 
 @app.get("/leads")
 def leads(
+    response: Response,
+    search: str = Query(default="", max_length=200),
+    domain_status: Literal["all", "with-domain", "missing-domain", "missing-email"] = "all",
+    exclude_product_id: str | None = None,
+    limit: int = Query(default=1000, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    include_totals: bool = False,
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    query = select(Lead).where(
-        tenant_scope_clause(Lead, ctx)
-    ).order_by(Lead.created_at.desc()).limit(1000)
-    return [lead_response(lead) for lead in session.scalars(query).all()]
+    scope = tenant_scope_clause(Lead, ctx)
+    has_domain = (Lead.domain.is_not(None)) & (Lead.domain != "")
+    query = select(Lead).where(scope)
+    if exclude_product_id:
+        product = session.get(Product, exclude_product_id)
+        if not product or not tenant_owns(product.organization_id, ctx):
+            raise HTTPException(404, "Product not found.")
+        query = query.where(~select(ProductLead.id).where(
+            ProductLead.product_id == product.id, ProductLead.lead_id == Lead.id,
+        ).exists())
+    for term in search.lower().split():
+        query = query.where(or_(
+            func.lower(Lead.company_name).contains(term, autoescape=True),
+            func.lower(Lead.domain).contains(term, autoescape=True),
+            func.lower(Lead.industry).contains(term, autoescape=True),
+            func.lower(Lead.location).contains(term, autoescape=True),
+        ))
+    if domain_status == "with-domain":
+        query = query.where(has_domain)
+    elif domain_status == "missing-domain":
+        query = query.where(or_(Lead.domain.is_(None), Lead.domain == ""))
+    elif domain_status == "missing-email":
+        query = query.where(or_(Lead.email.is_(None), Lead.email == ""))
+
+    if include_totals:
+        total, domains = session.execute(select(
+            func.count(Lead.id), func.count(Lead.id).filter(has_domain),
+        ).where(scope)).one()
+        response.headers["X-Workspace-Companies"] = str(total)
+        response.headers["X-Workspace-Domains"] = str(domains)
+    results = session.scalars(query.order_by(Lead.created_at.desc(), Lead.id).offset(offset).limit(limit + 1)).all()
+    response.headers["X-Has-More"] = str(len(results) > limit).lower()
+    return [lead_response(lead) for lead in results[:limit]]
 
 
 def utc_timestamp(value: datetime) -> datetime:
@@ -529,6 +921,7 @@ def lead_profile(lead_id: str, limit: int = Query(default=200, ge=1, le=500),
     timeline.sort(key=lambda item: utc_timestamp(item["occurred_at"]), reverse=True)
     return {
         "lead": lead_response(lead),
+        "market_suggestions": (lead.extra or {}).get("market_suggestions", []),
         "overview": {
             "contact_count": contact_count,
             "email_count": len(messages),
@@ -804,7 +1197,7 @@ def create_contact(
     contact = Contact(
         organization_id=ctx.org_id,
         lead_id=lead_id, apollo_id=None, name=data.name.strip(), title=data.title,
-        email=validate_contact_email(data.email), department=data.department, seniority=data.seniority,
+        email=validate_contact_email(data.email), phone=data.phone, department=data.department, seniority=data.seniority,
         linkedin_url=data.linkedin_url, location=data.location,
         is_key_decision_maker=data.is_key_decision_maker, source="Manual",
         verification_status="unverified", retrieved_at=now(), updated_at=now(),

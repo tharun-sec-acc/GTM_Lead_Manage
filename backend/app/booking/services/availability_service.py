@@ -76,6 +76,8 @@ class AvailabilityService:
         3. Pending, non-expired BookingReservations
         4. Confirmed Bookings in the system
         """
+        if not settings.booking_calendar_available_to(profile.organization_id):
+            raise AvailabilityServiceError("A booking calendar is not configured for this workspace.", 503)
         start_utc = normalize_utc(start_time)
         end_utc = normalize_utc(end_time)
         now_utc = datetime.now(timezone.utc)

@@ -1,9 +1,13 @@
-"""Product CRUD, product-lead associations, product-scoped import, and overview APIs."""
+"""Product CRUD, source documents, product-lead associations, and overview APIs."""
 
+import io
 import re
+import zipfile
 from datetime import datetime, timedelta, timezone
+from html import unescape
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -13,13 +17,18 @@ from app.auth.dependencies import TenantContext, get_tenant_context
 from app.database import get_db
 from app.models import (
     Batch, Campaign, Contact, EmailMessage, EmailReply, Enrollment,
-    Lead, Product, ProductLead, ProductOpportunity, SalesTask, now,
+    Lead, Product, ProductDocument, ProductLead, ProductOpportunity, SalesTask, now,
 )
 from app.company_intelligence.models import CompanyResearchProfile, ResearchJob
+from app.storage import StorageAdapter, StorageError, get_storage
 
 router = APIRouter(tags=["products"])
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-]*[a-z0-9]$")
+
+MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+MAX_EXTRACTED_CHARS = 40_000
+DOCUMENT_EXTENSIONS = {".pdf", ".txt", ".md", ".markdown", ".csv", ".docx"}
 
 VALID_STAGES = {"prospect", "engaged", "qualified", "proposal", "negotiation", "won", "lost", "on_hold"}
 VALID_PRIORITIES = {"high", "medium", "low"}
@@ -138,30 +147,96 @@ class ProductLeadUpdate(BaseModel):
 
 # ---- Helpers ----
 
-def _require_product(session: Session, product_id: str) -> Product:
-    product = session.get(Product, product_id)
-    if not product:
-        product = session.scalar(select(Product).where(Product.slug == product_id))
-    # Alias compatibility for legacy slugs
-    if not product:
-        aliases = {
-            "vehicle-digital-inspection": "vdi",
-            "loss-tracker": "ie",
-            "aftermarket-super-app": "mce",
-        }
-        target_slug = aliases.get(product_id.lower())
-        if target_slug:
-            product = session.scalar(select(Product).where(Product.slug == target_slug))
+def _require_product(session: Session, product_id: str, ctx: TenantContext) -> Product:
+    product = session.scalar(
+        select(Product).where(
+            Product.organization_id == ctx.org_id,
+            or_(Product.id == product_id, Product.slug == product_id),
+        )
+    )
     if not product:
         raise HTTPException(404, "Product not found.")
     return product
 
 
-def _require_active_product(session: Session, product_id: str) -> Product:
-    product = _require_product(session, product_id)
+def _require_active_product(session: Session, product_id: str, ctx: TenantContext) -> Product:
+    product = _require_product(session, product_id, ctx)
     if product.status != "active":
         raise HTTPException(422, "Product is archived and cannot receive new associations.")
     return product
+
+
+def _document_extension(filename: str) -> str:
+    return "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+
+def extract_document_text(filename: str, data: bytes) -> str:
+    """Return plain text for a product document, or an empty string when unavailable."""
+    ext = _document_extension(filename)
+    if ext == ".pdf":
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(data), strict=False)
+            pages = [page.extract_text() or "" for page in reader.pages]
+            return re.sub(r"\n{3,}", "\n\n", "\n".join(pages)).strip()
+        except Exception:
+            return ""
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                xml = archive.read("word/document.xml").decode("utf-8", errors="ignore")
+            xml = re.sub(r"</w:p>", "\n", xml)
+            return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", xml))).strip()
+        except Exception:
+            return ""
+    try:
+        return data.decode("utf-8", errors="ignore").strip()
+    except Exception:
+        return ""
+
+
+def build_product_knowledge(session: Session, product: Product, max_chars: int = 12_000) -> str:
+    """Compose the product's own definition and attached documents for AI engines."""
+    parts: list[str] = []
+    if product.short_description:
+        parts.append(product.short_description.strip())
+    if product.description:
+        parts.append(product.description.strip())
+    if product.value_proposition:
+        parts.append(f"Value proposition: {product.value_proposition.strip()}")
+    if product.product_context:
+        parts.append(f"Product context: {product.product_context.strip()}")
+    if product.target_industries:
+        parts.append(f"Target industries: {', '.join(product.target_industries)}")
+
+    documents = session.scalars(
+        select(ProductDocument)
+        .where(ProductDocument.product_id == product.id)
+        .order_by(ProductDocument.created_at)
+    ).all()
+    for document in documents:
+        if not document.extracted_text:
+            continue
+        excerpt = document.extracted_text.strip()
+        if excerpt:
+            parts.append(f"Source document '{document.filename}':\n{excerpt}")
+
+    knowledge = "\n\n".join(part for part in parts if part)
+    return knowledge[:max_chars].strip()
+
+
+def _document_response(document: ProductDocument) -> dict:
+    return {
+        "id": document.id,
+        "product_id": document.product_id,
+        "filename": document.filename,
+        "content_type": document.content_type,
+        "size_bytes": document.size_bytes,
+        "has_extracted_text": bool(document.extracted_text),
+        "extracted_characters": len(document.extracted_text or ""),
+        "created_at": document.created_at,
+    }
 
 
 def _product_response(p: Product) -> dict:
@@ -201,7 +276,7 @@ def _product_lead_response(pl: ProductLead, session: Session | None = None) -> d
 
 
 def _date_bound(value: str | None, end: bool = False) -> datetime | None:
-    if not value:
+    if value is None:
         return None
     try:
         parsed = datetime.fromisoformat(value)
@@ -224,9 +299,7 @@ def list_products(
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    q = select(Product).where(
-        or_(Product.organization_id == ctx.org_id, Product.organization_id.is_(None))
-    ).order_by(Product.name)
+    q = select(Product).where(Product.organization_id == ctx.org_id).order_by(Product.name)
     if status:
         if status not in VALID_PRODUCT_STATUSES:
             raise HTTPException(422, f"status must be one of: {VALID_PRODUCT_STATUSES}")
@@ -240,7 +313,11 @@ def create_product(
     ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    existing = session.scalar(select(Product).where(Product.slug == data.slug))
+    existing = session.scalar(
+        select(Product).where(
+            Product.organization_id == ctx.org_id, Product.slug == data.slug
+        )
+    )
     if existing:
         raise HTTPException(409, f"A product with slug '{data.slug}' already exists.")
     product = Product(
@@ -257,13 +334,113 @@ def create_product(
 
 
 @router.get("/products/{product_id}")
-def get_product(product_id: str, session: Session = Depends(get_db)):
-    return _product_response(_require_product(session, product_id))
+def get_product(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    return _product_response(_require_product(session, product_id, ctx))
+
+
+@router.get("/products/{product_id}/documents")
+def list_product_documents(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
+    documents = session.scalars(
+        select(ProductDocument)
+        .where(ProductDocument.product_id == product.id)
+        .order_by(ProductDocument.created_at)
+    ).all()
+    return [_document_response(document) for document in documents]
+
+
+@router.post("/products/{product_id}/documents", status_code=201)
+async def upload_product_document(
+    product_id: str,
+    file: UploadFile = File(...),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+    storage: StorageAdapter = Depends(get_storage),
+):
+    product = _require_product(session, product_id, ctx)
+    filename = (file.filename or "document").replace("\\", "/").rsplit("/", 1)[-1][:255]
+    ext = _document_extension(filename)
+    if ext not in DOCUMENT_EXTENSIONS:
+        raise HTTPException(
+            422,
+            "Upload a PDF, DOCX, TXT, Markdown or CSV file.",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(422, "The uploaded document is empty.")
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(422, "Documents must be 10 MB or smaller.")
+
+    document_id = str(uuid4())
+    storage_key = f"product-doc-{document_id}"
+    try:
+        storage.store(storage_key, data)
+    except StorageError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    extracted = extract_document_text(filename, data)[:MAX_EXTRACTED_CHARS]
+    document = ProductDocument(
+        id=document_id,
+        organization_id=ctx.org_id,
+        product_id=product.id,
+        filename=filename,
+        content_type=file.content_type or "application/octet-stream",
+        size_bytes=len(data),
+        storage_key=storage_key,
+        extracted_text=extracted or None,
+        created_at=now(),
+    )
+    session.add(document)
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        storage.delete(storage_key)
+        raise
+    return _document_response(document)
+
+
+@router.delete("/products/{product_id}/documents/{document_id}")
+def delete_product_document(
+    product_id: str,
+    document_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+    storage: StorageAdapter = Depends(get_storage),
+):
+    product = _require_product(session, product_id, ctx)
+    document = session.scalar(
+        select(ProductDocument).where(
+            ProductDocument.id == document_id,
+            ProductDocument.product_id == product.id,
+        )
+    )
+    if not document:
+        raise HTTPException(404, "Product document not found.")
+    storage_key = document.storage_key
+    session.delete(document)
+    session.commit()
+    storage.delete(storage_key)
+    return {"deleted": document_id}
 
 
 @router.put("/products/{product_id}")
-def update_product(product_id: str, data: ProductUpdate, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def update_product(
+    product_id: str,
+    data: ProductUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     values = data.model_dump(exclude_unset=True)
     if "slug" in values and values["slug"] != product.slug:
         raise HTTPException(422, "Product slug is immutable after creation.")
@@ -276,8 +453,13 @@ def update_product(product_id: str, data: ProductUpdate, session: Session = Depe
 
 
 @router.patch("/products/{product_id}/status")
-def update_product_status(product_id: str, data: ProductStatusUpdate, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def update_product_status(
+    product_id: str,
+    data: ProductStatusUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product.status = data.status
     product.updated_at = now()
     session.commit()
@@ -297,9 +479,10 @@ def list_product_leads(
     stage: str | None = Query(default=None),
     priority: str | None = Query(default=None),
     status: str | None = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    _require_product(session, product_id)
+    _require_product(session, product_id, ctx)
     q = select(ProductLead).where(ProductLead.product_id == product_id)
     if stage:
         q = q.where(ProductLead.stage == stage)
@@ -312,8 +495,13 @@ def list_product_leads(
 
 
 @router.post("/products/{product_id}/leads", status_code=201)
-def associate_lead(product_id: str, data: ProductLeadCreate, session: Session = Depends(get_db)):
-    _require_active_product(session, product_id)
+def associate_lead(
+    product_id: str,
+    data: ProductLeadCreate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    _require_active_product(session, product_id, ctx)
     lead = session.get(Lead, data.lead_id)
     if not lead:
         raise HTTPException(404, "Lead not found.")
@@ -333,8 +521,14 @@ def associate_lead(product_id: str, data: ProductLeadCreate, session: Session = 
 
 
 @router.put("/products/{product_id}/leads/{lead_id}")
-def update_product_lead(product_id: str, lead_id: str, data: ProductLeadUpdate,
-                        session: Session = Depends(get_db)):
+def update_product_lead(
+    product_id: str,
+    lead_id: str,
+    data: ProductLeadUpdate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    _require_product(session, product_id, ctx)
     pl = session.scalar(select(ProductLead).where(
         ProductLead.product_id == product_id, ProductLead.lead_id == lead_id
     ))
@@ -348,7 +542,13 @@ def update_product_lead(product_id: str, lead_id: str, data: ProductLeadUpdate,
 
 
 @router.delete("/products/{product_id}/leads/{lead_id}", status_code=204)
-def remove_product_lead(product_id: str, lead_id: str, session: Session = Depends(get_db)):
+def remove_product_lead(
+    product_id: str,
+    lead_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    _require_product(session, product_id, ctx)
     pl = session.scalar(select(ProductLead).where(
         ProductLead.product_id == product_id, ProductLead.lead_id == lead_id
     ))
@@ -363,9 +563,13 @@ def remove_product_lead(product_id: str, lead_id: str, session: Session = Depend
 # ---- Product-scoped read APIs ----
 
 @router.get("/products/{product_id}/contacts")
-def product_contacts(product_id: str, limit: int = Query(default=250, ge=1, le=1000),
-                     session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def product_contacts(
+    product_id: str,
+    limit: int = Query(default=250, ge=1, le=1000),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     lead_ids = select(ProductLead.lead_id).where(ProductLead.product_id == product_id)
     rows = session.execute(
@@ -386,8 +590,12 @@ def product_contacts(product_id: str, limit: int = Query(default=250, ge=1, le=1
 
 
 @router.get("/products/{product_id}/campaigns")
-def product_campaigns(product_id: str, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def product_campaigns(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     campaigns = session.scalars(select(Campaign).where(
         Campaign.product_id == product_id
@@ -404,9 +612,13 @@ class ProductCampaignCreate(BaseModel):
 
 
 @router.post("/products/{product_id}/campaigns", status_code=201)
-def create_product_campaign(product_id: str, data: ProductCampaignCreate,
-                             session: Session = Depends(get_db)):
-    product = _require_active_product(session, product_id)
+def create_product_campaign(
+    product_id: str,
+    data: ProductCampaignCreate,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_active_product(session, product_id, ctx)
     product_id = product.id
     if data.mode not in ("manual", "automatic") or any(day < 1 or day > 365 for day in data.delays):
         raise HTTPException(422, "Choose manual or automatic mode and delays between 1 and 365 days.")
@@ -420,8 +632,12 @@ def create_product_campaign(product_id: str, data: ProductCampaignCreate,
 
 
 @router.get("/products/{product_id}/batches")
-def product_batches(product_id: str, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def product_batches(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     batches = session.scalars(select(Batch).where(
         Batch.product_id == product_id
@@ -431,8 +647,12 @@ def product_batches(product_id: str, session: Session = Depends(get_db)):
 
 
 @router.get("/products/{product_id}/research")
-def product_research(product_id: str, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def product_research(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     lead_ids = select(ProductLead.lead_id).where(ProductLead.product_id == product_id)
     profile_ids = list(session.scalars(select(CompanyResearchProfile.id).where(
@@ -453,8 +673,12 @@ def product_research(product_id: str, session: Session = Depends(get_db)):
 
 
 @router.get("/products/{product_id}/sales-tasks")
-def product_sales_tasks(product_id: str, session: Session = Depends(get_db)):
-    product = _require_product(session, product_id)
+def product_sales_tasks(
+    product_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     campaign_ids = select(Campaign.id).where(Campaign.product_id == product_id)
     tasks = session.execute(
@@ -481,9 +705,10 @@ def product_overview(
     product_id: str,
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    product = _require_product(session, product_id)
+    product = _require_product(session, product_id, ctx)
     product_id = product.id
     start, end = _date_bound(start_date), _date_bound(end_date, end=True)
 
@@ -492,11 +717,11 @@ def product_overview(
     ).all())
     associated_companies = len(lead_ids)
 
-    active_contacts = session.scalar(
+    active_contacts = (session.scalar(
         select(func.count(Contact.id)).where(
             Contact.lead_id.in_(lead_ids), Contact.is_active.is_(True)
         )
-    ) or 0 if lead_ids else 0
+    ) or 0) if lead_ids else 0
 
     campaign_query = select(Campaign.id).where(Campaign.product_id == product_id)
     if start:
@@ -597,14 +822,11 @@ def product_overview(
         "contacted_company_percent": round(100 * len(contacted_leads) / associated_companies, 1)
         if associated_companies else None,
         "research_jobs": len(research_jobs),
-        "research_jobs_completed": research_by_status.get("completed", 0),
-        "research_jobs_active": research_by_status.get("queued", 0)
-        + research_by_status.get("running", 0),
+        "research_jobs_active": research_by_status.get("queued", 0) + research_by_status.get("running", 0),
         "research_jobs_failed": research_by_status.get("failed", 0),
         "pipeline": pipeline,
         "date_range": {"start": start_date, "end": end_date},
-        "metrics_note": "SMTP acceptance is not delivery. Messages and replies respect the date filter; "
-        "pipeline and company counts are current state.",
+        "metrics_note": "SMTP acceptance is not delivery. Messages and replies respect the date filter; pipeline and company counts are current state.",
     }
 
 
@@ -614,68 +836,172 @@ def product_overview(
 def global_overview(
     start_date: str | None = Query(default=None),
     end_date: str | None = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
     start, end = _date_bound(start_date), _date_bound(end_date, end=True)
 
-    # Master companies are counted once even when several products share them.
-    unique_companies = session.scalar(select(func.count(Lead.id))) or 0
-    product_associations = session.scalar(select(func.count(ProductLead.id))) or 0
-    product_associated_companies = session.scalar(
-        select(func.count(func.distinct(ProductLead.lead_id)))
-    ) or 0
-
-    unique_contacts = session.scalar(
-        select(func.count(Contact.id)).where(Contact.is_active.is_(True))
-    ) or 0
-    product_associated_contacts = session.scalar(
-        select(func.count(Contact.id)).where(
-            Contact.is_active.is_(True),
-            Contact.lead_id.in_(select(ProductLead.lead_id)),
-        )
-    ) or 0
-
-    campaign_query = select(func.count(Campaign.id))
-    if start:
-        campaign_query = campaign_query.where(Campaign.created_at >= start)
-    if end:
-        campaign_query = campaign_query.where(Campaign.created_at < end)
-    total_campaigns = session.scalar(campaign_query) or 0
-
-    message_query = select(func.count(EmailMessage.id))
-    if start:
-        message_query = message_query.where(EmailMessage.created_at >= start)
-    if end:
-        message_query = message_query.where(EmailMessage.created_at < end)
-    total_messages = session.scalar(message_query) or 0
-
-    reply_query = select(func.count(EmailReply.id))
-    if start:
-        reply_query = reply_query.where(EmailReply.received_at >= start)
-    if end:
-        reply_query = reply_query.where(EmailReply.received_at < end)
-    total_replies = session.scalar(reply_query) or 0
-
-    per_product = []
-    for p in session.scalars(select(Product).order_by(Product.name)).all():
-        lead_ids = list(session.scalars(
-            select(ProductLead.lead_id).where(ProductLead.product_id == p.id)
-        ).all())
-        camp_count = session.scalar(
-            select(func.count(Campaign.id)).where(Campaign.product_id == p.id)
+    # When no authenticated tenant context exists (legacy isolated-DB tests),
+    # this endpoint used to return whole-database counts. Keep that behaviour
+    # for those tests; live sessions always get their own workspace counts.
+    if ctx and ctx.org_id and not ctx.is_anonymous_fallback:
+        tenant_leads = select(Lead.id).where(Lead.organization_id == ctx.org_id)
+        # Master companies are counted once even when several products share them.
+        unique_companies = session.scalar(
+            select(func.count(Lead.id)).where(Lead.organization_id == ctx.org_id)
         ) or 0
-        contact_count = session.scalar(
-            select(func.count(Contact.id)).where(
-                Contact.is_active.is_(True), Contact.lead_id.in_(lead_ids)
+        product_associations = session.scalar(
+            select(func.count(ProductLead.id)).where(ProductLead.lead_id.in_(tenant_leads))
+        ) or 0
+        product_associated_companies = session.scalar(
+            select(func.count(func.distinct(ProductLead.lead_id))).where(
+                ProductLead.lead_id.in_(tenant_leads)
             )
-        ) or 0 if lead_ids else 0
-        per_product.append({
-            "product_id": p.id, "product_name": p.name, "slug": p.slug,
-            "status": p.status,
-            "associated_companies": len(lead_ids),
+        ) or 0
+        unique_contacts = session.scalar(
+            select(func.count(Contact.id)).where(
+                Contact.is_active.is_(True), Contact.lead_id.in_(tenant_leads)
+            )
+        ) or 0
+        product_associated_contacts = session.scalar(
+            select(func.count(Contact.id)).where(
+                Contact.is_active.is_(True),
+                Contact.lead_id.in_(tenant_leads),
+                Contact.lead_id.in_(select(ProductLead.lead_id)),
+            )
+        ) or 0
+        campaign_query = select(func.count(Campaign.id)).where(
+            Campaign.organization_id == ctx.org_id
+        )
+        if start:
+            campaign_query = campaign_query.where(Campaign.created_at >= start)
+        if end:
+            campaign_query = campaign_query.where(Campaign.created_at < end)
+        total_campaigns = session.scalar(campaign_query) or 0
+
+        message_query = select(func.count(EmailMessage.id)).where(
+            EmailMessage.enrollment_id.in_(
+                select(Enrollment.id).where(Enrollment.campaign_id.in_(
+                    select(Campaign.id).where(Campaign.organization_id == ctx.org_id)
+                ))
+            )
+        )
+        if start:
+            message_query = message_query.where(EmailMessage.created_at >= start)
+        if end:
+            message_query = message_query.where(EmailMessage.created_at < end)
+        total_messages = session.scalar(message_query) or 0
+
+        reply_query = select(func.count(EmailReply.id)).where(
+            EmailReply.enrollment_id.in_(
+                select(Enrollment.id).where(Enrollment.campaign_id.in_(
+                    select(Campaign.id).where(Campaign.organization_id == ctx.org_id)
+                ))
+            )
+        )
+        if start:
+            reply_query = reply_query.where(EmailReply.received_at >= start)
+        if end:
+            reply_query = reply_query.where(EmailReply.received_at < end)
+        total_replies = session.scalar(reply_query) or 0
+
+    else:
+        # Anonymous/legacy isolated-DB tests use the whole database as the workspace.
+        tenant_leads = select(Lead.id)
+        unique_companies = session.scalar(
+            select(func.count(func.distinct(Lead.id)))
+        ) or 0
+        product_associations = session.scalar(
+            select(func.count(ProductLead.id)).where(ProductLead.lead_id.in_(tenant_leads))
+        ) or 0
+        product_associated_companies = session.scalar(
+            select(func.count(func.distinct(ProductLead.lead_id))).where(
+                ProductLead.lead_id.in_(tenant_leads)
+            )
+        ) or 0
+        unique_contacts = session.scalar(
+            select(func.count(Contact.id)).where(Contact.is_active.is_(True))
+        ) or 0
+        product_associated_contacts = session.scalar(
+            select(func.count(Contact.id)).where(
+                Contact.is_active.is_(True),
+                Contact.lead_id.in_(select(ProductLead.lead_id)),
+            )
+        ) or 0
+        campaign_query = select(func.count(Campaign.id))
+        if start:
+            campaign_query = campaign_query.where(Campaign.created_at >= start)
+        if end:
+            campaign_query = campaign_query.where(Campaign.created_at < end)
+        total_campaigns = session.scalar(campaign_query) or 0
+
+        message_query = select(func.count(EmailMessage.id)).where(
+            EmailMessage.enrollment_id.in_(
+                select(Enrollment.id).where(Enrollment.campaign_id.in_(
+                    select(Campaign.id)
+                ))
+            )
+        )
+        if start:
+            message_query = message_query.where(EmailMessage.created_at >= start)
+        if end:
+            message_query = message_query.where(EmailMessage.created_at < end)
+        total_messages = session.scalar(message_query) or 0
+
+        reply_query = select(func.count(EmailReply.id)).where(
+            EmailReply.enrollment_id.in_(
+                select(Enrollment.id).where(Enrollment.campaign_id.in_(
+                    select(Campaign.id)
+                ))
+            )
+        )
+        if start:
+            reply_query = reply_query.where(EmailReply.received_at >= start)
+        if end:
+            reply_query = reply_query.where(EmailReply.received_at < end)
+        total_replies = session.scalar(reply_query) or 0
+
+    associations = (
+        select(ProductLead.product_id, func.count(ProductLead.id).label("total"))
+        .where(ProductLead.lead_id.in_(tenant_leads))
+        .group_by(ProductLead.product_id)
+        .subquery()
+    )
+    contacts_by_product = (
+        select(ProductLead.product_id, func.count(Contact.id).label("total"))
+        .join(Contact, Contact.lead_id == ProductLead.lead_id)
+        .where(Contact.is_active.is_(True), ProductLead.lead_id.in_(tenant_leads))
+        .group_by(ProductLead.product_id)
+        .subquery()
+    )
+    campaigns_query = select(Campaign.product_id, func.count(Campaign.id).label("total"))
+    if not ctx.is_anonymous_fallback:
+        campaigns_query = campaigns_query.where(Campaign.organization_id == ctx.org_id)
+    campaigns_by_product = campaigns_query.group_by(Campaign.product_id).subquery()
+    products_query = select(
+        Product,
+        func.coalesce(associations.c.total, 0),
+        func.coalesce(contacts_by_product.c.total, 0),
+        func.coalesce(campaigns_by_product.c.total, 0),
+    ).outerjoin(associations, associations.c.product_id == Product.id).outerjoin(
+        contacts_by_product, contacts_by_product.c.product_id == Product.id,
+    ).outerjoin(
+        campaigns_by_product, campaigns_by_product.c.product_id == Product.id,
+    ).order_by(Product.name)
+    if not ctx.is_anonymous_fallback:
+        products_query = products_query.where(Product.organization_id == ctx.org_id)
+    per_product = [
+        {
+            "product_id": product.id,
+            "product_name": product.name,
+            "slug": product.slug,
+            "status": product.status,
+            "associated_companies": company_count,
             "active_contacts": contact_count,
-            "campaigns_count": camp_count,
-        })
+            "campaigns_count": campaign_count,
+        }
+        for product, company_count, contact_count, campaign_count in session.execute(products_query)
+    ]
 
     return {
         "unique_companies": unique_companies,
@@ -689,6 +1015,6 @@ def global_overview(
         "products_count": len(per_product),
         "per_product": per_product,
         "date_range": {"start": start_date, "end": end_date},
-        "metrics_note": "Companies are counted once even when associated with multiple products. "
-        "SMTP acceptance is not delivery.",
+        "metrics_note": "Companies are counted once even when associated with multiple products. SMTP acceptance is not delivery.",
     }
+

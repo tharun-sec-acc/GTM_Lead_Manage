@@ -1,0 +1,1 @@
+"""Smart Document OCR package."""

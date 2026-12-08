@@ -12,4 +12,23 @@ coverage/
 frontend/test-results/
 frontend/playwright-report/
 backend/attachments/
-    
+backups/
+*.dump
+*.sha256
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+credentials.json
+client_secret*.json
+
+# Local runtime and setup artifacts
+.venv_new/
+venv
+frontend/.tools/
+backend/.venv-install*.log
+/session files/

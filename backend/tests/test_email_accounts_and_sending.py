@@ -183,20 +183,13 @@ def test_oauth_campaign_dispatch(email_system, monkeypatch):
         "sync_inbox",
         lambda self, session, max_messages=25: {"synced_count": 0, "matched_replies": 0},
     )
-    monkeypatch.setattr(
-        GmailAPIProvider,
-        "send_email",
-        lambda self, session, recipient, subject, body_html, **kwargs: {
-            "provider": "google",
-            "message_id": "oauth-msg-999",
-            "from_email": "alice@alpha.com",
-            "to_email": recipient,
-        },
-    )
+    sent = []
+    monkeypatch.setattr(GmailAPIProvider, "send_mime", lambda self, session, message: sent.append(message))
 
     # Enable mail sending and wire SessionLocal
     from app.config import settings
     monkeypatch.setattr(settings, "mail_send_enabled", True)
+    monkeypatch.setattr(settings, "public_base_url", "https://outreach.example.com")
     monkeypatch.setattr("app.mailer.SessionLocal", factory)
 
     with factory.begin() as session:
@@ -225,6 +218,10 @@ def test_oauth_campaign_dispatch(email_system, monkeypatch):
 
     # Run dispatch
     send_claimed("msg-claim-1")
+    assert len(sent) == 1
+    assert b"From: alice@alpha.com" in sent[0]
+    assert b"Message-ID: <msg-claim-1@alpha.com>" in sent[0]
+    assert b"List-Unsubscribe:" in sent[0]
 
     with factory() as session:
         msg = session.get(EmailMessage, "msg-claim-1")

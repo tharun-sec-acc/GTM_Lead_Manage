@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '0022_advertising_lead_capture'
-down_revision = '0021_crm_pipeline_and_opportunities'
+down_revision = '0021_crm_pipeline_ops'
 branch_labels = None
 depends_on = None
 
