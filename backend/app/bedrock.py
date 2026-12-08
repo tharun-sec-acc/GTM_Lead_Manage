@@ -55,6 +55,14 @@ def _normalize_bedrock_model_id(model_id: str | None, region: str | None = None)
         region_name = (region or settings.aws_region or "").lower()
         prefix = "in" if region_name.startswith("ap-south-") else "us"
         return f"{prefix}.{mid}"
+    # Amazon Nova models on bedrock-runtime use regional inference profiles when invoked cross-region.
+    if mid.startswith("amazon.nova-") and not mid.startswith(("us.", "eu.", "apac.", "global.")):
+        region_name = (region or settings.aws_region or "").lower()
+        if region_name.startswith("ap-"):
+            return f"apac.{mid}"
+        if region_name.startswith("eu-"):
+            return f"eu.{mid}"
+        return f"us.{mid}"
     return mid
 
 

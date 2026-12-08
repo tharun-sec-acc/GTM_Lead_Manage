@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
     bedrock_api_key: str = ""
-    bedrock_model_id: str = ""
+    bedrock_model_id: str = "amazon.nova-micro-v1:0"
     market_suggestions_model: str = "qwen2.5:3b-instruct"
     market_suggestions_ollama_url: str = "http://127.0.0.1:11434"
     market_suggestions_user_agent: str = ""
