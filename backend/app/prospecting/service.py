@@ -329,6 +329,89 @@ def _gleif_address(addr: dict[str, Any] | None) -> str | None:
     return combined or None
 
 
+_EDGAR_FTS = "https://efts.sec.gov/LATEST/search-index"
+_EDGAR_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik}.json"
+_EDGAR_UA = "GTMProspecting/1.0 (public company research; contact: admin@localhost)"
+
+
+def _edgar_headers() -> dict[str, str]:
+    # SEC fair-access policy requires a descriptive User-Agent with contact info.
+    ua = (getattr(settings, "sec_edgar_user_agent", "") or "").strip() or _EDGAR_UA
+    return {"User-Agent": ua, "Accept-Encoding": "gzip, deflate"}
+
+
+def search_sec_edgar_entities(req) -> list:
+    """Search SEC EDGAR full-text index, then hydrate top hits via submissions API.
+
+    EDGAR is free public data (no API key). Results are SEC registrants — they
+    contain no contact people and no revenue estimates, so callers must not
+    treat them as enriched prospects.
+    """
+    from app.prospecting.schemas import EdgarEntityLead
+
+    try:
+        with httpx.Client(timeout=20, headers=_edgar_headers()) as client:
+            resp = client.get(_EDGAR_FTS, params={"q": f'"{req.query.strip()}"'})
+    except httpx.HTTPError as exc:
+        logger.warning("SEC EDGAR search failed: %s", exc)
+        raise ValueError("SEC EDGAR could not be reached. Try again in a moment.") from exc
+
+    if resp.status_code != 200:
+        raise ValueError(f"SEC EDGAR search request failed ({resp.status_code}).")
+
+    hits = ((resp.json().get("hits") or {}).get("hits")) or []
+    # Collect unique CIKs in hit order, capped by the requested limit.
+    ciks: list[str] = []
+    for hit in hits:
+        for cik in ((hit.get("_source") or {}).get("ciks") or []):
+            cik = str(cik).zfill(10)
+            if cik not in ciks:
+                ciks.append(cik)
+            if len(ciks) >= req.limit:
+                break
+        if len(ciks) >= req.limit:
+            break
+    if not ciks:
+        return []
+
+    results: list[EdgarEntityLead] = []
+    try:
+        with httpx.Client(timeout=20, headers=_edgar_headers()) as client:
+            for cik in ciks:
+                sub = client.get(_EDGAR_SUBMISSIONS.format(cik=cik))
+                if sub.status_code != 200:
+                    continue
+                data = sub.json()
+                name = (data.get("name") or "").strip()
+                if not name:
+                    continue
+                former = [
+                    f.get("name")
+                    for f in (data.get("formerNames") or [])
+                    if isinstance(f, dict) and f.get("name")
+                ]
+                results.append(
+                    EdgarEntityLead(
+                        cik=str(data.get("cik") or int(cik)),
+                        name=name,
+                        tickers=[str(t) for t in (data.get("tickers") or []) if t],
+                        exchanges=[str(e) for e in (data.get("exchanges") or []) if e],
+                        sic=str(data.get("sic")) if data.get("sic") else None,
+                        sic_description=data.get("sicDescription") or None,
+                        state_of_incorporation=data.get("stateOfIncorporation") or None,
+                        fiscal_year_end=data.get("fiscalYearEnd") or None,
+                        entity_type=data.get("entityType") or None,
+                        former_names=former[:5],
+                        source_url=f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=&dateb=&owner=include&count=10",
+                    )
+                )
+    except httpx.HTTPError as exc:
+        logger.warning("SEC EDGAR submissions fetch failed: %s", exc)
+        raise ValueError("SEC EDGAR submissions data could not be reached. Try again in a moment.") from exc
+
+    return results
+
+
 def search_gleif_entities(req) -> list:
     """Search the public GLEIF LEI registry for legal entities.
 

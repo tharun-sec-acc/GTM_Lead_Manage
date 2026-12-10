@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     market_suggestions_model: str = "qwen2.5:3b-instruct"
     market_suggestions_ollama_url: str = "http://127.0.0.1:11434"
     market_suggestions_user_agent: str = ""
+    sec_edgar_user_agent: str = ""
     market_suggestions_searxng_url: str = ""
     market_suggestions_verify_registry: bool = True
     company_intelligence_enabled: bool = False

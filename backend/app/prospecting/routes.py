@@ -12,6 +12,8 @@ from app.prospecting.schemas import (
     ApolloPersonLead,
     ApolloSearchRequest,
     BatchImportRequest,
+    EdgarEntityLead,
+    EdgarSearchRequest,
     GleifEntityLead,
     GleifSearchRequest,
     MapsPlaceLead,
@@ -21,6 +23,7 @@ from app.prospecting.service import (
     batch_import_prospects,
     search_apollo_prospects,
     search_gleif_entities,
+    search_sec_edgar_entities,
     search_google_maps_leads,
 )
 
@@ -61,6 +64,24 @@ def search_gleif(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Error in GLEIF search: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/edgar/search", response_model=list[EdgarEntityLead])
+def search_edgar(
+    req: EdgarSearchRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> list[EdgarEntityLead]:
+    """
+    Search SEC EDGAR filings (free public data, no API key).
+    Returns SEC registrants only — no inferred contact data.
+    """
+    try:
+        return search_sec_edgar_entities(req)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error in SEC EDGAR search: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

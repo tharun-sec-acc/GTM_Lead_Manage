@@ -142,3 +142,81 @@ def test_gleif_search_provider_failure_is_explicit(monkeypatch, client):
     response = client.post("/api/prospecting/gleif/search", json={"query": "ACME"})
     assert response.status_code == 400
     assert "gleif" in response.json()["detail"].lower()
+
+
+def test_edgar_search_returns_registrants(monkeypatch, client):
+    """SEC EDGAR adapter hydrates FTS hits via the submissions API."""
+    import httpx
+    from app.prospecting import service as prospecting_service
+
+    fts_payload = {
+        "hits": {
+            "hits": [
+                {"_source": {"ciks": ["320193"], "display_names": ["APPLE INC  (AAPL)  (CIK 0000320193)"]}},
+                {"_source": {"ciks": ["320193"], "display_names": ["APPLE INC  (AAPL)  (CIK 0000320193)"]}},
+                {"_source": {"ciks": [999999], "display_names": ["OTHER CORP  (CIK 0000999999)"]}},
+            ]
+        }
+    }
+    submissions = {
+        "0000320193": {
+            "cik": "320193",
+            "name": "Apple Inc.",
+            "tickers": ["AAPL"],
+            "exchanges": ["Nasdaq"],
+            "sic": "3571",
+            "sicDescription": "Electronic Computers",
+            "stateOfIncorporation": "CA",
+            "fiscalYearEnd": "0926",
+            "entityType": "operating",
+            "formerNames": [{"name": "Apple Computer, Inc."}],
+        },
+        "0000999999": {"cik": "999999", "name": "Other Corp", "tickers": [], "exchanges": []},
+    }
+
+    def handler(request):
+        if "search-index" in request.url.path:
+            return httpx.Response(200, json=fts_payload)
+        if "/submissions/" in request.url.path:
+            cik = request.url.path.rsplit("CIK", 1)[-1].replace(".json", "")
+            return httpx.Response(200, json=submissions.get(cik[-10:], {}))
+        return httpx.Response(404)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        prospecting_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+
+    response = client.post("/api/prospecting/edgar/search", json={"query": "apple", "limit": 5})
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert len(rows) == 2
+    apple = rows[0]
+    assert apple["name"] == "Apple Inc."
+    assert apple["cik"] == "320193"
+    assert apple["tickers"] == ["AAPL"]
+    assert apple["sic_description"] == "Electronic Computers"
+    assert apple["former_names"] == ["Apple Computer, Inc."]
+    assert apple["source"] == "sec_edgar"
+    assert "email" not in apple and "phone" not in apple
+
+
+def test_edgar_search_provider_failure_is_explicit(monkeypatch, client):
+    import httpx
+    from app.prospecting import service as prospecting_service
+
+    def handler(request):
+        return httpx.Response(503)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        prospecting_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+
+    response = client.post("/api/prospecting/edgar/search", json={"query": "ACME"})
+    assert response.status_code == 400
+    assert "edgar" in response.json()["detail"].lower()

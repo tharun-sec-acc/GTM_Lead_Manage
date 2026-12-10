@@ -209,6 +209,33 @@ class GleifSearchRequest(BaseModel):
     limit: int = Field(default=10, ge=1, le=50)
 
 
+# ------------------------------------------------------------------------------
+# SEC EDGAR filings search (free public data, no API key; requires User-Agent)
+# ------------------------------------------------------------------------------
+class EdgarSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=200, description="Company name fragment")
+    limit: int = Field(default=10, ge=1, le=25)
+
+
+class EdgarEntityLead(BaseModel):
+    """A registrant record sourced from SEC EDGAR submissions data.
+
+    Only fields EDGAR actually publishes are populated; nothing is inferred.
+    """
+    cik: str
+    name: str
+    tickers: list[str] = Field(default_factory=list)
+    exchanges: list[str] = Field(default_factory=list)
+    sic: str | None = None
+    sic_description: str | None = None
+    state_of_incorporation: str | None = None
+    fiscal_year_end: str | None = None
+    entity_type: str | None = None
+    former_names: list[str] = Field(default_factory=list)
+    source: str = "sec_edgar"
+    source_url: str | None = None
+
+
 class GleifEntityLead(BaseModel):
     """A legal entity record sourced directly from the GLEIF registry.
 
