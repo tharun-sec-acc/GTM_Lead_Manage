@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app import bedrock
+from app.ai import service as ai
 from app.company_intelligence.models import ResearchFact
 
 logger = logging.getLogger(__name__)
@@ -65,7 +65,7 @@ def generate_strategic_analysis(
     }
 
     try:
-        parsed = bedrock.converse_json(
+        parsed = ai.converse_json(
             prompt_instruction,
             payload,
             model_id=profile_arn or None,

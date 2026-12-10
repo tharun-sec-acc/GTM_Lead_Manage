@@ -3,7 +3,7 @@ import logging
 from typing import Any
 from pydantic import BaseModel, Field
 
-from app import bedrock
+from app.ai import service as ai
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -211,9 +211,9 @@ def analyze_meeting_transcript(
         "transcript": transcript_text[:12000],  # Bound context safely
     }
 
-    if settings.aws_region and settings.bedrock_model_id:
+    if ai.provider_configured():
         try:
-            parsed = bedrock.converse_json(INSTRUCTION, data)
+            parsed = ai.converse_json(INSTRUCTION, data)
             if isinstance(parsed, dict) and "executive_summary" in parsed:
                 return StructuredMeetingIntelligence(**parsed)
         except Exception as e:

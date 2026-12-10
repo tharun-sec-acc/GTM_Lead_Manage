@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import bedrock
+from app.ai import service as ai
 from app.database import get_db
 from app.products import build_product_knowledge
 from app.models import (
@@ -131,7 +131,7 @@ def create_opportunity(
         "research_facts": fact_summaries,
     }
     try:
-        result = bedrock.converse_json(system_prompt, payload, model_id=inference_profile_id)
+        result = ai.converse_json(system_prompt, payload, model_id=inference_profile_id)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
 

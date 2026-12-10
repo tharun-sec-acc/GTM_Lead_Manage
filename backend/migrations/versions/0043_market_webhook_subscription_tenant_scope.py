@@ -19,18 +19,19 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column('market_webhook_subscriptions', sa.Column('organization_id', sa.String(length=36), nullable=True))
-    op.create_index(op.f('ix_market_webhook_subscriptions_organization_id'), 'market_webhook_subscriptions', ['organization_id'], unique=False)
-    op.create_foreign_key(
-        'fk_market_webhook_subscriptions_organization_id',
-        'market_webhook_subscriptions',
-        'organizations',
-        ['organization_id'], ['id'],
-        ondelete='CASCADE',
-    )
+    with op.batch_alter_table('market_webhook_subscriptions') as batch_op:
+        batch_op.add_column(sa.Column('organization_id', sa.String(length=36), nullable=True))
+        batch_op.create_index('ix_market_webhook_subscriptions_organization_id', ['organization_id'])
+        batch_op.create_foreign_key(
+            'fk_market_webhook_subscriptions_organization_id',
+            'organizations',
+            ['organization_id'], ['id'],
+            ondelete='CASCADE',
+        )
 
 
 def downgrade() -> None:
-    op.drop_constraint('fk_market_webhook_subscriptions_organization_id', 'market_webhook_subscriptions', type_='foreignkey')
-    op.drop_index(op.f('ix_market_webhook_subscriptions_organization_id'), table_name='market_webhook_subscriptions')
-    op.drop_column('market_webhook_subscriptions', 'organization_id')
+    with op.batch_alter_table('market_webhook_subscriptions') as batch_op:
+        batch_op.drop_constraint('fk_market_webhook_subscriptions_organization_id', type_='foreignkey')
+        batch_op.drop_index('ix_market_webhook_subscriptions_organization_id')
+        batch_op.drop_column('organization_id')

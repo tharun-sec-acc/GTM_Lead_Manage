@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app import bedrock
+from app.ai import service as ai
 from app.config import settings
 from app.database import SessionLocal
 from app.models import now
@@ -178,8 +178,8 @@ def _source_payload(sources: list[ResearchSource], category: str) -> list[dict]:
 
 
 def extract_category_facts(job_id: str, company_id: str, agent: str, profile_arn: str | None):
-    if not settings.aws_region or not (profile_arn or settings.bedrock_model_id):
-        raise RuntimeError("Bedrock is not configured for evidence extraction; set AWS_REGION and select an approved inference profile.")
+    if not (profile_arn or ai.provider_configured()):
+        raise RuntimeError("No AI provider is configured for evidence extraction; set AWS_REGION/BEDROCK_MODEL_ID or an OpenAI-compatible provider.")
     with SessionLocal() as session:
         job = session.get(ResearchJob, job_id)
         if not job or job.status == "cancelled":
@@ -210,7 +210,7 @@ def extract_category_facts(job_id: str, company_id: str, agent: str, profile_arn
         ).order_by(ResearchUsage.created_at.desc())).first()
         usage_id = usage_row.id if usage_row else None
     try:
-        parsed, usage = bedrock.converse_json(
+        parsed, usage = ai.converse_json(
             instruction, payload, model_id=profile_arn or None, include_usage=True, max_tokens=4096
         )
     except RuntimeError as exc:

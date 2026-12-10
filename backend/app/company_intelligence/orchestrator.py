@@ -265,8 +265,8 @@ def _generate_report_narratives(company_name: str, profile_arn: str | None,
         "facts_by_category": facts_by_category,
     }
     try:
-        from app import bedrock
-        parsed = bedrock.converse_json(instruction, payload, model_id=profile_arn or None, max_tokens=4000)
+        from app.ai import service as ai
+        parsed = ai.converse_json(instruction, payload, model_id=profile_arn or None, max_tokens=4000)
         summary = parsed.get("summary") or ""
         narratives = parsed.get("section_narratives") or {}
         if isinstance(summary, str) and summary.strip() and isinstance(narratives, dict):

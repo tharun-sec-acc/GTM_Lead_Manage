@@ -4,7 +4,7 @@ import re
 from typing import Any
 from pydantic import BaseModel, Field
 
-from app.bedrock import converse_json
+from app.ai.service import converse_json
 from app.config import settings
 
 logger = logging.getLogger(__name__)

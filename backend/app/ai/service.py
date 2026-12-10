@@ -164,6 +164,16 @@ def _openai_compatible_converse(
     }
 
 
+def provider_configured(session: Session | None = None, org_id: str | None = None) -> bool:
+    """True when the resolved provider has enough configuration to serve requests."""
+    config = resolve_provider_config(session, org_id)
+    if config.provider == "openai_compatible":
+        base = config.base_url or getattr(settings, "openai_compatible_base_url", "")
+        model = config.model or getattr(settings, "openai_compatible_model", "")
+        return bool(base and model)
+    return bool(settings.aws_region and (settings.bedrock_model_id or settings.bedrock_api_key))
+
+
 def converse_json(
     instruction: str,
     data: dict,
@@ -183,10 +193,13 @@ def converse_json(
     config = resolve_provider_config(session, org_id)
 
     if config.provider == "openai_compatible":
+        # Caller-supplied model ids that look like Bedrock identifiers
+        # (ARNs or "vendor.model:version") must not be sent to OpenAI-style APIs.
+        effective_model = model_id if model_id and ":" not in model_id else config.model
         parsed, usage = _openai_compatible_converse(
             instruction,
             data,
-            model=model_id or config.model,
+            model=effective_model,
             base_url=config.base_url,
             api_key=config.api_key,
             max_tokens=max_tokens,

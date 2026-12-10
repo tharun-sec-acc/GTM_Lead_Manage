@@ -11,7 +11,7 @@ import logging
 import re
 from typing import Any
 
-from app import bedrock
+from app.ai import service as ai
 from app.config import settings
 from app.company_intelligence.models import ResearchFact
 
@@ -349,7 +349,7 @@ def evaluate_product_opportunities(
 
     bedrock_results_by_code: dict[str, dict[str, Any]] = {}
     try:
-        parsed = bedrock.converse_json(
+        parsed = ai.converse_json(
             prompt_instruction,
             payload,
             model_id=profile_arn or None,
