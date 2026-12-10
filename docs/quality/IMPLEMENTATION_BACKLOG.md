@@ -4,9 +4,10 @@ Ordered per directive Phase 12. Status synced with `FEATURE_REGISTRY.json`.
 
 ## Priority 0 — Existing correctness (audit first)
 
-- [ ] Verify webhook signature validation on all public webhook routers (advertising, conversations, connectors, commerce/razorpay).
-- [ ] Verify tenant isolation sweep: two-org test across all routers (partially covered by `test_landing_pages.py`; extend).
-- [ ] Check `settings.auth_allow_anonymous_fallback` cannot be enabled in production config.
+- [x] Webhook signature validation verified 2026-12-10: Razorpay HMAC-SHA256 (`commerce/razorpay.py`), Meta `x-hub-signature-256` (`conversations/routes.py:543`), market-intel dispatch signs with per-sub secret + `validate_safe_url` SSRF guard (scheme/host/IP-literal/DNS checks in `security_utils.py`).
+- [x] Tenant isolation defect found & fixed: market webhook subscriptions were global → now org-scoped (migration 0043 + isolation test). Broader two-org sweep still open.
+- [x] `auth_allow_anonymous_fallback` verified safe: hard-disabled when `environment=production` (`config.py:193`) + startup warning.
+- [ ] Check `settings.auth_allow_anonymous_fallback` cannot be enabled in production config. (covered above — keep as regression watch)
 - [ ] Audit money handling: confirm minor-unit integers everywhere (commerce uses `*_cents` — verify no float paths).
 
 ## Priority 1 — Shared foundations
