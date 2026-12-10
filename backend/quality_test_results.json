@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T06:35:48.262777+00:00",
+  "generated_at": "2026-12-10T06:38:45.908429+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -516,6 +516,8 @@
     "tests/test_developer_api_keys.py::test_key_is_tenant_scoped": "passed",
     "tests/test_developer_api_keys.py::test_expired_and_revoked_keys_rejected": "passed",
     "tests/test_prospecting_no_seed.py::test_edgar_search_returns_registrants": "passed",
-    "tests/test_prospecting_no_seed.py::test_edgar_search_provider_failure_is_explicit": "passed"
+    "tests/test_prospecting_no_seed.py::test_edgar_search_provider_failure_is_explicit": "passed",
+    "tests/test_marketing_automation.py::test_http_request_action_with_ssrf_guard": "passed",
+    "tests/test_marketing_automation.py::test_http_request_action_rejects_unsafe_url": "passed"
   }
 }

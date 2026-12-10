@@ -410,7 +410,63 @@ def _execute_action(
             "template": config.get("template_name", "standard"),
         }
 
+    elif action_type == "http_request":
+        return _execute_http_request(config)
+
     return {"action": action_type or "noop", "status": "executed"}
+
+
+_ALLOWED_HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
+_MAX_HTTP_TIMEOUT = 60.0
+
+
+def _execute_http_request(config: dict[str, Any]) -> dict[str, Any]:
+    """Outbound HTTP webhook action with SSRF guard and strict limits.
+
+    Only explicitly configured headers are sent (no ambient credential
+    forwarding), redirects are not followed, and the URL must pass
+    ``validate_safe_url`` (scheme allowlist + DNS-resolution checks).
+    """
+    import httpx
+
+    from app import security_utils
+
+    url = (config.get("url") or "").strip()
+    method = (config.get("method") or "POST").upper()
+    if method not in _ALLOWED_HTTP_METHODS:
+        return {"action": "http_request", "status": "failed",
+                "error": f"HTTP method '{method}' is not allowed."}
+    try:
+        safe_url = security_utils.validate_safe_url(url)
+    except Exception as exc:
+        detail = getattr(exc, "detail", str(exc))
+        return {"action": "http_request", "status": "failed", "error": f"URL rejected: {detail}"}
+
+    headers = config.get("headers") or {}
+    if not isinstance(headers, dict):
+        headers = {}
+    headers = {str(k): str(v) for k, v in headers.items()}
+
+    body = config.get("body")
+    json_body = body if isinstance(body, dict) else None
+    text_body = body if isinstance(body, str) else None
+    try:
+        timeout = min(max(float(config.get("timeout_seconds") or 15), 1.0), _MAX_HTTP_TIMEOUT)
+    except (TypeError, ValueError):
+        timeout = 15.0
+
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            resp = client.request(method, safe_url, headers=headers, json=json_body, content=text_body)
+    except httpx.HTTPError as exc:
+        return {"action": "http_request", "status": "failed", "error": f"Request failed: {exc}"}
+
+    return {
+        "action": "http_request",
+        "status": "completed" if resp.status_code < 400 else "failed",
+        "http_status": resp.status_code,
+        "response_snippet": resp.text[:500],
+    }
 
 
 def _evaluate_comparator(actual: Any, comparator: str, target: Any) -> bool:

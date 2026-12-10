@@ -272,3 +272,104 @@ def test_role_gates_on_workflow_writes(rep_client):
     # Reps have read-only access to workflows; creating requires manager/admin
     res = rep_client.post("/api/automation/workflows", json={"name": "Rep Illegal Workflow", "trigger_type": "manual"})
     assert res.status_code == 403
+
+
+def test_http_request_action_with_ssrf_guard(auto_db, monkeypatch):
+    """http_request action performs a real bounded HTTP call after URL validation."""
+    import httpx
+    from app import security_utils
+    from app.automation.models import WorkflowExecutionStep
+
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, str(request.url), request.headers.get("x-hook")))
+        return httpx.Response(200, json={"ok": True})
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+    monkeypatch.setattr(security_utils, "validate_safe_url", lambda url, **kw: url)
+
+    with auto_db() as session:
+        org = session.get(Organization, "org-auto-a")
+        lead = Lead(organization_id=org.id, company_name="Hook Co", company_key="hook-co", score=10, lifecycle_stage="lead")
+        session.add(lead)
+        session.commit()
+
+        wf = service.create_workflow(
+            session, org,
+            name="Webhook Push",
+            trigger_type="manual",
+            is_active=True,
+            nodes_data=[
+                {"id": "n1", "node_type": "trigger", "name": "Start", "next_node_id": "n2"},
+                {
+                    "id": "n2", "node_type": "action", "name": "POST hook",
+                    "action_type": "http_request",
+                    "config": {
+                        "url": "https://hooks.example.com/lead",
+                        "method": "POST",
+                        "headers": {"x-hook": "secret", "authorization": "should-not-leak"},
+                        "body": {"company": "{{lead.company_name}}"},
+                    },
+                },
+            ],
+        )
+        ex = service.start_execution(session, org, wf, lead=lead)
+        assert ex.status == "completed"
+
+        step = session.scalar(select(WorkflowExecutionStep).where(
+            WorkflowExecutionStep.execution_id == ex.id,
+            WorkflowExecutionStep.node_id == "n2",
+        ))
+        assert step.output_data["status"] == "completed"
+        assert step.output_data["http_status"] == 200
+        assert calls == [("POST", "https://hooks.example.com/lead", "secret")]
+
+
+def test_http_request_action_rejects_unsafe_url(auto_db, monkeypatch):
+    """SSRF-blocked URLs fail the action without any network call."""
+    from app import security_utils
+    from app.automation.models import WorkflowExecutionStep
+    import httpx
+
+    def handler(request):  # pragma: no cover - must never be called
+        raise AssertionError("network call attempted for unsafe URL")
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+
+    with auto_db() as session:
+        org = session.get(Organization, "org-auto-a")
+        lead = Lead(organization_id=org.id, company_name="Internal Co", company_key="internal-co", score=10, lifecycle_stage="lead")
+        session.add(lead)
+        session.commit()
+
+        wf = service.create_workflow(
+            session, org,
+            name="Bad Hook",
+            trigger_type="manual",
+            is_active=True,
+            nodes_data=[
+                {"id": "n1", "node_type": "trigger", "name": "Start", "next_node_id": "n2"},
+                {
+                    "id": "n2", "node_type": "action", "name": "POST metadata",
+                    "action_type": "http_request",
+                    "config": {"url": "http://169.254.169.254/latest/meta-data", "method": "GET"},
+                },
+            ],
+        )
+        ex = service.start_execution(session, org, wf, lead=lead)
+        assert ex.status == "completed"
+        step = session.scalar(select(WorkflowExecutionStep).where(
+            WorkflowExecutionStep.execution_id == ex.id,
+            WorkflowExecutionStep.node_id == "n2",
+        ))
+        assert step.output_data["status"] == "failed"
+        assert "rejected" in step.output_data["error"].lower()
