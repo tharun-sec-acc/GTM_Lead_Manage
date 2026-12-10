@@ -53,6 +53,8 @@ export default function AutomationPage() {
   const [wfDescription, setWfDescription] = useState("");
   const [wfTrigger, setWfTrigger] = useState("lead_created");
   const [saving, setSaving] = useState(false);
+  const [executions, setExecutions] = useState<{ id: string; workflow_id: string; status: string; error_message?: string }[]>([]);
+  const [debugInfo, setDebugInfo] = useState<any>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -508,6 +510,62 @@ export default function AutomationPage() {
           </div>
         </div>
       )}
+
+      {/* Universal Automation Execution Replay & Step Debugger */}
+      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Execution Replay &amp; Step Debugger</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await fetchWithAuth("/api/automation/executions");
+              if (res.ok) setExecutions(await res.json());
+            }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+          >
+            Load Executions
+          </button>
+        </div>
+        {executions.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {executions.slice(0, 5).map((ex) => (
+              <div key={ex.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }}>
+                <span><strong>{ex.id.slice(0, 8)}</strong> · {ex.status} {ex.error_message ? `(${ex.error_message})` : ""}</span>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const r = await fetchWithAuth(`/api/automation/executions/${ex.id}/debug`);
+                      if (r.ok) setDebugInfo(await r.json());
+                    }}
+                    style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+                  >
+                    Debug
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetchWithAuth(`/api/automation/executions/${ex.id}/replay`, { method: "POST" });
+                      const r = await fetchWithAuth("/api/automation/executions");
+                      if (r.ok) setExecutions(await r.json());
+                    }}
+                    style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "none", background: "#4f46e5", color: "#fff", cursor: "pointer" }}
+                  >
+                    Replay
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>Click Load Executions to inspect step logs or replay failed runs.</p>
+        )}
+        {debugInfo && (
+          <pre style={{ marginTop: 12, padding: 12, borderRadius: 8, background: "#0f172a", color: "#e2e8f0", fontSize: 11.5, overflowX: "auto" }}>
+            {JSON.stringify(debugInfo, null, 2)}
+          </pre>
+        )}
+      </div>
     </div>
   );
 }

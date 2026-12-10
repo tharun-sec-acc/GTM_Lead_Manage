@@ -125,6 +125,8 @@ export default function OmnichannelInboxPage() {
  const [activeChannel, setActiveChannel] = useState<string>("all");
  const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
  const [selectedConv, setSelectedConv] = useState<ConversationItem | null>(null);
+ const [slaSummary, setSlaSummary] = useState<{ open_count?: number; breached_count?: number; compliance_pct?: number } | null>(null);
+ const [channelCaps, setChannelCaps] = useState<{ channel: string; capabilities: string[] }[]>([]);
  const [loading, setLoading] = useState<boolean>(true);
  const [searchQuery, setSearchQuery] = useState<string>("");
  const [composerText, setComposerText] = useState<string>("");
@@ -1830,6 +1832,35 @@ export default function OmnichannelInboxPage() {
           </form>
         </div>
  )}
+
+      {/* Channel Capabilities Boundary & SLA Summary */}
+      <div style={{ marginTop: 18, padding: "14px 18px", borderRadius: 12, border: "1px solid #e2e8f0", background: "#ffffff", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 12.5, color: "#475569" }}>
+          <strong>Omnichannel SLA &amp; Capability Guard:</strong>{" "}
+          {slaSummary
+            ? `Open: ${slaSummary.open_count ?? 0} · Breached: ${slaSummary.breached_count ?? 0} · Compliance: ${slaSummary.compliance_pct ?? 100}%`
+            : "Click to load live SLA metrics and authorized channel capabilities."}
+          {channelCaps.length > 0 && (
+            <span style={{ marginLeft: 12, color: "#64748b" }}>
+              ({channelCaps.map((c) => `${c.channel}: ${c.capabilities.length > 0 ? c.capabilities.join("/") : "restricted"}`).join(" · ")})
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            const [sRes, cRes] = await Promise.all([
+              fetchWithAuth(`${API_BASE}/inbox/sla-summary`),
+              fetchWithAuth(`${API_BASE}/inbox/channels/capabilities`),
+            ]);
+            if (sRes.ok) setSlaSummary(await sRes.json());
+            if (cRes.ok) setChannelCaps((await cRes.json()).channels || []);
+          }}
+          style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+        >
+          Check SLA &amp; Channels
+        </button>
+      </div>
     </div>
  );
 }

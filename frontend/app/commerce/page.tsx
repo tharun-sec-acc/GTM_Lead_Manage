@@ -113,6 +113,8 @@ export default function CommercePage() {
  const [hubLinkResult, setHubLinkResult] = useState<any>(null);
 
  const [hubSubPlan, setHubSubPlan] = useState("InsightPilots Enterprise Retainer");
+ const [arAging, setArAging] = useState<{ unpaid_count?: number; total_outstanding?: number; buckets?: Record<string, number> } | null>(null);
+ const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
  const [hubSubAmount, setHubSubAmount] = useState(25000);
  const [hubSubPeriod, setHubSubPeriod] = useState("monthly");
  const [hubSubResult, setHubSubResult] = useState<any>(null);
@@ -1280,6 +1282,37 @@ export default function CommercePage() {
           </div>
         </div>
  )}
+
+      {/* AR Aging & Multi-Currency Exchange Rates */}
+      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 10 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Accounts Receivable Aging &amp; Multi-Currency Rates</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              const [arRes, fxRes] = await Promise.all([
+                fetch(`${API_BASE}/commerce/ar-aging`, { headers, credentials: "include" }),
+                fetch(`${API_BASE}/commerce/exchange-rates?base=INR`, { headers, credentials: "include" }),
+              ]);
+              if (arRes.ok) setArAging(await arRes.json());
+              if (fxRes.ok) setFxRates((await fxRes.json()).rates_vs_inr || null);
+            }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+          >
+            Load AR Aging &amp; FX Rates
+          </button>
+        </div>
+        {arAging && (
+          <div style={{ fontSize: 13, color: "#334155", marginBottom: 6 }}>
+            Unpaid Invoices: <strong>{arAging.unpaid_count}</strong> · Total Outstanding: <strong>₹{arAging.total_outstanding}</strong>
+          </div>
+        )}
+        {fxRates && (
+          <div style={{ fontSize: 12, color: "#64748b" }}>
+            FX vs INR: {Object.entries(fxRates).map(([k, v]) => `${k}: ${v}`).join(" · ")}
+          </div>
+        )}
+      </div>
     </div>
  );
 }

@@ -200,6 +200,9 @@ export default function SignalRadarPage() {
  const [signalError, setSignalError] = useState(false);
  const [gstinRegistrations, setGstinRegistrations] = useState<GSTINRegistration[]>([]);
  const [availableProducts, setAvailableProducts] = useState<TenantProduct[]>([]);
+ const [taxonomy, setTaxonomy] = useState<{ signal_type: string; opportunity: string }[]>([]);
+ const [alertRules, setAlertRules] = useState<{ id: string; name: string; min_confidence: number }[]>([]);
+ const [newRuleName, setNewRuleName] = useState("");
  const [radarConfig, setRadarConfig] = useState<RadarConfig | null>(null);
  const [gstinActioning, setGstinActioning] = useState<string | null>(null);
  const [filter, setFilter] = useState<string>("all");
@@ -2075,6 +2078,77 @@ export default function SignalRadarPage() {
           </div>
         </div>
  )}
+
+      {/* Multi-Source 12-Signal Taxonomy & Configurable Alert Rules */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginTop: 24 }}>
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>12-Signal Intelligence Taxonomy</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${getApiBase()}/signals/taxonomy`);
+                if (res.ok) setTaxonomy((await res.json()).signals || []);
+              }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+            >
+              Load
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 12.5, color: "#475569" }}>
+            {taxonomy.map((t) => <li key={t.signal_type}><strong>{t.signal_type}</strong>: {t.opportunity}</li>)}
+            {taxonomy.length === 0 && <li style={{ color: "#94a3b8" }}>Click Load to inspect all 12 supported buying signals.</li>}
+          </ul>
+        </div>
+
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Signal Alert Rules</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${getApiBase()}/signals/alert-rules`);
+                if (res.ok) setAlertRules(await res.json());
+              }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+            >
+              Load
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input
+              type="text"
+              value={newRuleName}
+              onChange={(e) => setNewRuleName(e.target.value)}
+              placeholder="Alert rule name..."
+              style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newRuleName.trim()) return;
+                const res = await fetchWithAuth(`${getApiBase()}/signals/alert-rules`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: newRuleName.trim(), signal_types: ["government_tender", "funding_announcement"] }),
+                });
+                if (res.ok) {
+                  const created = await res.json();
+                  setAlertRules((prev) => [...prev, { ...created, min_confidence: 0.6 }]);
+                  setNewRuleName("");
+                }
+              }}
+              style={{ padding: "6px 12px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Add Rule
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+            {alertRules.map((r) => <li key={r.id}>{r.name} (min conf {r.min_confidence})</li>)}
+            {alertRules.length === 0 && <li style={{ color: "#94a3b8" }}>No alert rules configured yet.</li>}
+          </ul>
+        </div>
+      </div>
     </main>
  );
 }

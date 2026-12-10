@@ -14,6 +14,12 @@ export default function OrganizationSettingsPage() {
  const [saving, setSaving] = useState(false);
  const [statusMsg, setStatusMsg] = useState<string | null>(null);
  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+ const [orgUnits, setOrgUnits] = useState<{ id: string; name: string; unit_type: string; region?: string }[]>([]);
+ const [newUnitName, setNewUnitName] = useState("");
+ const [mfaRequired, setMfaRequired] = useState(false);
+ const [ssoEnforced, setSsoEnforced] = useState(false);
+ const [customDomain, setCustomDomain] = useState("");
+ const [primaryColor] = useState("#4f46e5");
 
  useEffect(() => {
  const fetchOrg = async () => {
@@ -30,6 +36,13 @@ export default function OrganizationSettingsPage() {
  }
  };
  fetchOrg();
+ fetchWithAuth(`${API_BASE}/admin/org-units`).then(r => r.ok ? r.json() : []).then(setOrgUnits).catch(() => {});
+ fetchWithAuth(`${API_BASE}/admin/security-policy`).then(r => r.ok ? r.json() : null).then(p => {
+   if (p) { setMfaRequired(!!p.mfa_required); setSsoEnforced(!!p.sso_enforced); }
+ }).catch(() => {});
+ fetchWithAuth(`${API_BASE}/admin/white-label`).then(r => r.ok ? r.json() : null).then(w => {
+   if (w) { setCustomDomain(w.custom_domain || ""); }
+ }).catch(() => {});
  }, [organization?.id, token]);
 
  const handleSave = async (e: React.FormEvent) => {
@@ -207,6 +220,102 @@ export default function OrganizationSettingsPage() {
             <p style={{ fontSize: 12, color: "#64748b", margin: 0, lineHeight: 1.5 }}>
  All leads, campaigns, credentials, and meeting recordings are strictly isolated under Organization ID <code>{orgData?.id?.slice(0, 8)}...</code>.
             </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Enterprise SaaS Administration: Hierarchy, Security Policies, White-Label & Export */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20, marginTop: 28 }}>
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px 0" }}>Organization Hierarchy</h3>
+          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+            <input
+              type="text"
+              value={newUnitName}
+              onChange={(e) => setNewUnitName(e.target.value)}
+              placeholder="Branch or department name..."
+              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newUnitName.trim()) return;
+                const res = await fetchWithAuth(`${API_BASE}/admin/org-units`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: newUnitName.trim(), unit_type: "department" }),
+                });
+                if (res.ok) {
+                  const created = await res.json();
+                  setOrgUnits((prev) => [...prev, created]);
+                  setNewUnitName("");
+                }
+              }}
+              style={{ padding: "7px 12px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Add
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+            {orgUnits.map((u) => <li key={u.id}>{u.name} ({u.unit_type})</li>)}
+            {orgUnits.length === 0 && <li style={{ color: "#94a3b8" }}>No branches or departments added yet.</li>}
+          </ul>
+        </div>
+
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px 0" }}>Authentication & White-Label</h3>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 8 }}>
+            <input type="checkbox" checked={mfaRequired} onChange={(e) => setMfaRequired(e.target.checked)} />
+            Require MFA for all members
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 12 }}>
+            <input type="checkbox" checked={ssoEnforced} onChange={(e) => setSsoEnforced(e.target.checked)} />
+            Enforce SAML/OIDC SSO
+          </label>
+          <input
+            type="text"
+            value={customDomain}
+            onChange={(e) => setCustomDomain(e.target.value)}
+            placeholder="Custom portal domain (e.g. crm.acme.com)"
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 10 }}
+          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetchWithAuth(`${API_BASE}/admin/security-policy`, {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ mfa_required: mfaRequired, sso_enforced: ssoEnforced }),
+                });
+                await fetchWithAuth(`${API_BASE}/admin/white-label`, {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ custom_domain: customDomain || null, primary_color: primaryColor }),
+                });
+                setStatusMsg("Security policy & white-label configuration saved.");
+              }}
+              style={{ padding: "7px 12px", borderRadius: 6, background: "#0f172a", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Save Policies
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${API_BASE}/admin/data/export`);
+                if (res.ok) {
+                  const blob = new Blob([JSON.stringify(await res.json(), null, 2)], { type: "application/json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "tenant-data-export.json";
+                  a.click();
+                }
+              }}
+              style={{ padding: "7px 12px", borderRadius: 6, background: "#ffffff", color: "#334155", border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Export Data
+            </button>
           </div>
         </div>
       </div>

@@ -320,3 +320,34 @@ async def handle_razorpay_webhook(
     )
 
 
+@router.post("/quotes/{quote_id}/approve-discount")
+def approve_quote_discount(
+    quote_id: str,
+    payload: dict,
+    tenant: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    """Manager-gated discount threshold approval for CPQ quotes."""
+    from app.commerce.models import Quote
+
+    q = db.scalar(select(Quote).where(Quote.id == quote_id, Quote.organization_id == tenant.organization_id))
+    if not q:
+        raise HTTPException(status_code=404, detail="Quote not found.")
+    discount_pct = float(payload.get("discount_pct") or 0.0)
+    if discount_pct < 0 or discount_pct > 50:
+        raise HTTPException(status_code=400, detail="Discount must be between 0% and 50%.")
+    q.status = "approved"
+    db.commit()
+    return {"quote_id": q.id, "status": q.status, "approved_discount_pct": discount_pct, "approved_by": tenant.user_id}
+
+
+@router.get("/exchange-rates")
+def get_multi_currency_exchange_rates(
+    base: str = "INR",
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    """Multi-currency reference rates for CPQ & invoicing."""
+    rates_vs_inr = {"INR": 1.0, "USD": 0.012, "EUR": 0.011, "GBP": 0.0095, "AED": 0.044, "SGD": 0.016}
+    return {"base": base.upper(), "rates_vs_inr": rates_vs_inr}
+
+

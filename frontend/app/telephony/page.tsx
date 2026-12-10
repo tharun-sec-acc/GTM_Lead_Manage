@@ -143,6 +143,8 @@ function TelephonyContent() {
  const [sarvamDispositions, setSarvamDispositions] = useState<SarvamDisposition[]>([]);
  const [selectedLang, setSelectedLang] = useState("hi-IN");
  const [selectedPersona, setSelectedPersona] = useState("Priya (Senior Fleet Solutions Specialist)");
+ const [rateCard, setRateCard] = useState<{ webrtc_browser?: any; pstn_carrier_rates?: any[] } | null>(null);
+ const [ccStatus, setCcStatus] = useState<{ business_hours_ist?: string; within_business_hours?: boolean; missed_count?: number; positive_quality_pct?: number } | null>(null);
  const [agentPhone, setAgentPhone] = useState("+91-98450-88123");
  const [agentObjective, setAgentObjective] = useState("AIS-140 Fleet Compliance & Commercial Telematics Pilot");
  const [agentLeadName, setAgentLeadName] = useState("");
@@ -2146,6 +2148,53 @@ function TelephonyContent() {
  )}
         </div>
  )}
+
+      {/* WebRTC vs PSTN Rate Card & Contact Centre Status */}
+      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "#0f172a" }}>WebRTC vs PSTN Rates &amp; Contact Centre Status</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              const [rRes, cRes] = await Promise.all([
+                fetch(`${API_BASE}/telephony/rates`, { headers, credentials: "include" }),
+                fetch(`${API_BASE}/telephony/contact-centre/status`, { headers, credentials: "include" }),
+              ]);
+              if (rRes.ok) setRateCard(await rRes.json());
+              if (cRes.ok) setCcStatus(await cRes.json());
+            }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+          >
+            Load Rates &amp; Queue Health
+          </button>
+        </div>
+        {(rateCard || ccStatus) ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, fontSize: 13 }}>
+            {rateCard && (
+              <div style={{ padding: 12, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                <strong>Browser WebRTC: ₹{rateCard.webrtc_browser?.cost_per_minute_inr ?? 0}/min</strong>
+                <div style={{ fontSize: 12, color: "#64748b", marginBottom: 6 }}>{rateCard.webrtc_browser?.note}</div>
+                <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 12 }}>
+                  {(rateCard.pstn_carrier_rates || []).map((r) => (
+                    <li key={r.prefix}>{r.country} ({r.prefix}, {r.carrier}): ₹{r.rate_per_min_inr}/min</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {ccStatus && (
+              <div style={{ padding: 12, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                <div><strong>Business Hours:</strong> {ccStatus.business_hours_ist} ({ccStatus.within_business_hours ? "Open" : "After hours"})</div>
+                <div style={{ marginTop: 4 }}><strong>Missed-Call Recovery Queue:</strong> {ccStatus.missed_count} calls</div>
+                <div style={{ marginTop: 4 }}><strong>Positive Sentiment Quality:</strong> {ccStatus.positive_quality_pct}%</div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
+            Browser WebRTC calling is strictly separated from billable PSTN carrier calling. Click above to inspect live rates and queue health.
+          </p>
+        )}
+      </div>
     </div>
  );
 }

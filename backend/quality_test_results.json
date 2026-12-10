@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T14:48:40.245233+00:00",
+  "generated_at": "2026-12-09T04:06:43.589330+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -486,6 +486,15 @@
     "tests/test_zoho_crm.py::test_run_inbound_sync_and_upsert": "passed",
     "tests/test_zoho_crm.py::test_api_zoho_connection_endpoints": "passed",
     "tests/test_zoho_crm.py::test_api_zoho_mappings_endpoint": "passed",
-    "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_requires_review_before_lead_update": "passed"
+    "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_requires_review_before_lead_update": "passed",
+    "tests/test_saas_production_gates.py::test_saas_admin_org_units_roles_security_whitelabel_resellers_and_vault_rotation": "passed",
+    "tests/test_saas_production_gates.py::test_prospecting_saved_searches_lists_bulk_enrich_product_targeting_and_monitors": "passed",
+    "tests/test_saas_production_gates.py::test_signals_multi_source_taxonomy_dedup_calibrated_score_and_alerts": "passed",
+    "tests/test_saas_production_gates.py::test_crm_territories_routing_playbooks_hierarchy_and_bulk_update": "passed",
+    "tests/test_gstin_product_radar.py::test_production_registry_has_no_sample_feed_or_outreach": "passed",
+    "tests/test_omniflow_studio.py::test_pulseflow_debugger_validates_input_and_traces_branch": "passed",
+    "tests/test_omniflow_studio.py::test_email_qa_reports_invalid_saved_links": "passed",
+    "tests/test_signals_deal_rooms_renewals.py::test_signal_evidence_creates_one_tenant_scoped_crm_task": "passed",
+    "tests/test_saas_production_gates.py::test_deep_module_capabilities_telephony_inbox_ads_automation_commerce": "passed"
   }
 }

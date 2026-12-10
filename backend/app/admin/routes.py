@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
+import app.admin.models  # noqa: F401
 from app.auth.models import AuditLog, Organization, User
 from app.commerce.models import Invoice
 from app.company_intelligence.models import ResearchJob
@@ -507,3 +508,380 @@ def get_quality_verification_registry(
     from app.admin.quality_registry import compute_quality_registry
 
     return compute_quality_registry(session, ctx.org_id)
+
+
+# --- 1.1 Multi-Tenant Administration: Org Hierarchy, Custom RBAC, Security Policies, White Label, Resellers, Data ---
+
+@router.get("/org-units")
+def list_org_units(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import OrgUnit
+
+    rows = session.scalars(select(OrgUnit).where(OrgUnit.organization_id == ctx.org_id)).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "unit_type": r.unit_type,
+            "parent_unit_id": r.parent_unit_id,
+            "region": r.region,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/org-units", status_code=status.HTTP_201_CREATED)
+def create_org_unit(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import OrgUnit
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Org unit name is required.")
+    unit = OrgUnit(
+        organization_id=ctx.org_id,
+        parent_unit_id=payload.get("parent_unit_id"),
+        name=name,
+        unit_type=str(payload.get("unit_type") or "department"),
+        region=payload.get("region"),
+    )
+    session.add(unit)
+    session.commit()
+    session.refresh(unit)
+    return {"id": unit.id, "name": unit.name, "unit_type": unit.unit_type, "region": unit.region}
+
+
+@router.post("/users/bulk-import", status_code=status.HTTP_201_CREATED)
+def bulk_import_users(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.auth.models import OrganizationMember
+    from app.auth.security import hash_password
+
+    users_in = payload.get("users") or []
+    if not isinstance(users_in, list) or not users_in:
+        raise HTTPException(status_code=400, detail="users list is required.")
+    created = 0
+    skipped = 0
+    for item in users_in[:100]:
+        email = str(item.get("email") or "").strip().lower()
+        if not email or "@" not in email:
+            skipped += 1
+            continue
+        user = session.scalar(select(User).where(User.email == email))
+        if not user:
+            user = User(
+                email=email,
+                full_name=str(item.get("full_name") or email.split("@")[0]),
+                hashed_password=hash_password(str(item.get("password") or f"Temp!{uuid.uuid4().hex[:8]}")),
+                is_active=True,
+            )
+            session.add(user)
+            session.flush()
+        exists_mem = session.scalar(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == ctx.org_id,
+                OrganizationMember.user_id == user.id,
+            )
+        )
+        if not exists_mem:
+            session.add(
+                OrganizationMember(
+                    organization_id=ctx.org_id,
+                    user_id=user.id,
+                    role=str(item.get("role") or "rep"),
+                )
+            )
+            created += 1
+        else:
+            skipped += 1
+    session.commit()
+    return {"imported": created, "skipped": skipped}
+
+
+@router.post("/users/{user_id}/status")
+def set_user_activation_status(
+    user_id: str,
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.auth.models import OrganizationMember
+
+    mem = session.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == ctx.org_id,
+            OrganizationMember.user_id == user_id,
+        )
+    )
+    if not mem:
+        raise HTTPException(status_code=404, detail="User not found in organization.")
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    user.is_active = bool(payload.get("is_active", True))
+    session.add(
+        AuditLog(
+            organization_id=ctx.org_id,
+            user_id=ctx.user_id,
+            action="user.status_changed",
+            resource_type="user",
+            resource_id=user_id,
+            details={"is_active": user.is_active},
+        )
+    )
+    session.commit()
+    return {"user_id": user.id, "is_active": user.is_active}
+
+
+@router.post("/ownership/transfer")
+def transfer_organization_ownership(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("owner")),
+    session: Session = Depends(get_db),
+):
+    from app.auth.models import OrganizationMember
+
+    target_user_id = str(payload.get("target_user_id") or "").strip()
+    target_mem = session.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == ctx.org_id,
+            OrganizationMember.user_id == target_user_id,
+        )
+    )
+    if not target_mem:
+        raise HTTPException(status_code=404, detail="Target user must be a member of this organization.")
+    current_mem = session.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == ctx.org_id,
+            OrganizationMember.user_id == ctx.user_id,
+        )
+    )
+    target_mem.role = "owner"
+    if current_mem and current_mem.user_id != target_user_id:
+        current_mem.role = "admin"
+    session.add(
+        AuditLog(
+            organization_id=ctx.org_id,
+            user_id=ctx.user_id,
+            action="organization.ownership_transferred",
+            resource_type="organization",
+            resource_id=ctx.org_id,
+            details={"new_owner_user_id": target_user_id},
+        )
+    )
+    session.commit()
+    return {"status": "transferred", "new_owner_user_id": target_user_id}
+
+
+@router.get("/roles")
+def list_custom_roles(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import CustomRole
+
+    rows = session.scalars(select(CustomRole).where(CustomRole.organization_id == ctx.org_id)).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "record_scope": r.record_scope,
+            "permissions": r.permissions,
+            "field_policies": r.field_policies,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/roles", status_code=status.HTTP_201_CREATED)
+def create_custom_role(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import CustomRole
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Role name is required.")
+    role = CustomRole(
+        organization_id=ctx.org_id,
+        name=name,
+        record_scope=str(payload.get("record_scope") or "team"),
+        permissions=dict(payload.get("permissions") or {}),
+        field_policies=dict(payload.get("field_policies") or {}),
+    )
+    session.add(role)
+    session.commit()
+    session.refresh(role)
+    return {"id": role.id, "name": role.name, "record_scope": role.record_scope}
+
+
+@router.get("/security-policy")
+def get_security_policy(
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import OrganizationSecurityPolicy
+
+    pol = session.scalar(select(OrganizationSecurityPolicy).where(OrganizationSecurityPolicy.organization_id == ctx.org_id))
+    if not pol:
+        return {
+            "mfa_required": False,
+            "sso_enforced": False,
+            "sso_provider": None,
+            "min_password_length": 10,
+            "session_timeout_minutes": 480,
+        }
+    return {
+        "mfa_required": pol.mfa_required,
+        "sso_enforced": pol.sso_enforced,
+        "sso_provider": pol.sso_provider,
+        "min_password_length": pol.min_password_length,
+        "session_timeout_minutes": pol.session_timeout_minutes,
+    }
+
+
+@router.put("/security-policy")
+def update_security_policy(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import OrganizationSecurityPolicy
+
+    pol = session.scalar(select(OrganizationSecurityPolicy).where(OrganizationSecurityPolicy.organization_id == ctx.org_id))
+    if not pol:
+        pol = OrganizationSecurityPolicy(organization_id=ctx.org_id)
+        session.add(pol)
+    if "mfa_required" in payload:
+        pol.mfa_required = bool(payload["mfa_required"])
+    if "sso_enforced" in payload:
+        pol.sso_enforced = bool(payload["sso_enforced"])
+    if "sso_provider" in payload:
+        pol.sso_provider = payload["sso_provider"]
+    if "min_password_length" in payload:
+        pol.min_password_length = max(8, int(payload["min_password_length"]))
+    if "session_timeout_minutes" in payload:
+        pol.session_timeout_minutes = max(15, int(payload["session_timeout_minutes"]))
+    session.commit()
+    return {
+        "mfa_required": pol.mfa_required,
+        "sso_enforced": pol.sso_enforced,
+        "sso_provider": pol.sso_provider,
+        "min_password_length": pol.min_password_length,
+        "session_timeout_minutes": pol.session_timeout_minutes,
+    }
+
+
+@router.get("/white-label")
+def get_white_label_config(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import WhiteLabelConfig
+
+    cfg = session.scalar(select(WhiteLabelConfig).where(WhiteLabelConfig.organization_id == ctx.org_id))
+    if not cfg:
+        return {"custom_domain": None, "logo_url": None, "primary_color": "#4f46e5", "email_from_name": None}
+    return {
+        "custom_domain": cfg.custom_domain,
+        "logo_url": cfg.logo_url,
+        "primary_color": cfg.primary_color,
+        "email_from_name": cfg.email_from_name,
+    }
+
+
+@router.put("/white-label")
+def update_white_label_config(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import WhiteLabelConfig
+
+    cfg = session.scalar(select(WhiteLabelConfig).where(WhiteLabelConfig.organization_id == ctx.org_id))
+    if not cfg:
+        cfg = WhiteLabelConfig(organization_id=ctx.org_id)
+        session.add(cfg)
+    for k in ("custom_domain", "logo_url", "primary_color", "email_from_name"):
+        if k in payload and payload[k] is not None:
+            setattr(cfg, k, str(payload[k]))
+    session.commit()
+    return {
+        "custom_domain": cfg.custom_domain,
+        "logo_url": cfg.logo_url,
+        "primary_color": cfg.primary_color,
+        "email_from_name": cfg.email_from_name,
+    }
+
+
+@router.get("/resellers")
+def list_resellers(
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import ResellerAccount
+
+    rows = session.scalars(select(ResellerAccount).where(ResellerAccount.organization_id == ctx.org_id)).all()
+    return [
+        {
+            "id": r.id,
+            "partner_name": r.partner_name,
+            "partner_email": r.partner_email,
+            "commission_pct": r.commission_pct,
+            "provisioned_orgs_count": r.provisioned_orgs_count,
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/resellers", status_code=status.HTTP_201_CREATED)
+def create_reseller(
+    payload: dict[str, Any],
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    from app.admin.models import ResellerAccount
+
+    name = str(payload.get("partner_name") or "").strip()
+    email = str(payload.get("partner_email") or "").strip()
+    if not name or not email:
+        raise HTTPException(status_code=400, detail="partner_name and partner_email are required.")
+    row = ResellerAccount(
+        organization_id=ctx.org_id,
+        partner_name=name,
+        partner_email=email,
+        commission_pct=float(payload.get("commission_pct") or 15.0),
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return {"id": row.id, "partner_name": row.partner_name, "commission_pct": row.commission_pct}
+
+
+@router.get("/data/export")
+def export_tenant_data_snapshot(
+    ctx: TenantContext = Depends(require_role("admin")),
+    session: Session = Depends(get_db),
+):
+    """Exports tenant-scoped summary & records for compliance backup and portability."""
+    leads = session.scalars(select(Lead).where(Lead.organization_id == ctx.org_id)).all()
+    opps = session.scalars(select(Opportunity).where(Opportunity.organization_id == ctx.org_id)).all()
+    invoices = session.scalars(select(Invoice).where(Invoice.organization_id == ctx.org_id)).all()
+    return {
+        "organization_id": ctx.org_id,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "counts": {"leads": len(leads), "opportunities": len(opps), "invoices": len(invoices)},
+        "leads": [{"id": l.id, "company_name": l.company_name, "email": l.email} for l in leads],
+    }

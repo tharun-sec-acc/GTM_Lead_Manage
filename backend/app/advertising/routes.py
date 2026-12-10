@@ -415,6 +415,34 @@ def advertising_revenue_funnel(
     }
 
 
+@router.get("/pacing-alerts")
+def get_ad_budget_pacing_alerts(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Evaluates daily spend vs budget limits across active ad campaigns."""
+    from app.advertising.models import AdCampaign
+
+    campaigns = session.scalars(
+        select(AdCampaign).where(AdCampaign.organization_id == ctx.org_id)
+    ).all()
+    alerts = []
+    for c in campaigns:
+        daily = float(getattr(c, "daily_budget_cents", 0) or 0) / 100.0
+        spend = float(getattr(c, "spend_cents", 0) or 0) / 100.0
+        if daily > 0 and spend > daily * 0.9:
+            alerts.append(
+                {
+                    "campaign_id": c.id,
+                    "name": c.name,
+                    "daily_budget": daily,
+                    "spend": spend,
+                    "severity": "overspent" if spend > daily else "near_limit",
+                }
+            )
+    return {"campaign_count": len(campaigns), "alert_count": len(alerts), "alerts": alerts}
+
+
 # ---------------------------------- forms ---------------------------------
 
 

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -80,3 +81,20 @@ class AccountSignal(Base):
     detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now, nullable=False)
+
+
+class SignalAlertRule(Base):
+    """Configurable alert rule for high-priority buying signals."""
+
+    __tablename__ = "signal_alert_rules"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    signal_types: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    min_confidence: Mapped[float] = mapped_column(Float, default=0.6, server_default="0.6", nullable=False)
+    notify_channel: Mapped[str] = mapped_column(String(30), default="in_app", server_default="in_app", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)

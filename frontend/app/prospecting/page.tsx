@@ -83,6 +83,11 @@ export default function ProspectingHubPage() {
  const [importing, setImporting] = useState(false);
  const [importSuccessMsg, setImportSuccessMsg] = useState<string | null>(null);
  const [searchError, setSearchError] = useState<string | null>(null);
+ const [icpProduct, setIcpProduct] = useState("");
+ const [icpDesc, setIcpDesc] = useState("");
+ const [icpMatches, setIcpMatches] = useState<{ lead_id: string; company_name: string; fit_score: number; fit_reasons: string[] }[]>([]);
+ const [monitors, setMonitors] = useState<{ id: string; domain: string; is_active: boolean }[]>([]);
+ const [monitorDomain, setMonitorDomain] = useState("");
 
  const API_BASE = getApiBase();
 
@@ -876,6 +881,100 @@ export default function ProspectingHubPage() {
           </div>
         </div>
  )}
+
+      {/* Product-Aware ICP Targeting & Continuous Account Monitors */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginTop: 24 }}>
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 8px 0" }}>Product-Aware ICP Targeting</h3>
+          <input
+            type="text"
+            value={icpProduct}
+            onChange={(e) => setIcpProduct(e.target.value)}
+            placeholder="Product name (e.g. Digital Vehicle Inspection)..."
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 8 }}
+          />
+          <input
+            type="text"
+            value={icpDesc}
+            onChange={(e) => setIcpDesc(e.target.value)}
+            placeholder="Target use case / industry keywords..."
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 8 }}
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!icpProduct.trim() || !icpDesc.trim()) return;
+              const res = await fetchWithAuth(`${API_BASE}/prospecting/product-targeting`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ product_name: icpProduct.trim(), product_description: icpDesc.trim() }),
+              });
+              if (res.ok) {
+                const body = await res.json();
+                setIcpMatches(body.matched_accounts || []);
+              }
+            }}
+            style={{ padding: "7px 14px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+          >
+            Find Matching Accounts
+          </button>
+          {icpMatches.length > 0 && (
+            <ul style={{ margin: "10px 0 0", padding: "0 0 0 18px", fontSize: 12.5, color: "#334155" }}>
+              {icpMatches.slice(0, 5).map((m) => (
+                <li key={m.lead_id}><strong>{m.company_name}</strong> ({m.fit_score}% fit) — {m.fit_reasons.join(", ")}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Continuous Account Monitors</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${API_BASE}/prospecting/monitors`);
+                if (res.ok) setMonitors(await res.json());
+              }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+            >
+              Load
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input
+              type="text"
+              value={monitorDomain}
+              onChange={(e) => setMonitorDomain(e.target.value)}
+              placeholder="Domain to watch (e.g. acme.com)..."
+              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!monitorDomain.trim()) return;
+                const res = await fetchWithAuth(`${API_BASE}/prospecting/monitors`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ domain: monitorDomain.trim() }),
+                });
+                if (res.ok) {
+                  const created = await res.json();
+                  setMonitors((prev) => [...prev, created]);
+                  setMonitorDomain("");
+                }
+              }}
+              style={{ padding: "7px 12px", borderRadius: 6, background: "#0f172a", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Watch
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+            {monitors.map((m) => <li key={m.id}>{m.domain} ({m.is_active ? "active" : "paused"})</li>)}
+            {monitors.length === 0 && <li style={{ color: "#94a3b8" }}>No domains on watchlist yet.</li>}
+          </ul>
+        </div>
+      </div>
 
     </div>
  );

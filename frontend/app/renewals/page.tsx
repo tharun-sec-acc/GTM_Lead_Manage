@@ -41,6 +41,7 @@ export default function RenewalsPage() {
  const [selectedQBR, setSelectedQBR] = useState<QBROutline | null>(null);
  const [generatingQBR, setGeneratingQBR] = useState<boolean>(false);
  const [stageFilter, setStageFilter] = useState<string>("all");
+ const [revAnalytics, setRevAnalytics] = useState<{ arr?: number; mrr?: number; expansion_pipeline?: number; at_risk_revenue?: number; net_revenue_retention_pct?: number } | null>(null);
 
  const API = getApiBase();
 
@@ -359,6 +360,37 @@ export default function RenewalsPage() {
           </div>
         </div>
  )}
+
+      {/* ARR / MRR / NRR Revenue Analytics */}
+      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Subscription Revenue Analytics (ARR / MRR / NRR)</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
+              const headers: Record<string, string> = { Accept: "application/json" };
+              if (token) headers["Authorization"] = `Bearer ${token}`;
+              const res = await fetch(`${API}/api/renewals/revenue-analytics`, { headers, cache: "no-store" });
+              if (res.ok) setRevAnalytics(await res.json());
+            }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+          >
+            Load Revenue Analytics
+          </button>
+        </div>
+        {revAnalytics ? (
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 13, color: "#334155" }}>
+            <span>ARR: <strong>₹{revAnalytics.arr}</strong></span>
+            <span>MRR: <strong>₹{revAnalytics.mrr}</strong></span>
+            <span>Expansion: <strong>₹{revAnalytics.expansion_pipeline}</strong></span>
+            <span>At-Risk: <strong>₹{revAnalytics.at_risk_revenue}</strong></span>
+            <span>NRR: <strong>{revAnalytics.net_revenue_retention_pct}%</strong></span>
+          </div>
+        ) : (
+          <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>Click to compute observed ARR, MRR, expansion, at-risk revenue, and NRR %.</p>
+        )}
+      </div>
     </main>
  );
 }

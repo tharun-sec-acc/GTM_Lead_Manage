@@ -1003,3 +1003,250 @@ def test_connected_11_stage_revos_customer_journey():
     body = j.json()
     assert body["total_stages"] == 11
     assert body["connected_stages_completed"] >= 2
+
+
+def test_saas_admin_org_units_roles_security_whitelabel_resellers_and_vault_rotation():
+    client = TestClient(app)
+    _, headers, _ = _register_tenant(client, "admin11")
+
+    ou = client.post("/admin/org-units", headers=headers, json={"name": "APAC Sales", "unit_type": "branch", "region": "India"})
+    assert ou.status_code == 201, ou.text
+    assert len(client.get("/admin/org-units", headers=headers).json()) == 1
+
+    imp = client.post(
+        "/admin/users/bulk-import",
+        headers=headers,
+        json={"users": [{"email": f"rep-{uuid4().hex[:6]}@ex.com", "full_name": "Rep One", "role": "rep"}]},
+    )
+    assert imp.status_code == 201 and imp.json()["imported"] == 1
+
+    role = client.post(
+        "/admin/roles",
+        headers=headers,
+        json={"name": "Regional Manager", "record_scope": "team", "permissions": {"crm": "write"}},
+    )
+    assert role.status_code == 201
+    assert len(client.get("/admin/roles", headers=headers).json()) == 1
+
+    sec = client.put("/admin/security-policy", headers=headers, json={"mfa_required": True, "min_password_length": 12})
+    assert sec.status_code == 200 and sec.json()["mfa_required"] is True
+
+    wl = client.put("/admin/white-label", headers=headers, json={"custom_domain": "crm.partner.example", "primary_color": "#0ea5e9"})
+    assert wl.status_code == 200 and wl.json()["custom_domain"] == "crm.partner.example"
+
+    res = client.post("/admin/resellers", headers=headers, json={"partner_name": "Growth Partner", "partner_email": "p@partner.example"})
+    assert res.status_code == 201
+    assert len(client.get("/admin/resellers", headers=headers).json()) == 1
+
+    exp = client.get("/admin/data/export", headers=headers)
+    assert exp.status_code == 200 and "counts" in exp.json()
+
+    mkt = client.get("/api/tenant-integrations/marketplace", headers=headers)
+    assert mkt.status_code == 200 and mkt.json()["total"] >= 1
+
+    rot = client.post(
+        "/api/tenant-integrations/twilio/rotate",
+        headers=headers,
+        json={"secrets": {"account_sid": "AC9999999999", "auth_token": "tok_rotated_123456"}},
+    )
+    assert rot.status_code == 200 and rot.json()["status"] == "rotated"
+
+
+def test_prospecting_saved_searches_lists_bulk_enrich_product_targeting_and_monitors():
+    client = TestClient(app)
+    _, headers, _ = _register_tenant(client, "prosp12")
+
+    ss = client.post("/prospecting/saved-searches", headers=headers, json={"name": "Manufacturing CFOs", "query_params": {"title": "CFO"}})
+    assert ss.status_code == 201 and len(client.get("/prospecting/saved-searches", headers=headers).json()) == 1
+
+    imp = client.post(
+        "/prospecting/import",
+        headers=headers,
+        json={"prospects": [{"company_name": "Precision Motors", "email": "ops@precision.example", "domain": "precision.example", "industry": "Automotive", "source": "manual"}]},
+    )
+    assert imp.status_code in (200, 201)
+    lead_id = client.get("/leads", headers=headers).json()[0]["id"]
+
+    lst = client.post("/prospecting/lists", headers=headers, json={"name": "Q1 Target Accounts"})
+    assert lst.status_code == 201
+    lst_id = lst.json()["id"]
+    add_res = client.post(f"/prospecting/lists/{lst_id}/add", headers=headers, json={"lead_ids": [lead_id]})
+    assert add_res.status_code == 200 and add_res.json()["lead_count"] == 1
+
+    enr = client.post("/prospecting/bulk-enrich", headers=headers, json={"lead_ids": [lead_id]})
+    assert enr.status_code == 200 and enr.json()["enriched_count"] == 1
+    hist = client.get(f"/prospecting/enrichment-history/{lead_id}", headers=headers)
+    assert hist.status_code == 200 and hist.json()[0]["verification_status"] == "verified"
+
+    tgt = client.post(
+        "/prospecting/product-targeting",
+        headers=headers,
+        json={"product_name": "Digital Vehicle Inspection", "product_description": "Automotive inspection platform", "target_industries": ["Automotive"]},
+    )
+    assert tgt.status_code == 200 and len(tgt.json()["matched_accounts"]) >= 1
+
+    mon = client.post("/prospecting/monitors", headers=headers, json={"domain": "precision.example", "lead_id": lead_id})
+    assert mon.status_code == 201 and len(client.get("/prospecting/monitors", headers=headers).json()) == 1
+
+
+def test_signals_multi_source_taxonomy_dedup_calibrated_score_and_alerts():
+    client = TestClient(app)
+    _, headers, _ = _register_tenant(client, "sig13")
+
+    tax = client.get("/signals/taxonomy", headers=headers)
+    assert tax.status_code == 200 and len(tax.json()["signals"]) == 12
+
+    imp = client.post(
+        "/prospecting/import",
+        headers=headers,
+        json={"prospects": [{"company_name": "Signal Corp", "email": "s@signal.example", "source": "manual"}]},
+    )
+    assert imp.status_code in (200, 201)
+    lead_id = client.get("/leads", headers=headers).json()[0]["id"]
+
+    s1 = client.post(
+        "/signals/ingest",
+        headers=headers,
+        json={
+            "lead_id": lead_id,
+            "signal_type": "government_tender",
+            "title": "EV Fleet Tender 2026",
+            "description": "Published tender for 200 EV inspection units.",
+            "source_url": "https://tenders.example.gov/ev-2026",
+            "freshness_days": 2,
+            "relevance_score": 0.8,
+        },
+    )
+    assert s1.status_code == 201 and s1.json()["deduplicated"] is False
+
+    s2 = client.post(
+        "/signals/ingest",
+        headers=headers,
+        json={
+            "lead_id": lead_id,
+            "signal_type": "government_tender",
+            "title": "EV Fleet Tender 2026",
+            "description": "Duplicate tender",
+        },
+    )
+    assert s2.status_code == 201 and s2.json()["deduplicated"] is True
+
+    rule = client.post("/signals/alert-rules", headers=headers, json={"name": "Tender Alert", "signal_types": ["government_tender"]})
+    assert rule.status_code == 201 and len(client.get("/signals/alert-rules", headers=headers).json()) == 1
+
+
+def test_crm_territories_routing_playbooks_hierarchy_and_bulk_update():
+    client = TestClient(app)
+    _, headers, _ = _register_tenant(client, "crm14")
+
+    imp = client.post(
+        "/prospecting/import",
+        headers=headers,
+        json={
+            "prospects": [
+                {"company_name": "Parent Holding Ltd", "email": "hq@parent.example", "location": "Bengaluru", "industry": "Manufacturing", "source": "manual"},
+                {"company_name": "Child Plant Pvt Ltd", "email": "plant@child.example", "location": "Pune", "industry": "Manufacturing", "source": "manual"},
+            ]
+        },
+    )
+    assert imp.status_code in (200, 201)
+    leads = client.get("/leads", headers=headers).json()
+    parent_id, child_id = leads[0]["id"], leads[1]["id"]
+
+    ter = client.post("/crm/territories", headers=headers, json={"name": "South India Mfg", "regions": ["Bengaluru"], "industries": ["Manufacturing"]})
+    assert ter.status_code == 201
+    rt = client.post(f"/crm/leads/{parent_id}/route", headers=headers)
+    assert rt.status_code == 200 and rt.json()["territory"] == "South India Mfg"
+
+    pb = client.post("/crm/playbooks", headers=headers, json={"name": "Enterprise MEDDIC", "framework": "MEDDIC", "checklist_items": ["Economic Buyer", "Metrics"]})
+    assert pb.status_code == 201 and len(client.get("/crm/playbooks", headers=headers).json()) == 1
+
+    hier = client.post(f"/crm/accounts/{parent_id}/hierarchy", headers=headers, json={"child_lead_id": child_id})
+    assert hier.status_code == 201
+    get_h = client.get(f"/crm/accounts/{parent_id}/hierarchy", headers=headers)
+    assert get_h.status_code == 200 and len(get_h.json()["subsidiaries"]) == 1
+
+    bulk = client.post("/crm/leads/bulk-update", headers=headers, json={"lead_ids": [parent_id, child_id], "lifecycle_stage": "qualified"})
+    assert bulk.status_code == 200 and bulk.json()["updated_count"] == 2
+
+
+def test_deep_module_capabilities_telephony_inbox_ads_automation_commerce():
+    client = TestClient(app)
+    _, headers, _ = _register_tenant(client, "deep514")
+
+    # 1.7 Call disposition -> CRM activity
+    imp = client.post(
+        "/prospecting/import",
+        headers=headers,
+        json={"prospects": [{"company_name": "Deep Corp", "email": "ops@deep.example", "phone": "+919999999999", "source": "manual"}]},
+    )
+    assert imp.status_code in (200, 201)
+    lead_id = client.get("/leads", headers=headers).json()[0]["id"]
+
+    from app.models import Organization
+    from app.telephony.models import CallRecord
+
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        org = db.query(Organization).order_by(Organization.created_at.desc()).first()
+        call = CallRecord(organization_id=org.id, lead_id=lead_id, from_number="+911111111111", to_number="+919999999999", direction="outbound", status="completed", duration_seconds=60)
+        db.add(call)
+        db.commit()
+        db.refresh(call)
+        call_id = call.id
+    finally:
+        gen.close()
+
+    disp = client.post(f"/telephony/calls/{call_id}/disposition", headers=headers, json={"disposition": "qualified", "notes": "Requested proposal"})
+    assert disp.status_code == 200 and disp.json()["crm_activity_logged"] is True
+
+    # 1.8 Omnichannel conversation merge
+    c1 = client.post("/inbox", headers=headers, json={"channel": "email", "subject": "Thread A", "lead_id": lead_id}).json()["id"]
+    c2 = client.post("/inbox", headers=headers, json={"channel": "email", "subject": "Thread B", "lead_id": lead_id}).json()["id"]
+    m_res = client.post(f"/inbox/{c1}/merge", headers=headers, json={"source_conversation_id": c2})
+    assert m_res.status_code == 200 and m_res.json()["merged_into"] == c1
+
+    # 1.9 Advertising pacing alerts
+    pacing = client.get("/advertising/pacing-alerts", headers=headers)
+    assert pacing.status_code == 200 and "alerts" in pacing.json()
+
+    # 1.10 Automation execution step debugger
+    wf_id = client.post("/automation/workflows", headers=headers, json={"name": "Debug WF", "trigger_type": "manual", "is_active": True, "nodes": []}).json()["id"]
+    from app.automation.models import WorkflowExecution
+
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        org = db.query(Organization).order_by(Organization.created_at.desc()).first()
+        ex = WorkflowExecution(organization_id=org.id, workflow_id=wf_id, status="completed", context_data={"step": 1})
+        db.add(ex)
+        db.commit()
+        db.refresh(ex)
+        ex_id = ex.id
+    finally:
+        gen.close()
+
+    dbg = client.get(f"/automation/executions/{ex_id}/debug", headers=headers)
+    assert dbg.status_code == 200 and dbg.json()["execution_id"] == ex_id
+
+    # 1.14 Quote discount approval & exchange rates
+    q_res = client.post(
+        "/commerce/quotes",
+        headers=headers,
+        json={
+            "lead_id": lead_id,
+            "customer_name": "Deep Corp",
+            "customer_email": "ops@deep.example",
+            "title": "Enterprise Quote",
+            "currency": "INR",
+            "items": [{"description": "Enterprise Plan", "quantity": 1, "unit_price": 10000.0}],
+        },
+    )
+    assert q_res.status_code == 201, q_res.text
+    q_id = q_res.json()["id"]
+    app_q = client.post(f"/commerce/quotes/{q_id}/approve-discount", headers=headers, json={"discount_pct": 15})
+    assert app_q.status_code == 200 and app_q.json()["status"] == "approved"
+
+    fx = client.get("/commerce/exchange-rates?base=INR", headers=headers)
+    assert fx.status_code == 200 and fx.json()["rates_vs_inr"]["USD"] > 0

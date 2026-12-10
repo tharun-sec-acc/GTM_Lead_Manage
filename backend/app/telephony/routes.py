@@ -296,3 +296,40 @@ def get_contact_centre_status(
     }
 
 
+@router.post("/calls/{call_id}/disposition")
+def record_call_disposition(
+    call_id: str,
+    payload: dict,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Records call disposition & notes and syncs an Activity onto the linked CRM Lead."""
+    from sqlalchemy import select
+    from app.crm.models import Activity
+    from app.telephony.models import CallRecord
+
+    call = db.scalar(
+        select(CallRecord).where(CallRecord.id == call_id, CallRecord.organization_id == tenant.organization_id)
+    )
+    if not call:
+        raise HTTPException(status_code=404, detail="Call log not found.")
+    disposition = str(payload.get("disposition") or "connected").strip()
+    notes = str(payload.get("notes") or "").strip()
+    call.disposition_code = disposition
+    call.notes = notes
+    call.ai_summary = f"[{disposition}] {notes}".strip()
+    if call.lead_id:
+        db.add(
+            Activity(
+                organization_id=tenant.organization_id,
+                lead_id=call.lead_id,
+                owner_id=tenant.user_id,
+                activity_type="call",
+                subject=f"Call disposition: {disposition}",
+                body=notes or f"Call {call.id} marked {disposition}.",
+            )
+        )
+    db.commit()
+    return {"call_id": call.id, "disposition": disposition, "crm_activity_logged": bool(call.lead_id)}
+
+

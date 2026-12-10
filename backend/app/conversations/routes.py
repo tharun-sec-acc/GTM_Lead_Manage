@@ -469,6 +469,41 @@ def opt_out_link(
     }
 
 
+@router.post("/{conversation_id}/merge")
+def merge_conversations(
+    conversation_id: str,
+    payload: dict,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Merges another tenant conversation's messages into this conversation for unified customer identity."""
+    source_id = str(payload.get("source_conversation_id") or "").strip()
+    if not source_id or source_id == conversation_id:
+        raise HTTPException(status_code=400, detail="Valid distinct source_conversation_id is required.")
+
+    target = session.scalar(
+        select(Conversation).where(
+            Conversation.id == conversation_id, Conversation.organization_id == ctx.org_id
+        )
+    )
+    source = session.scalar(
+        select(Conversation).where(
+            Conversation.id == source_id, Conversation.organization_id == ctx.org_id
+        )
+    )
+    if not target or not source:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    msgs = session.scalars(
+        select(ConversationMessage).where(ConversationMessage.conversation_id == source.id)
+    ).all()
+    for m in msgs:
+        m.conversation_id = target.id
+    source.status = "resolved"
+    session.commit()
+    return {"merged_into": target.id, "source_id": source.id, "moved_messages": len(msgs)}
+
+
 @public_router.get("/opt-out")
 def public_opt_out(token: str = Query(min_length=10, max_length=2000)):
     """One-click unsubscribe; no login required and no address echo beyond the channel."""

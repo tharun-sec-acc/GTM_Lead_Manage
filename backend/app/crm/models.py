@@ -244,3 +244,55 @@ class SavedView(Base):
     filters: Mapped[dict] = mapped_column(JSON, default=dict)
     is_shared: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class CrmTerritory(Base):
+    """Geographic and industry-based territory routing rule."""
+
+    __tablename__ = "crm_territories"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    regions: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    industries: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    owner_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SalesPlaybook(Base):
+    """Sales qualification framework, stage checklist, and talk-track playbook."""
+
+    __tablename__ = "crm_sales_playbooks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    framework: Mapped[str] = mapped_column(String(40), default="MEDDIC", server_default="MEDDIC", nullable=False)
+    stage_name: Mapped[str] = mapped_column(String(80), default="Discovery", server_default="Discovery", nullable=False)
+    checklist_items: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    talk_track: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AccountHierarchyLink(Base):
+    """Parent-child / subsidiary account relationship between leads/accounts."""
+
+    __tablename__ = "crm_account_hierarchy"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    parent_lead_id: Mapped[str] = mapped_column(
+        ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    child_lead_id: Mapped[str] = mapped_column(
+        ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    relationship_type: Mapped[str] = mapped_column(String(40), default="subsidiary", server_default="subsidiary", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

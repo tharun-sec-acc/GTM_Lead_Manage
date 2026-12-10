@@ -392,3 +392,46 @@ def replay_failed_execution(
         "new_execution_id": replayed.id,
         "execution_status": replayed.status,
     }
+
+
+@router.get("/executions/{execution_id}/debug")
+def debug_workflow_execution(
+    execution_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Step-level input/output inspector for automation workflow debugging."""
+    from app.automation.models import WorkflowExecutionStep
+
+    execution = session.scalar(
+        select(WorkflowExecution).where(
+            WorkflowExecution.id == execution_id,
+            WorkflowExecution.organization_id == ctx.org_id,
+        )
+    )
+    if not execution:
+        raise HTTPException(status_code=404, detail="Workflow execution not found.")
+    steps = session.scalars(
+        select(WorkflowExecutionStep)
+        .where(WorkflowExecutionStep.execution_id == execution.id)
+        .order_by(WorkflowExecutionStep.executed_at.asc())
+    ).all()
+    return {
+        "execution_id": execution.id,
+        "workflow_id": execution.workflow_id,
+        "status": execution.status,
+        "context_data": execution.context_data,
+        "error_message": execution.error_message,
+        "steps": [
+            {
+                "id": s.id,
+                "node_id": s.node_id,
+                "node_type": s.node_type,
+                "status": s.status,
+                "input_data": s.input_data,
+                "output_data": s.output_data,
+                "error_message": s.error_message,
+            }
+            for s in steps
+        ],
+    }

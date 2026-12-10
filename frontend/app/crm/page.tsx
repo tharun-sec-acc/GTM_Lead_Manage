@@ -134,6 +134,10 @@ export default function CrmPage() {
  const [showForm, setShowForm] = useState(false);
  const [showTemplates, setShowTemplates] = useState(false);
  const [showAiModal, setShowAiModal] = useState(false);
+ const [territories, setTerritories] = useState<{ id: string; name: string; regions: string[]; industries: string[] }[]>([]);
+ const [playbooks, setPlaybooks] = useState<{ id: string; name: string; framework: string; stage_name: string }[]>([]);
+ const [newTerritory, setNewTerritory] = useState("");
+ const [newPlaybook, setNewPlaybook] = useState("");
  const [templates, setTemplates] = useState<any[]>([]);
  const [applyingTemplate, setApplyingTemplate] = useState<string | null>(null);
 
@@ -888,6 +892,105 @@ export default function CrmPage() {
  industryDefault="Automotive & Fleet Logistics"
  onApply={handleApplyAiPipeline}
       />
+
+      {/* Territory Routing & Sales Playbooks */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginTop: 24 }}>
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Territory Routing</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${API_BASE}/crm/territories`);
+                if (res.ok) setTerritories(await res.json());
+              }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+            >
+              Load
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input
+              type="text"
+              value={newTerritory}
+              onChange={(e) => setNewTerritory(e.target.value)}
+              placeholder="New territory (e.g. West India)..."
+              style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newTerritory.trim()) return;
+                const res = await fetchWithAuth(`${API_BASE}/crm/territories`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: newTerritory.trim(), regions: [newTerritory.trim()] }),
+                });
+                if (res.ok) {
+                  const item = await res.json();
+                  setTerritories((prev) => [...prev, { ...item, regions: [newTerritory.trim()], industries: [] }]);
+                  setNewTerritory("");
+                }
+              }}
+              style={{ padding: "6px 12px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Add
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+            {territories.map((t) => <li key={t.id}>{t.name}</li>)}
+            {territories.length === 0 && <li style={{ color: "#94a3b8" }}>Click Load or add a territory rule.</li>}
+          </ul>
+        </div>
+
+        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Sales Playbooks (MEDDIC / BANT)</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetchWithAuth(`${API_BASE}/crm/playbooks`);
+                if (res.ok) setPlaybooks(await res.json());
+              }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+            >
+              Load
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input
+              type="text"
+              value={newPlaybook}
+              onChange={(e) => setNewPlaybook(e.target.value)}
+              placeholder="Playbook name..."
+              style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newPlaybook.trim()) return;
+                const res = await fetchWithAuth(`${API_BASE}/crm/playbooks`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: newPlaybook.trim(), framework: "MEDDIC", checklist_items: ["Economic Buyer", "Metrics"] }),
+                });
+                if (res.ok) {
+                  const item = await res.json();
+                  setPlaybooks((prev) => [...prev, item]);
+                  setNewPlaybook("");
+                }
+              }}
+              style={{ padding: "6px 12px", borderRadius: 6, background: "#0f172a", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Add
+            </button>
+          </div>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+            {playbooks.map((p) => <li key={p.id}>{p.name} ({p.framework})</li>)}
+            {playbooks.length === 0 && <li style={{ color: "#94a3b8" }}>Click Load or add a qualification playbook.</li>}
+          </ul>
+        </div>
+      </div>
     </div>
  );
 }

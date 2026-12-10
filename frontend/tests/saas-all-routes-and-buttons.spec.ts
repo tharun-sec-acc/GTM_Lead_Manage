@@ -305,7 +305,7 @@ test("integrations vault: all tabs, voice/webcalling/agent BYO providers, modal 
   await page.goto("/settings/integrations");
 
   // Default tab is Tenant BYO
-  await expect(page.getByText("Bring Your Own API Keys (BYO Dynamic Credentials)")).toBeVisible();
+  await expect(page.getByText("Bring Your Own API Keys (Tenant BYO)")).toBeVisible();
 
   // Filter by Voice Calling, WebCalling & Sarvam AI
   await page.getByRole("button", { name: /Voice Calling, WebCalling & Sarvam AI/i }).click();
@@ -313,8 +313,8 @@ test("integrations vault: all tabs, voice/webcalling/agent BYO providers, modal 
   await expect(page.getByText("Exotel Indian Cloud Telephony")).toBeVisible();
   await expect(page.getByText("In-Browser WebCalling Gateway")).toBeVisible();
 
-  // Click Test Ping on Sarvam AI
-  const pingButtons = page.getByRole("button", { name: /Test Ping/i });
+  // Click Check settings on Sarvam AI
+  const pingButtons = page.getByRole("button", { name: /Check settings/i });
   await pingButtons.first().click();
   await expect(page.getByText(/Verification Passed/i)).toBeVisible();
 
@@ -347,11 +347,11 @@ test("telephony studio: all 4 tabs, Sarvam simulator, and Central OS auto-sync w
 
   // Tab 2: In-Browser WebCalling & Links
   await page.getByRole("button", { name: /In-Browser WebCalling & Links/i }).click();
-  await expect(page.getByText("Agent WebRTC Softphone")).toBeVisible();
+  await expect(page.getByText("Manual call logging")).toBeVisible();
 
-  // Tab 3: Carrier Voice Dialpad
-  await page.getByRole("button", { name: /Carrier Voice Dialpad/i }).click();
-  await expect(page.getByText("Cloud Carrier Dialpad")).toBeVisible();
+  // Tab 3: Carrier settings and call logs
+  await page.getByRole("button", { name: /Carrier settings and call logs/i }).click();
+  await expect(page.getByText("Carrier call log")).toBeVisible();
 
   // Tab 4: Call Analytics & Recordings Vault
   await page.getByRole("button", { name: /Call Analytics & Recordings Vault/i }).click();

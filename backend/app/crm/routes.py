@@ -1564,4 +1564,201 @@ def get_predictive_revenue_forecast(
     }
 
 
+# --- 1.4 Territories, Lead Routing, Playbooks, Account Hierarchy & Bulk Updates ---
+
+@router.get("/territories")
+def list_territories(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import CrmTerritory
+
+    rows = session.scalars(select(CrmTerritory).where(CrmTerritory.organization_id == ctx.org_id)).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "regions": r.regions,
+            "industries": r.industries,
+            "owner_user_id": r.owner_user_id,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/territories", status_code=201)
+def create_territory(
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import CrmTerritory
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Territory name is required.")
+    ter = CrmTerritory(
+        organization_id=ctx.org_id,
+        name=name,
+        regions=[str(x) for x in (payload.get("regions") or [])],
+        industries=[str(x) for x in (payload.get("industries") or [])],
+        owner_user_id=payload.get("owner_user_id") or ctx.user_id,
+    )
+    session.add(ter)
+    session.commit()
+    session.refresh(ter)
+    return {"id": ter.id, "name": ter.name, "owner_user_id": ter.owner_user_id}
+
+
+@router.post("/leads/{lead_id}/route")
+def route_lead_by_territory(
+    lead_id: str,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    """Routes a lead to the matching territory owner (by region or industry)."""
+    from app.crm.models import CrmTerritory
+
+    lead = session.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == ctx.org_id))
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    territories = session.scalars(select(CrmTerritory).where(CrmTerritory.organization_id == ctx.org_id)).all()
+    loc = (lead.location or "").lower()
+    ind = (lead.industry or "").lower()
+    matched = None
+    for t in territories:
+        if any(r.lower() in loc for r in (t.regions or [])) or any(i.lower() in ind for i in (t.industries or [])):
+            matched = t
+            break
+    if not matched and territories:
+        matched = territories[0]
+    assigned_owner = matched.owner_user_id if matched else ctx.user_id
+    lead.owner_id = assigned_owner
+    session.commit()
+    return {
+        "lead_id": lead.id,
+        "assigned_owner_id": assigned_owner,
+        "territory": matched.name if matched else "default_rep",
+    }
+
+
+@router.get("/playbooks")
+def list_sales_playbooks(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import SalesPlaybook
+
+    rows = session.scalars(select(SalesPlaybook).where(SalesPlaybook.organization_id == ctx.org_id)).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "framework": r.framework,
+            "stage_name": r.stage_name,
+            "checklist_items": r.checklist_items,
+            "talk_track": r.talk_track,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/playbooks", status_code=201)
+def create_sales_playbook(
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import SalesPlaybook
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Playbook name is required.")
+    pb = SalesPlaybook(
+        organization_id=ctx.org_id,
+        name=name,
+        framework=str(payload.get("framework") or "MEDDIC"),
+        stage_name=str(payload.get("stage_name") or "Discovery"),
+        checklist_items=list(payload.get("checklist_items") or []),
+        talk_track=payload.get("talk_track"),
+    )
+    session.add(pb)
+    session.commit()
+    session.refresh(pb)
+    return {"id": pb.id, "name": pb.name, "framework": pb.framework, "stage_name": pb.stage_name}
+
+
+@router.get("/accounts/{lead_id}/hierarchy")
+def get_account_hierarchy(
+    lead_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import AccountHierarchyLink
+
+    children = session.scalars(
+        select(AccountHierarchyLink).where(
+            AccountHierarchyLink.organization_id == ctx.org_id,
+            AccountHierarchyLink.parent_lead_id == lead_id,
+        )
+    ).all()
+    parents = session.scalars(
+        select(AccountHierarchyLink).where(
+            AccountHierarchyLink.organization_id == ctx.org_id,
+            AccountHierarchyLink.child_lead_id == lead_id,
+        )
+    ).all()
+    return {
+        "lead_id": lead_id,
+        "parent_links": [{"id": p.id, "parent_lead_id": p.parent_lead_id, "relationship_type": p.relationship_type} for p in parents],
+        "subsidiaries": [{"id": c.id, "child_lead_id": c.child_lead_id, "relationship_type": c.relationship_type} for c in children],
+    }
+
+
+@router.post("/accounts/{lead_id}/hierarchy", status_code=201)
+def add_account_hierarchy_link(
+    lead_id: str,
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    from app.crm.models import AccountHierarchyLink
+
+    child_lead_id = str(payload.get("child_lead_id") or "").strip()
+    if not child_lead_id or child_lead_id == lead_id:
+        raise HTTPException(status_code=400, detail="Valid distinct child_lead_id is required.")
+    link = AccountHierarchyLink(
+        organization_id=ctx.org_id,
+        parent_lead_id=lead_id,
+        child_lead_id=child_lead_id,
+        relationship_type=str(payload.get("relationship_type") or "subsidiary"),
+    )
+    session.add(link)
+    session.commit()
+    session.refresh(link)
+    return {"id": link.id, "parent_lead_id": lead_id, "child_lead_id": child_lead_id}
+
+
+@router.post("/leads/bulk-update")
+def bulk_update_leads(
+    payload: dict,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    """Bulk updates lifecycle_stage or owner_id across tenant leads."""
+    lead_ids = [str(x) for x in (payload.get("lead_ids") or []) if x]
+    if not lead_ids:
+        raise HTTPException(status_code=400, detail="lead_ids is required.")
+    leads = session.scalars(select(Lead).where(Lead.organization_id == ctx.org_id, Lead.id.in_(lead_ids))).all()
+    updated = 0
+    for lead in leads:
+        if "lifecycle_stage" in payload and payload["lifecycle_stage"]:
+            lead.lifecycle_stage = str(payload["lifecycle_stage"])
+        if "owner_id" in payload and payload["owner_id"]:
+            lead.owner_id = str(payload["owner_id"])
+        updated += 1
+    session.commit()
+    return {"updated_count": updated}
+
+
 

@@ -31,6 +31,52 @@ def list_integrations(
     return service.list_tenant_credentials(session, ctx.org_id)
 
 
+@router.get("/marketplace")
+def get_integration_marketplace(
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Integration marketplace view with connection status, telemetry summary, and troubleshooting."""
+    items = service.list_tenant_credentials(session, ctx.org_id)
+    return {
+        "total": len(items),
+        "connected_count": sum(1 for i in items if i.get("is_active")),
+        "integrations": items,
+    }
+
+
+@router.post("/{provider}/rotate")
+def rotate_integration_credentials(
+    provider: str,
+    data: SaveCredentialRequest,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Rotates encrypted secrets for an existing tenant integration and logs audit event."""
+    try:
+        cred = service.save_tenant_credential(
+            session=session,
+            org_id=ctx.org_id,
+            provider=provider,
+            secret_data=data.secrets,
+            public_settings=data.settings,
+        )
+        session.add(
+            AuditLog(
+                organization_id=ctx.org_id,
+                user_id=ctx.user_id,
+                action="integration.rotated",
+                resource_type="tenant_integration",
+                resource_id=provider,
+                details={"provider": provider},
+            )
+        )
+        session.commit()
+        return {"status": "rotated", "provider": provider, "last_tested_at": cred.last_tested_at}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.post("/{provider}")
 def save_integration_credentials(
     provider: str,

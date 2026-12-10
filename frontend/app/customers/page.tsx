@@ -91,6 +91,9 @@ export default function CustomersPage() {
  const [priority, setPriority] = useState("medium");
  const [category, setCategory] = useState("technical");
  const [submitting, setSubmitting] = useState(false);
+ const [kbQuestion, setKbQuestion] = useState("");
+ const [kbAnswer, setKbAnswer] = useState<{ grounded: boolean; answer: string } | null>(null);
+ const [supportAnalytics, setSupportAnalytics] = useState<{ fcr_rate_pct?: number; backlog_count?: number; sla_compliance_pct?: number } | null>(null);
 
  const headers = {
     "Content-Type": "application/json",
@@ -984,6 +987,58 @@ export default function CustomersPage() {
           </div>
         </div>
  )}
+
+      {/* Knowledge Base Grounded AI Support & Support Analytics */}
+      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Knowledge-Grounded AI Support &amp; Analytics</h3>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await fetch(`${API_BASE}/customers/support/analytics`, { headers, credentials: "include" });
+              if (res.ok) setSupportAnalytics(await res.json());
+            }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+          >
+            Load Support Analytics
+          </button>
+        </div>
+        {supportAnalytics && (
+          <div style={{ marginBottom: 12, fontSize: 13, color: "#334155" }}>
+            FCR Rate: <strong>{supportAnalytics.fcr_rate_pct}%</strong> · Backlog: <strong>{supportAnalytics.backlog_count}</strong> · SLA Compliance: <strong>{supportAnalytics.sla_compliance_pct}%</strong>
+          </div>
+        )}
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            type="text"
+            value={kbQuestion}
+            onChange={(e) => setKbQuestion(e.target.value)}
+            placeholder="Ask Knowledge Base AI Agent..."
+            style={{ flex: 1, padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!kbQuestion.trim()) return;
+              const res = await fetch(`${API_BASE}/customers/kb/ai-answer`, {
+                method: "POST",
+                headers,
+                credentials: "include",
+                body: JSON.stringify({ question: kbQuestion.trim() }),
+              });
+              if (res.ok) setKbAnswer(await res.json());
+            }}
+            style={{ padding: "8px 14px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+          >
+            Ask KB Agent
+          </button>
+        </div>
+        {kbAnswer && (
+          <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 13 }}>
+            <strong>{kbAnswer.grounded ? "Grounded Answer:" : "No KB Match:"}</strong> {kbAnswer.answer}
+          </div>
+        )}
+      </div>
     </div>
  );
 }
