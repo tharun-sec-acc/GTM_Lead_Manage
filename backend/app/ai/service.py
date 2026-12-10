@@ -5,6 +5,7 @@ Single entry point for structured JSON generation across providers:
 - ``bedrock`` — AWS Bedrock Converse (existing implementation in ``app.bedrock``).
 - ``openai_compatible`` — any OpenAI-style ``/chat/completions`` endpoint:
   OpenAI, Groq, Ollama, Azure OpenAI, Gemini's OpenAI-compat endpoint, etc.
+- ``anthropic`` — Anthropic native Messages API (``/v1/messages``).
 
 Provider selection order for a tenant:
 
@@ -37,7 +38,7 @@ from app.studio.models import TenantIntegrationCredential
 
 logger = logging.getLogger("gtmprospecting.ai")
 
-AI_TENANT_PROVIDERS = ("openai", "groq", "ollama", "gemini", "openai_compatible", "azure_openai")
+AI_TENANT_PROVIDERS = ("openai", "groq", "ollama", "gemini", "openai_compatible", "azure_openai", "anthropic")
 DEFAULT_OPENAI_COMPAT_TIMEOUT = 120.0
 
 
@@ -77,8 +78,18 @@ def resolve_provider_config(session: Session | None = None, org_id: str | None =
             except Exception:
                 logger.warning("AI credential for org %s could not be decrypted", org_id)
         env_key = getattr(settings, "openai_compatible_api_key", None)
+        if provider_type == "bedrock":
+            return ProviderConfig(provider="bedrock", source="tenant")
+        if provider_type == "anthropic":
+            return ProviderConfig(
+                provider="anthropic",
+                model=cfg.get("model") or getattr(settings, "anthropic_model", None),
+                base_url=cfg.get("base_url") or getattr(settings, "anthropic_base_url", None),
+                api_key=api_key or getattr(settings, "anthropic_api_key", None),
+                source="tenant",
+            )
         return ProviderConfig(
-            provider="bedrock" if provider_type == "bedrock" else "openai_compatible",
+            provider="openai_compatible",
             model=cfg.get("model") or getattr(settings, "openai_compatible_model", None),
             base_url=cfg.get("base_url") or getattr(settings, "openai_compatible_base_url", None),
             api_key=api_key or env_key,
@@ -88,6 +99,14 @@ def resolve_provider_config(session: Session | None = None, org_id: str | None =
     env_provider = (getattr(settings, "ai_provider", "") or "").lower()
     if env_provider == "bedrock" or not env_provider:
         return ProviderConfig(provider="bedrock", source="default")
+    if env_provider == "anthropic":
+        return ProviderConfig(
+            provider="anthropic",
+            model=getattr(settings, "anthropic_model", None),
+            base_url=getattr(settings, "anthropic_base_url", None),
+            api_key=getattr(settings, "anthropic_api_key", None),
+            source="env",
+        )
     return ProviderConfig(
         provider="openai_compatible",
         model=getattr(settings, "openai_compatible_model", None),
@@ -164,9 +183,75 @@ def _openai_compatible_converse(
     }
 
 
+
+
+def _anthropic_converse(
+    instruction: str,
+    data: dict,
+    *,
+    model: str | None,
+    base_url: str | None,
+    api_key: str | None,
+    max_tokens: int,
+) -> tuple[Any, dict]:
+    """Anthropic native Messages API (/v1/messages)."""
+    base = (base_url or getattr(settings, "anthropic_base_url", "") or "https://api.anthropic.com").rstrip("/")
+    key = api_key or getattr(settings, "anthropic_api_key", "")
+    model_id = model or getattr(settings, "anthropic_model", "")
+    if not key or not model_id:
+        raise RuntimeError(
+            "Anthropic provider is not configured: set ANTHROPIC_API_KEY and ANTHROPIC_MODEL "
+            "(tenant integration settings or environment)."
+        )
+    url = f"{base}/v1/messages"
+    headers = {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": getattr(settings, "anthropic_version", "") or "2023-06-01",
+    }
+    payload = {
+        "model": model_id,
+        "max_tokens": max_tokens,
+        "system": instruction,
+        "messages": [{"role": "user", "content": json.dumps(data)}],
+    }
+    try:
+        with httpx.Client(timeout=DEFAULT_OPENAI_COMPAT_TIMEOUT) as client:
+            resp = client.post(url, headers=headers, json=payload)
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"Anthropic request failed: {exc}") from exc
+    if resp.status_code != 200:
+        raise RuntimeError(f"Anthropic error {resp.status_code}: {resp.text[:300]}")
+    body = resp.json()
+    text = "".join(
+        part.get("text", "")
+        for part in (body.get("content") or [])
+        if isinstance(part, dict) and part.get("type") == "text"
+    ).strip()
+    if not text:
+        raise RuntimeError("Anthropic returned an empty response.")
+    parsed = None
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = _salvage_json(text)
+    if parsed is None:
+        raise RuntimeError("Anthropic returned invalid JSON.")
+    usage = body.get("usage") or {}
+    return parsed, {
+        "input_tokens": usage.get("input_tokens"),
+        "output_tokens": usage.get("output_tokens"),
+        "provider": "anthropic",
+        "model": model_id,
+    }
+
 def provider_configured(session: Session | None = None, org_id: str | None = None) -> bool:
     """True when the resolved provider has enough configuration to serve requests."""
     config = resolve_provider_config(session, org_id)
+    if config.provider == "anthropic":
+        key = config.api_key or getattr(settings, "anthropic_api_key", "")
+        model = config.model or getattr(settings, "anthropic_model", "")
+        return bool(key and model)
     if config.provider == "openai_compatible":
         base = config.base_url or getattr(settings, "openai_compatible_base_url", "")
         model = config.model or getattr(settings, "openai_compatible_model", "")
@@ -192,6 +277,34 @@ def converse_json(
     """
     config = resolve_provider_config(session, org_id)
 
+    try:
+        return _converse_with(config, instruction, data, model_id=model_id,
+                              max_tokens=max_tokens, include_usage=include_usage)
+    except RuntimeError as exc:
+        # Fallback chain: if the tenant/env provider fails and Bedrock is
+        # configured at platform level, retry once against Bedrock.
+        bedrock_ready = bool(
+            settings.aws_region and (settings.bedrock_model_id or settings.bedrock_api_key)
+        )
+        if config.provider == "bedrock" or not bedrock_ready:
+            raise
+        logger.warning("AI provider %s failed (%s); falling back to Bedrock.", config.provider, exc)
+        return _converse_with(
+            ProviderConfig(provider="bedrock", source="fallback"),
+            instruction, data, model_id=model_id,
+            max_tokens=max_tokens, include_usage=include_usage,
+        )
+
+
+def _converse_with(
+    config: ProviderConfig,
+    instruction: str,
+    data: dict,
+    *,
+    model_id: str | None,
+    max_tokens: int,
+    include_usage: bool,
+):
     if config.provider == "openai_compatible":
         # Caller-supplied model ids that look like Bedrock identifiers
         # (ARNs or "vendor.model:version") must not be sent to OpenAI-style APIs.
@@ -200,6 +313,15 @@ def converse_json(
             instruction,
             data,
             model=effective_model,
+            base_url=config.base_url,
+            api_key=config.api_key,
+            max_tokens=max_tokens,
+        )
+    elif config.provider == "anthropic":
+        parsed, usage = _anthropic_converse(
+            instruction,
+            data,
+            model=model_id if model_id and ":" not in model_id else config.model,
             base_url=config.base_url,
             api_key=config.api_key,
             max_tokens=max_tokens,

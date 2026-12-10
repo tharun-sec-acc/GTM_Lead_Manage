@@ -119,3 +119,70 @@ def test_openai_compatible_requires_configuration(monkeypatch):
     monkeypatch.setattr(settings, "openai_compatible_model", "")
     with pytest.raises(RuntimeError, match="not configured"):
         ai_service.converse_json("Return JSON.", {})
+
+
+def test_converse_json_anthropic_native(monkeypatch):
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["key"] = request.headers.get("x-api-key")
+        captured["version"] = request.headers.get("anthropic-version")
+        import json as _json
+        body = _json.loads(request.content)
+        captured["model"] = body["model"]
+        return httpx.Response(
+            200,
+            json={
+                "content": [{"type": "text", "text": json.dumps({"answer": 7})}],
+                "usage": {"input_tokens": 5, "output_tokens": 3},
+            },
+        )
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        ai_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+    monkeypatch.setattr(settings, "ai_provider", "anthropic")
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test")
+    monkeypatch.setattr(settings, "anthropic_model", "claude-test")
+
+    parsed, usage = ai_service.converse_json("Return JSON.", {"q": 1}, include_usage=True)
+    assert parsed == {"answer": 7}
+    assert usage["provider"] == "anthropic"
+    assert captured["url"].endswith("/v1/messages")
+    assert captured["key"] == "sk-ant-test"
+    assert captured["version"] == "2023-06-01"
+    assert captured["model"] == "claude-test"
+
+
+def test_converse_json_falls_back_to_bedrock_on_provider_failure(monkeypatch):
+    """A failing tenant provider retries once against configured Bedrock."""
+    monkeypatch.setattr(settings, "ai_provider", "anthropic")
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test")
+    monkeypatch.setattr(settings, "anthropic_model", "claude-test")
+    monkeypatch.setattr(settings, "aws_region", "us-east-1")
+    monkeypatch.setattr(settings, "bedrock_model_id", "test-model")
+
+    def failing_handler(request):
+        return httpx.Response(500, text="boom")
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        ai_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(failing_handler), timeout=5),
+    )
+
+    bedrock_calls = {}
+
+    def fake_bedrock(instruction, data, model_id=None, include_usage=False, max_tokens=4096):
+        bedrock_calls["hit"] = True
+        return {"ok": True}, {"input_tokens": 1, "output_tokens": 2}
+
+    monkeypatch.setattr(bedrock, "bedrock_converse_json", fake_bedrock)
+    parsed = ai_service.converse_json("Return JSON.", {})
+    assert parsed == {"ok": True}
+    assert bedrock_calls["hit"]

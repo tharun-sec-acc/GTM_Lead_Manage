@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # tenant_integration_credentials (provider in openai/groq/ollama/gemini/
     # openai_compatible/azure_openai). "bedrock" or empty = AWS Bedrock.
     ai_provider: str = "bedrock"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-5"
+    anthropic_base_url: str = ""
+    anthropic_version: str = "2023-06-01"
     openai_compatible_base_url: str = ""
     openai_compatible_api_key: str = ""
     openai_compatible_model: str = ""
