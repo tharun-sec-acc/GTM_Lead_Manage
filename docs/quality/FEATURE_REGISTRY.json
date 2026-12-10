@@ -23,7 +23,7 @@
       "id": "M03",
       "name": "Market Intelligence and Opportunity Radar",
       "status": "IMPLEMENTED",
-      "evidence": "backend/app/market_intelligence (sources, ingestion, classification), backend/app/signals (watchlists, alerts, gstin_radar)",
+      "evidence": "backend/app/market_intelligence (sources, ingestion, classification), backend/app/signals (watchlists, alerts, gstin_radar); webhook subscriptions tenant-scoped 2026-12-10 (migration 0043, isolation test passes)",
       "gaps": ["Real-time registry feeds not claimed — scheduled ingestion only", "daily briefing generation partial"],
       "priority": 2
     },

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, select
 
-from app.auth.dependencies import get_tenant_context
+from app.auth.dependencies import TenantContext, get_tenant_context
 from app.database import get_db
 from app.models import Lead, new_id, now
 from app.market_intelligence.models import (
@@ -828,10 +828,15 @@ def trigger_inbound_market_webhook(
 # ---------------------------------------------------------------------------
 
 @router.get("/webhooks", response_model=list[MarketWebhookSubscriptionItem])
-def get_webhook_subscriptions(session: Session = Depends(get_db)):
-    """Lists all configured outbound webhook endpoints (Slack, Teams, CRM, Zapier)."""
+def get_webhook_subscriptions(
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Lists outbound webhook endpoints owned by the current organization."""
     subs = session.scalars(
-        select(MarketWebhookSubscription).order_by(MarketWebhookSubscription.created_at.desc())
+        select(MarketWebhookSubscription)
+        .where(MarketWebhookSubscription.organization_id == tenant.org_id)
+        .order_by(MarketWebhookSubscription.created_at.desc())
     ).all()
     return [
         MarketWebhookSubscriptionItem(
@@ -853,12 +858,17 @@ def get_webhook_subscriptions(session: Session = Depends(get_db)):
 @router.post("/webhooks", response_model=MarketWebhookSubscriptionItem)
 def create_webhook_subscription(
     payload: MarketWebhookSubscriptionCreate,
+    tenant: TenantContext = Depends(get_tenant_context),
     session: Session = Depends(get_db),
 ):
-    """Registers a new outbound webhook subscription to receive real-time opportunity alerts."""
+    """Registers a new outbound webhook subscription for the current organization."""
+    from app.security_utils import validate_safe_url
+
+    target_url = validate_safe_url(payload.target_url.strip())
     sub = MarketWebhookSubscription(
+        organization_id=tenant.org_id,
         name=payload.name.strip() or "Sales Alert Webhook",
-        target_url=payload.target_url.strip(),
+        target_url=target_url,
         secret_token=payload.secret_token.strip() if payload.secret_token else None,
         events=payload.events or ["high_priority_opportunity", "new_company_discovered", "existing_lead_update"],
         is_active=payload.is_active,
@@ -880,9 +890,18 @@ def create_webhook_subscription(
 
 
 @router.delete("/webhooks/{subscription_id}")
-def delete_webhook_subscription(subscription_id: str, session: Session = Depends(get_db)):
-    """Removes an outbound webhook subscription."""
-    sub = session.get(MarketWebhookSubscription, subscription_id)
+def delete_webhook_subscription(
+    subscription_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Removes an outbound webhook subscription owned by the current organization."""
+    sub = session.scalar(
+        select(MarketWebhookSubscription).where(
+            MarketWebhookSubscription.id == subscription_id,
+            MarketWebhookSubscription.organization_id == tenant.org_id,
+        )
+    )
     if not sub:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
     session.delete(sub)

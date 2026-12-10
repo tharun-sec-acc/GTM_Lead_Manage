@@ -338,6 +338,10 @@ class MarketWebhookSubscription(Base):
     __tablename__ = "market_webhook_subscriptions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    # Owning tenant. NULL = legacy/global row created before tenant scoping.
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), default="Sales Alert Webhook")
     target_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     secret_token: Mapped[str | None] = mapped_column(String(255), nullable=True)

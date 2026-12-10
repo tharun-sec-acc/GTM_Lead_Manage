@@ -254,9 +254,22 @@ def test_api_routes(client, workspace):
     assert len(products) >= 6
 
 
-def test_webhook_inbound_trigger_and_subscriptions(client, workspace):
+def test_webhook_inbound_trigger_and_subscriptions(client, workspace, monkeypatch):
     """Verifies inbound webhook ingestion triggers automatic classification, opportunities, and alert generation."""
     _seed_all(workspace)
+
+    # Subscription creation validates the target URL (SSRF guard); tests must not
+    # depend on external DNS, so stub the resolver while keeping scheme checks.
+    from app import security_utils
+
+    real_validate = security_utils.validate_safe_url
+
+    def _stub_validate(url, allowed_schemes=("http", "https")):
+        if not url or not url.lower().startswith(("http://", "https://")):
+            return real_validate(url, allowed_schemes)
+        return url
+
+    monkeypatch.setattr(security_utils, "validate_safe_url", _stub_validate)
 
     # 1. Register an outbound webhook subscription
     sub_res = client.post(
@@ -314,3 +327,74 @@ def test_webhook_inbound_trigger_and_subscriptions(client, workspace):
     del_res = client.delete(f"/api/market-intelligence/webhooks/{sub_id}")
     assert del_res.status_code == 200
 
+
+
+def test_webhook_subscriptions_are_tenant_scoped(tmp_path, monkeypatch):
+    """Outbound webhook subscriptions must be manageable only by their owning org."""
+    from app import security_utils
+    from app.auth.models import Organization, OrganizationMember, User
+    from app.auth.security import create_access_token, hash_password
+
+    # Tests must not depend on external DNS; keep scheme validation, skip resolution.
+    real_validate = security_utils.validate_safe_url
+
+    def _stub_validate(url, allowed_schemes=("http", "https")):
+        if not url or not url.lower().startswith(("http://", "https://")):
+            return real_validate(url, allowed_schemes)
+        return url
+
+    monkeypatch.setattr(security_utils, "validate_safe_url", _stub_validate)
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'mi_tenant.db'}", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+
+    def override():
+        with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override
+    try:
+        with factory() as session:
+            org_a = Organization(id="org-mi-a", name="MI Org A", slug="mi-a", plan="pro")
+            org_b = Organization(id="org-mi-b", name="MI Org B", slug="mi-b", plan="pro")
+            user = User(id="user-mi-admin", email="mi@x.com", hashed_password=hash_password("password123"), full_name="MI Admin")
+            session.add_all([
+                org_a, org_b, user,
+                OrganizationMember(organization_id=org_a.id, user_id=user.id, role="admin", status="active"),
+                OrganizationMember(organization_id=org_b.id, user_id=user.id, role="admin", status="active"),
+            ])
+            session.commit()
+
+        def headers(org_id):
+            token, _, _ = create_access_token("user-mi-admin", org_id, "admin")
+            return {"Authorization": f"Bearer {token}", "X-Organization-Id": org_id}
+
+        client = TestClient(app)
+
+        # Org A creates a subscription.
+        res = client.post(
+            "/api/market-intelligence/webhooks",
+            headers=headers("org-mi-a"),
+            json={"name": "A hook", "target_url": "https://example.com/hook", "is_active": True},
+        )
+        assert res.status_code == 200, res.text
+        sub_id = res.json()["id"]
+
+        # Org B cannot see it.
+        res = client.get("/api/market-intelligence/webhooks", headers=headers("org-mi-b"))
+        assert res.status_code == 200
+        assert all(s["id"] != sub_id for s in res.json())
+
+        # Org B cannot delete it.
+        res = client.delete(f"/api/market-intelligence/webhooks/{sub_id}", headers=headers("org-mi-b"))
+        assert res.status_code == 404
+
+        # Org A still sees and can delete it.
+        res = client.get("/api/market-intelligence/webhooks", headers=headers("org-mi-a"))
+        assert any(s["id"] == sub_id for s in res.json())
+        res = client.delete(f"/api/market-intelligence/webhooks/{sub_id}", headers=headers("org-mi-a"))
+        assert res.status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        engine.dispose()

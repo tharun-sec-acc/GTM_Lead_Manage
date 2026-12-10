@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:31:19.405352+00:00",
+  "generated_at": "2026-12-10T05:37:49.540665+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -502,6 +502,7 @@
     "tests/test_landing_pages.py::test_landing_page_public_events_and_submit": "passed",
     "tests/test_landing_pages.py::test_landing_page_stats": "passed",
     "tests/test_prospecting_no_seed.py::test_gleif_search_returns_registry_entities": "passed",
-    "tests/test_prospecting_no_seed.py::test_gleif_search_provider_failure_is_explicit": "passed"
+    "tests/test_prospecting_no_seed.py::test_gleif_search_provider_failure_is_explicit": "passed",
+    "tests/test_market_intelligence.py::test_webhook_subscriptions_are_tenant_scoped": "passed"
   }
 }
