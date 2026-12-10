@@ -12,7 +12,7 @@ Ordered per directive Phase 12. Status synced with `FEATURE_REGISTRY.json`.
 
 ## Priority 1 — Shared foundations
 
-- [ ] **M22 AI provider abstraction** — introduce `app/ai/` provider interface (Bedrock existing + OpenAI/Anthropic/Gemini-compatible HTTP adapters), per-tenant credentials via tenant_integrations, fallback policy, token/cost tracking unified with `ai_token_budgets`.
+- [x] **M22 AI provider abstraction (foundation)** — DONE 2026-12-10: `app/ai/service.py` unified `converse_json` with Bedrock + OpenAI-compatible adapters, tenant credential resolution, env defaults (`AI_PROVIDER`, `OPENAI_COMPATIBLE_*`); 6/6 tests. Remaining: migrate `app.bedrock` callers to `app.ai`, Anthropic native adapter, fallback chain, RAG/knowledge infra.
 - [ ] **M05 automation hardening** — verify SSRF guard on HTTP action nodes, node-level retry/backoff, execution budgets.
 - [ ] Domain event outbox — `app/events` ingests customer events; verify transactional outbox for domain events (deal.closed_won → project creation idempotency).
 

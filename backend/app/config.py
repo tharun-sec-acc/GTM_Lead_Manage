@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     aws_secret_access_key: str = ""
     bedrock_api_key: str = ""
     bedrock_model_id: str = "amazon.nova-micro-v1:0"
+    # Platform-level AI provider defaults; tenants can override via
+    # tenant_integration_credentials (provider in openai/groq/ollama/gemini/
+    # openai_compatible/azure_openai). "bedrock" or empty = AWS Bedrock.
+    ai_provider: str = "bedrock"
+    openai_compatible_base_url: str = ""
+    openai_compatible_api_key: str = ""
+    openai_compatible_model: str = ""
     market_suggestions_model: str = "qwen2.5:3b-instruct"
     market_suggestions_ollama_url: str = "http://127.0.0.1:11434"
     market_suggestions_user_agent: str = ""

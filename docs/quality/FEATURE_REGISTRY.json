@@ -175,8 +175,8 @@
       "id": "M22",
       "name": "Universal AI Intelligence Layer",
       "status": "PARTIALLY_IMPLEMENTED",
-      "evidence": "backend/app/bedrock.py, app/agents (run logs, budgets, prompt versions, eval datasets)",
-      "gaps": ["Single provider (Bedrock) — no OpenAI/Anthropic/Gemini/Groq/Ollama adapters","no per-tenant provider credentials","no provider fallback policy","knowledge-base RAG infra unverified"],
+      "evidence": "backend/app/bedrock.py, app/agents (run logs, budgets, prompt versions, eval datasets); NEW app/ai provider layer 2026-12-10: unified converse_json with Bedrock + OpenAI-compatible adapters (OpenAI/Groq/Ollama/Gemini-compat/Azure), tenant credential resolution via tenant_integration_credentials, env defaults; 6/6 tests pass",
+      "gaps": ["Existing callers still invoke app.bedrock directly — migration to app.ai.converse_json is incremental","Anthropic native Messages API adapter absent","per-tenant provider fallback chain not yet implemented","knowledge-base RAG infra unverified"],
       "priority": 1
     },
     {

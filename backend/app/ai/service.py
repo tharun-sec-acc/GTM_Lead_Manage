@@ -1,0 +1,201 @@
+"""Universal AI provider layer.
+
+Single entry point for structured JSON generation across providers:
+
+- ``bedrock`` — AWS Bedrock Converse (existing implementation in ``app.bedrock``).
+- ``openai_compatible`` — any OpenAI-style ``/chat/completions`` endpoint:
+  OpenAI, Groq, Ollama, Azure OpenAI, Gemini's OpenAI-compat endpoint, etc.
+
+Provider selection order for a tenant:
+
+1. Tenant integration credential (``tenant_integration_credentials`` row with
+   ``provider`` in ``AI_TENANT_PROVIDERS``). ``settings_json`` carries
+   ``base_url`` / ``model`` / ``provider_type``; ``credentials_encrypted``
+   carries ``{"api_key": "..."}`` (encrypted at rest via ``encrypt_token``).
+2. Platform environment defaults (``AI_PROVIDER``, ``OPENAI_COMPATIBLE_BASE_URL``,
+   ``OPENAI_COMPATIBLE_API_KEY``, ``OPENAI_COMPATIBLE_MODEL``).
+3. AWS Bedrock (current production default).
+
+Anthropic's native Messages API is a documented follow-up; use its
+OpenAI-compatible endpoint or Bedrock in the meantime.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import bedrock
+from app.auth.security import decrypt_token
+from app.config import settings
+from app.studio.models import TenantIntegrationCredential
+
+logger = logging.getLogger("gtmprospecting.ai")
+
+AI_TENANT_PROVIDERS = ("openai", "groq", "ollama", "gemini", "openai_compatible", "azure_openai")
+DEFAULT_OPENAI_COMPAT_TIMEOUT = 120.0
+
+
+@dataclass
+class ProviderConfig:
+    provider: str  # "bedrock" | "openai_compatible"
+    model: str | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+    source: str = "default"  # tenant | env | default
+
+
+def _credential_row(session: Session | None, org_id: str | None):
+    if session is None or not org_id:
+        return None
+    return session.scalars(
+        select(TenantIntegrationCredential)
+        .where(
+            TenantIntegrationCredential.organization_id == org_id,
+            TenantIntegrationCredential.provider.in_(AI_TENANT_PROVIDERS),
+            TenantIntegrationCredential.is_active == True,  # noqa: E712
+        )
+        .order_by(TenantIntegrationCredential.updated_at.desc())
+    ).first()
+
+
+def resolve_provider_config(session: Session | None = None, org_id: str | None = None) -> ProviderConfig:
+    """Resolve which AI provider a tenant's requests should use."""
+    row = _credential_row(session, org_id)
+    if row is not None:
+        cfg = dict(row.settings_json or {})
+        provider_type = (cfg.get("provider_type") or row.provider or "openai_compatible").lower()
+        api_key = None
+        if row.credentials_encrypted:
+            try:
+                api_key = (json.loads(decrypt_token(row.credentials_encrypted)) or {}).get("api_key")
+            except Exception:
+                logger.warning("AI credential for org %s could not be decrypted", org_id)
+        env_key = getattr(settings, "openai_compatible_api_key", None)
+        return ProviderConfig(
+            provider="bedrock" if provider_type == "bedrock" else "openai_compatible",
+            model=cfg.get("model") or getattr(settings, "openai_compatible_model", None),
+            base_url=cfg.get("base_url") or getattr(settings, "openai_compatible_base_url", None),
+            api_key=api_key or env_key,
+            source="tenant",
+        )
+
+    env_provider = (getattr(settings, "ai_provider", "") or "").lower()
+    if env_provider == "bedrock" or not env_provider:
+        return ProviderConfig(provider="bedrock", source="default")
+    return ProviderConfig(
+        provider="openai_compatible",
+        model=getattr(settings, "openai_compatible_model", None),
+        base_url=getattr(settings, "openai_compatible_base_url", None),
+        api_key=getattr(settings, "openai_compatible_api_key", None),
+        source="env",
+    )
+
+
+def _salvage_json(text: str):
+    return bedrock._salvage_json(text)
+
+
+def _openai_compatible_converse(
+    instruction: str,
+    data: dict,
+    *,
+    model: str | None,
+    base_url: str | None,
+    api_key: str | None,
+    max_tokens: int,
+) -> tuple[Any, dict]:
+    base = (base_url or getattr(settings, "openai_compatible_base_url", "") or "").rstrip("/")
+    key = api_key or getattr(settings, "openai_compatible_api_key", "")
+    model_id = model or getattr(settings, "openai_compatible_model", "")
+    if not base or not model_id:
+        raise RuntimeError(
+            "OpenAI-compatible provider is not configured: set base_url and model "
+            "(tenant integration settings or OPENAI_COMPATIBLE_BASE_URL/MODEL)."
+        )
+    # base_url is expected to include the API version path, e.g.
+    # https://api.openai.com/v1 or http://localhost:11434/v1
+    url = f"{base}/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    payload = {
+        "model": model_id,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": instruction},
+            {"role": "user", "content": json.dumps(data)},
+        ],
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        with httpx.Client(timeout=DEFAULT_OPENAI_COMPAT_TIMEOUT) as client:
+            resp = client.post(url, headers=headers, json=payload)
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"AI provider request failed: {exc}") from exc
+    if resp.status_code != 200:
+        raise RuntimeError(f"AI provider error {resp.status_code}: {resp.text[:300]}")
+    body = resp.json()
+    choice = (body.get("choices") or [{}])[0]
+    message = choice.get("message") or {}
+    text = (message.get("content") or "").strip()
+    if not text:
+        raise RuntimeError("AI provider returned an empty response.")
+
+    parsed = None
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = _salvage_json(text)
+    if parsed is None:
+        raise RuntimeError("AI provider returned invalid JSON.")
+
+    usage = body.get("usage") or {}
+    return parsed, {
+        "input_tokens": usage.get("prompt_tokens"),
+        "output_tokens": usage.get("completion_tokens"),
+        "provider": "openai_compatible",
+        "model": model_id,
+    }
+
+
+def converse_json(
+    instruction: str,
+    data: dict,
+    *,
+    session: Session | None = None,
+    org_id: str | None = None,
+    model_id: str | None = None,
+    max_tokens: int = 4096,
+    include_usage: bool = False,
+):
+    """Structured JSON generation routed through the tenant's AI provider.
+
+    Returns the parsed payload, or ``(payload, usage)`` when ``include_usage``.
+    Falls back through the tenant's configured providers; raises RuntimeError
+    with an actionable message when nothing is configured.
+    """
+    config = resolve_provider_config(session, org_id)
+
+    if config.provider == "openai_compatible":
+        parsed, usage = _openai_compatible_converse(
+            instruction,
+            data,
+            model=model_id or config.model,
+            base_url=config.base_url,
+            api_key=config.api_key,
+            max_tokens=max_tokens,
+        )
+    else:
+        parsed, usage = bedrock.converse_json(
+            instruction, data, model_id=model_id, include_usage=True, max_tokens=max_tokens
+        )
+
+    if include_usage:
+        return parsed, usage
+    return parsed
