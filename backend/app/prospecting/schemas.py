@@ -198,3 +198,31 @@ class ImportProspectItem(BaseModel):
 class BatchImportRequest(BaseModel):
     prospects: list[ImportProspectItem]
     target_lifecycle: str = "lead"
+
+
+# ------------------------------------------------------------------------------
+# GLEIF Global Legal Entity Identifier registry (open data, no API key)
+# ------------------------------------------------------------------------------
+class GleifSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=200, description="Legal entity name fragment")
+    jurisdiction: str | None = Field(default=None, max_length=4, description="ISO-3166 alpha-2 country code, e.g. 'US', 'GB', 'IN'")
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class GleifEntityLead(BaseModel):
+    """A legal entity record sourced directly from the GLEIF registry.
+
+    Only fields GLEIF actually publishes are populated; nothing is inferred.
+    """
+    lei: str
+    legal_name: str
+    jurisdiction: str | None = None
+    legal_address: str | None = None
+    headquarters_address: str | None = None
+    entity_status: str | None = None
+    registration_status: str | None = None
+    initial_registration_date: str | None = None
+    company_number: str | None = None
+    other_names: list[str] = Field(default_factory=list)
+    source: str = "gleif"
+    source_url: str | None = None

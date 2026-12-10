@@ -304,3 +304,85 @@ def batch_import_prospects(
         "created_tasks": created_tasks,
         "total_processed": len(prospects),
     }
+
+
+# ==============================================================================
+# GLEIF OPEN REGISTRY SEARCH (global legal entities, no API key required)
+# ==============================================================================
+
+_GLEIF_API = "https://api.gleif.org/api/v1/lei-records"
+
+
+def _gleif_address(addr: dict[str, Any] | None) -> str | None:
+    if not addr:
+        return None
+    parts = [
+        addr.get("addressLines"),
+        addr.get("city"),
+        addr.get("region"),
+        addr.get("postalCode"),
+        addr.get("country"),
+    ]
+    line1 = ", ".join(p for p in (parts[0] if isinstance(parts[0], list) else []) if p)
+    tail = ", ".join(str(p) for p in parts[1:] if p)
+    combined = ", ".join(p for p in (line1, tail) if p)
+    return combined or None
+
+
+def search_gleif_entities(req) -> list:
+    """Search the public GLEIF LEI registry for legal entities.
+
+    GLEIF is free open data (no credentials). Results are legal-entity records —
+    they contain no contact people and no revenue estimates, so callers must not
+    treat them as enriched prospects.
+    """
+    from app.prospecting.schemas import GleifEntityLead
+
+    params: dict[str, Any] = {
+        "filter[fulltext]": req.query.strip(),
+        "page[size]": min(req.limit, 50),
+    }
+    if req.jurisdiction:
+        params["filter[entity.jurisdiction]"] = req.jurisdiction.strip().upper()
+
+    try:
+        with httpx.Client(timeout=20) as client:
+            resp = client.get(_GLEIF_API, params=params)
+    except httpx.HTTPError as exc:
+        logger.warning("GLEIF request failed: %s", exc)
+        raise ValueError("GLEIF registry could not be reached. Try again in a moment.") from exc
+
+    if resp.status_code != 200:
+        raise ValueError(f"GLEIF registry request failed ({resp.status_code}).")
+
+    data = resp.json().get("data") or []
+    results: list[GleifEntityLead] = []
+    for record in data[: req.limit]:
+        attrs = record.get("attributes") or {}
+        entity = attrs.get("entity") or {}
+        registration = attrs.get("registration") or {}
+        legal_name = ((entity.get("legalName") or {}).get("name")) or ""
+        if not legal_name:
+            continue
+        other_names = [
+            n.get("name")
+            for n in (entity.get("otherNames") or [])
+            if isinstance(n, dict) and n.get("name")
+        ]
+        lei = record.get("id") or ""
+        results.append(
+            GleifEntityLead(
+                lei=lei,
+                legal_name=legal_name,
+                jurisdiction=entity.get("jurisdiction"),
+                legal_address=_gleif_address(entity.get("legalAddress")),
+                headquarters_address=_gleif_address(entity.get("headquartersAddress")),
+                entity_status=entity.get("status"),
+                registration_status=registration.get("status"),
+                initial_registration_date=registration.get("initialRegistrationDate"),
+                company_number=(entity.get("registeredAs") or "") or None,
+                other_names=other_names[:5],
+                source_url=f"https://search.gleif.org/#/record/{lei}" if lei else None,
+            )
+        )
+    return results

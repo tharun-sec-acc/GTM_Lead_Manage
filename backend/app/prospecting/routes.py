@@ -12,12 +12,15 @@ from app.prospecting.schemas import (
     ApolloPersonLead,
     ApolloSearchRequest,
     BatchImportRequest,
+    GleifEntityLead,
+    GleifSearchRequest,
     MapsPlaceLead,
     MapsSearchRequest,
 )
 from app.prospecting.service import (
     batch_import_prospects,
     search_apollo_prospects,
+    search_gleif_entities,
     search_google_maps_leads,
 )
 
@@ -40,6 +43,24 @@ def search_maps(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Error in Google Maps search: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/gleif/search", response_model=list[GleifEntityLead])
+def search_gleif(
+    req: GleifSearchRequest,
+    ctx: TenantContext = Depends(get_tenant_context),
+) -> list[GleifEntityLead]:
+    """
+    Search the public GLEIF legal-entity registry (open data, no API key).
+    Returns verified legal entities only — no inferred contact data.
+    """
+    try:
+        return search_gleif_entities(req)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error in GLEIF search: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

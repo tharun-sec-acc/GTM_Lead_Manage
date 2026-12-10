@@ -90,6 +90,7 @@ from app.prospecting.routes import router as prospecting_router
 from app.studio.routes import router as studio_router
 from app.ocr.routes import router as ocr_router
 from app.tenant_integrations.routes import router as tenant_integrations_router
+from app.landing.routes import router as landing_router, public_router as landing_public_router
 from app.auth.dependencies import get_tenant_context, TenantContext
 from app.config import settings
 
@@ -196,6 +197,10 @@ app.include_router(ocr_router)
 app.include_router(ocr_router, prefix="/api")
 app.include_router(tenant_integrations_router)
 app.include_router(tenant_integrations_router, prefix="/api")
+app.include_router(landing_router)
+app.include_router(landing_router, prefix="/api")
+app.include_router(landing_public_router)
+app.include_router(landing_public_router, prefix="/api")
 
 cors_origins = settings.cors_origins
 allowed_origins = frozenset(cors_origins)

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T04:06:43.589330+00:00",
+  "generated_at": "2026-12-10T05:31:19.405352+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -495,6 +495,13 @@
     "tests/test_omniflow_studio.py::test_pulseflow_debugger_validates_input_and_traces_branch": "passed",
     "tests/test_omniflow_studio.py::test_email_qa_reports_invalid_saved_links": "passed",
     "tests/test_signals_deal_rooms_renewals.py::test_signal_evidence_creates_one_tenant_scoped_crm_task": "passed",
-    "tests/test_saas_production_gates.py::test_deep_module_capabilities_telephony_inbox_ads_automation_commerce": "passed"
+    "tests/test_saas_production_gates.py::test_deep_module_capabilities_telephony_inbox_ads_automation_commerce": "passed",
+    "tests/test_landing_pages.py::test_landing_page_crud_and_publish": "passed",
+    "tests/test_landing_pages.py::test_landing_page_rejects_bad_section": "passed",
+    "tests/test_landing_pages.py::test_landing_page_tenant_isolation": "passed",
+    "tests/test_landing_pages.py::test_landing_page_public_events_and_submit": "passed",
+    "tests/test_landing_pages.py::test_landing_page_stats": "passed",
+    "tests/test_prospecting_no_seed.py::test_gleif_search_returns_registry_entities": "passed",
+    "tests/test_prospecting_no_seed.py::test_gleif_search_provider_failure_is_explicit": "passed"
   }
 }

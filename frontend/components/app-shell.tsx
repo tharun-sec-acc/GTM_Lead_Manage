@@ -70,6 +70,7 @@ const workspaces: WorkspaceNavItem[] = [
     description: "Campaigns, ad attribution, forms and Bot/Email Studio",
     subItems: [
       { href: "/advertising", label: "Campaigns & Funnel", description: "Google/Meta ads, forms and ROAS funnel" },
+      { href: "/landing", label: "Landing Pages", description: "Hosted acquisition pages with lead capture" },
       { href: "/studio", label: "Bot & Email Studio", description: "WhatsApp bots and email templates" },
     ],
   },

@@ -59,3 +59,86 @@ def test_demo_only_provider_endpoints_are_gone(client, path):
     response = client.post(path, json={})
 
     assert response.status_code in (404, 405)
+
+
+def test_gleif_search_returns_registry_entities(monkeypatch, client):
+    """GLEIF adapter returns real registry fields and never fabricates contacts."""
+    import httpx
+    from app.prospecting import service as prospecting_service
+
+    payload = {
+        "data": [
+            {
+                "id": "5493001KJTIIGC8Y1R12",
+                "attributes": {
+                    "entity": {
+                        "legalName": {"name": "ACME MANUFACTURING LTD"},
+                        "jurisdiction": "GB",
+                        "status": "ACTIVE",
+                        "legalAddress": {
+                            "addressLines": ["1 Test Street"],
+                            "city": "London",
+                            "country": "GB",
+                        },
+                        "headquartersAddress": {
+                            "addressLines": ["1 Test Street"],
+                            "city": "London",
+                            "country": "GB",
+                        },
+                        "otherNames": [{"name": "ACME MFG"}],
+                    },
+                    "registration": {
+                        "status": "ISSUED",
+                        "initialRegistrationDate": "2012-03-01T00:00:00Z",
+                    },
+                },
+            }
+        ]
+    }
+
+    def handler(request):
+        assert request.url.path.endswith("/lei-records")
+        return httpx.Response(200, json=payload)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        prospecting_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+
+    response = client.post(
+        "/api/prospecting/gleif/search",
+        json={"query": "ACME", "jurisdiction": "gb", "limit": 5},
+    )
+
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["lei"] == "5493001KJTIIGC8Y1R12"
+    assert row["legal_name"] == "ACME MANUFACTURING LTD"
+    assert row["jurisdiction"] == "GB"
+    assert row["entity_status"] == "ACTIVE"
+    assert row["source"] == "gleif"
+    # No fabricated contact fields exist on the schema at all.
+    assert "email" not in row and "phone" not in row
+
+
+def test_gleif_search_provider_failure_is_explicit(monkeypatch, client):
+    import httpx
+    from app.prospecting import service as prospecting_service
+
+    def handler(request):
+        return httpx.Response(503)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        prospecting_service.httpx,
+        "Client",
+        lambda *a, **k: real_client(transport=httpx.MockTransport(handler), timeout=5),
+    )
+
+    response = client.post("/api/prospecting/gleif/search", json={"query": "ACME"})
+    assert response.status_code == 400
+    assert "gleif" in response.json()["detail"].lower()

@@ -1,0 +1,52 @@
+# Implementation Backlog — dependency-aware
+
+Ordered per directive Phase 12. Status synced with `FEATURE_REGISTRY.json`.
+
+## Priority 0 — Existing correctness (audit first)
+
+- [ ] Verify webhook signature validation on all public webhook routers (advertising, conversations, connectors, commerce/razorpay).
+- [ ] Verify tenant isolation sweep: two-org test across all routers (partially covered by `test_landing_pages.py`; extend).
+- [ ] Check `settings.auth_allow_anonymous_fallback` cannot be enabled in production config.
+- [ ] Audit money handling: confirm minor-unit integers everywhere (commerce uses `*_cents` — verify no float paths).
+
+## Priority 1 — Shared foundations
+
+- [ ] **M22 AI provider abstraction** — introduce `app/ai/` provider interface (Bedrock existing + OpenAI/Anthropic/Gemini-compatible HTTP adapters), per-tenant credentials via tenant_integrations, fallback policy, token/cost tracking unified with `ai_token_budgets`.
+- [ ] **M05 automation hardening** — verify SSRF guard on HTTP action nodes, node-level retry/backoff, execution budgets.
+- [ ] Domain event outbox — `app/events` ingests customer events; verify transactional outbox for domain events (deal.closed_won → project creation idempotency).
+
+## Priority 2 — Acquisition & conversion
+
+- [x] **M12 Landing Pages** — DONE 2026-12-10 (backend `app/landing`, migration 0042, frontend `/landing` + `/p/[slug]`, 5/5 tests).
+- [ ] M12 follow-ups: custom form fields per page, A/B variants, embed widget script, custom domains.
+- [x] M02 registry adapters: GLEIF open registry DONE 2026-12-10 (`POST /api/prospecting/gleif/search`, 2 tests pass). Next: UK Companies House (free API key), ABN (data.gov.au bulk), SEC EDGAR (free), OSM/Nominatim.
+- [ ] M07 email designer: block-based template builder on top of `email_templates` + versioning.
+- [ ] M11 content studio: brand kits + content calendar first; video render pipeline is a larger follow-up.
+- [ ] M13 acquisition workspace: market-plan entity linking prospecting + campaigns + attribution.
+
+## Priority 3 — Communication
+
+- [ ] M06 WhatsApp: persistent session state machine, broadcast campaigns, human handoff.
+- [ ] M08 telephony: verify provider adapters; IVR/queue config.
+- [ ] M09 omnichannel: assignment/SLA/escalation, additional channels.
+- [ ] M14 meetings: concurrency-safe booking (DB constraint/locking), round-robin.
+
+## Priority 4 — Commercial operations
+
+- [ ] M15 contracts: external e-sign provider adapter (e.g., authorized provider) — current ProposalContract is internal audit trail only; do not claim legal e-sign.
+- [ ] M17 finance: recurring invoices, credit/debit notes, refunds, multi-currency price books, webhook idempotency tests.
+- [ ] M16 OCR: classification + review workflow + confidence gating before financial sync.
+- [ ] M18 projects: timesheets, Gantt data model, closed-won → project idempotent automation.
+- [ ] M19 helpdesk: SLA breach scheduler, KB public site, merge/split.
+
+## Priority 5 — Advanced platform
+
+- [ ] M21 analytics: scheduled exports (CSV verified; PDF/Excel), metric lineage docs.
+- [ ] M23 agency: subaccount provisioning + authorized cross-tenant access model.
+- [ ] M24 developer platform: scoped tenant API keys, usage metering, developer docs.
+
+## Verification status snapshot
+
+- `backend/tests/test_landing_pages.py`: 5/5 PASSED (2026-12-10, SQLite fixtures).
+- Frontend `tsc --noEmit`: clean after landing pages addition.
+- Full backend suite: not run this session (see `backend/quality_test_results.json` for last full run).
