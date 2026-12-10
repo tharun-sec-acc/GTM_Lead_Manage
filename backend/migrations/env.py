@@ -31,6 +31,7 @@ from app.admin import models as admin_models  # noqa: F401
 from app.prospecting import models as prospecting_models  # noqa: F401
 from app.landing import models as landing_models  # noqa: F401
 from app.market_intelligence import models as market_intelligence_models  # noqa: F401
+from app.developer import models as developer_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))

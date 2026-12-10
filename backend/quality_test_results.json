@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T05:52:14.642711+00:00",
+  "generated_at": "2026-12-10T06:01:44.098573+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -509,6 +509,11 @@
     "tests/test_ai_providers.py::test_tenant_credential_overrides_platform": "passed",
     "tests/test_ai_providers.py::test_converse_json_openai_compatible": "passed",
     "tests/test_ai_providers.py::test_converse_json_falls_back_to_bedrock": "passed",
-    "tests/test_ai_providers.py::test_openai_compatible_requires_configuration": "passed"
+    "tests/test_ai_providers.py::test_openai_compatible_requires_configuration": "passed",
+    "tests/test_developer_api_keys.py::test_create_list_revoke_key": "passed",
+    "tests/test_developer_api_keys.py::test_key_verify_and_rejections": "passed",
+    "tests/test_developer_api_keys.py::test_rotate_invalidates_old_secret": "passed",
+    "tests/test_developer_api_keys.py::test_key_is_tenant_scoped": "passed",
+    "tests/test_developer_api_keys.py::test_expired_and_revoked_keys_rejected": "passed"
   }
 }

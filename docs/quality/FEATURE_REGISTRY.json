@@ -191,8 +191,8 @@
       "id": "M24",
       "name": "Integration Marketplace and Developer Platform",
       "status": "PARTIALLY_IMPLEMENTED",
-      "evidence": "backend/app/connectors (lead connectors, webhook subscriptions), tenant_integrations credential vault, /settings/integrations UI",
-      "gaps": ["Scoped API keys for tenants absent","API usage metering/rate limits per key unverified","integration catalog UI partial","event replay for failed webhooks partial"],
+      "evidence": "backend/app/connectors (lead connectors, webhook subscriptions), tenant_integrations credential vault, /settings/integrations UI, backend/app/developer scoped API keys (ipk_*, SHA-256 hashed, org-scoped, expirable, rotatable, scope-enforced via require_api_key)",
+      "gaps": ["API usage metering/rate limits per key absent","integration catalog UI partial","event replay for failed webhooks partial","no webhook delivery worker for tenant subscriptions"],
       "priority": 5
     }
   ]
