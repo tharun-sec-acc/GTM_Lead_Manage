@@ -93,10 +93,11 @@ def test_key_verify_and_rejections(key_db):
                       headers={"Authorization": "Bearer ipk_deadbeef"}).status_code == 401
     assert client.get("/api/developer/api-keys/verify").status_code == 401
 
-    # last_used_at recorded
+    # last_used_at and usage counter recorded
     with key_db() as session:
         key = session.scalar(select(DeveloperApiKey).where(DeveloperApiKey.id == created["id"]))
         assert key.last_used_at is not None
+        assert key.request_count >= 2  # verify + X-API-Key verify calls
 
 
 def test_rotate_invalidates_old_secret(key_db):

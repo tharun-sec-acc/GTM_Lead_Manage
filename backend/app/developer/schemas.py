@@ -38,6 +38,7 @@ class ApiKeyOut(BaseModel):
     scopes: list
     created_by: str | None
     last_used_at: datetime | None
+    request_count: int = 0
     expires_at: datetime | None
     revoked_at: datetime | None
     is_active: bool

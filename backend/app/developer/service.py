@@ -97,6 +97,7 @@ def authenticate_api_key(session: Session, plaintext: str) -> DeveloperApiKey | 
     if key is None or not key.is_active:
         return None
     key.last_used_at = now()
+    key.request_count = (key.request_count or 0) + 1
     session.commit()
     return key
 

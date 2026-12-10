@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T06:40:21.941338+00:00",
+  "generated_at": "2026-12-10T06:44:07.177878+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
