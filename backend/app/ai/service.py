@@ -205,7 +205,7 @@ def converse_json(
             max_tokens=max_tokens,
         )
     else:
-        parsed, usage = bedrock.converse_json(
+        parsed, usage = bedrock.bedrock_converse_json(
             instruction, data, model_id=model_id, include_usage=True, max_tokens=max_tokens
         )
 

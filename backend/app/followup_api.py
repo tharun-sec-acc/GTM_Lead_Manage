@@ -560,7 +560,7 @@ class GenerateDraftInput(BaseModel):
 _INTEL_CACHE: dict[tuple, dict] = {}
 
 
-def _build_conversation_detail(session: Session, enrollment: Enrollment | None, orphan_reply: EmailReply | None = None) -> dict:
+def _build_conversation_detail(session: Session, enrollment: Enrollment | None, orphan_reply: EmailReply | None = None, org_id: str | None = None) -> dict:
     if enrollment:
         lead = session.get(Lead, enrollment.lead_id)
         contact = session.get(Contact, enrollment.contact_id) if enrollment.contact_id else None
@@ -645,7 +645,7 @@ def _build_conversation_detail(session: Session, enrollment: Enrollment | None, 
             if cache_key in _INTEL_CACHE:
                 intelligence = _INTEL_CACHE[cache_key]
             else:
-                intelligence = bedrock.extract_lead_conversation_intelligence(intel_messages, prospect_ctx)
+                intelligence = bedrock.extract_lead_conversation_intelligence(intel_messages, prospect_ctx, session=session, org_id=org_id)
                 _INTEL_CACHE[cache_key] = intelligence
         else:
             has_sent = any(m.status == "sent" for m in raw_msgs)
@@ -795,12 +795,12 @@ def list_conversations(
 
     conversations = []
     for enr in enrollments:
-        conv = _build_conversation_detail(session, enr)
+        conv = _build_conversation_detail(session, enr, org_id=ctx.org_id)
         if conv["message_count"] > 0:
             conversations.append(conv)
 
     for orp in orphan_replies:
-        conv = _build_conversation_detail(session, None, orp)
+        conv = _build_conversation_detail(session, None, orp, org_id=ctx.org_id)
         conversations.append(conv)
 
     # 3. Apply Category Filter
@@ -854,11 +854,11 @@ def get_conversation_detail(
         reply = require_outreach_record(session, EmailReply, reply_id, ctx)
         if reply.enrollment_id is not None:
             raise HTTPException(404, "Orphan notification not found.")
-        return _build_conversation_detail(session, None, reply)
+        return _build_conversation_detail(session, None, reply, org_id=ctx.org_id)
 
     enrollment = require_outreach_record(session, Enrollment, conversation_id, ctx)
 
-    return _build_conversation_detail(session, enrollment)
+    return _build_conversation_detail(session, enrollment, org_id=ctx.org_id)
 
 
 @router.post("/conversations/{conversation_id}/reply")
@@ -903,7 +903,7 @@ def reply_to_conversation(
         link_outreach_attachments(session, message, outreach_attachments(session, data.attachment_ids, ctx))
 
     session.commit()
-    return _build_conversation_detail(session, enrollment)
+    return _build_conversation_detail(session, enrollment, org_id=ctx.org_id)
 
 
 @router.post("/conversations/{conversation_id}/followup-status")
@@ -944,7 +944,7 @@ def update_conversation_followup_status(
                 task.title = f"📅 Follow up: {data.note}"
 
     session.commit()
-    return _build_conversation_detail(session, enrollment)
+    return _build_conversation_detail(session, enrollment, org_id=ctx.org_id)
 
 
 @router.post("/conversations/{conversation_id}/generate-draft")
@@ -977,7 +977,7 @@ def generate_conversation_draft(
     orig_body = latest_outbound.body if latest_outbound else ""
 
     try:
-        draft = bedrock.suggest_response(reply_body, orig_subject, orig_body)
+        draft = bedrock.suggest_response(reply_body, orig_subject, orig_body, session=session, org_id=ctx.org_id)
         subject = draft.get("subject") or f"Re: {orig_subject.replace('Re: ', '')}"
         body = draft.get("body") or (
             f"Hi {first_name},\n\nThank you for getting back to us.\n\n"
@@ -1031,13 +1031,20 @@ def mailbox_capacity(
 
 
 @router.get("/integrations/bedrock/status")
-def bedrock_status(ctx: TenantContext = Depends(get_tenant_context)):
+def bedrock_status(ctx: TenantContext = Depends(get_tenant_context), session: Session = Depends(get_db)):
+    from app.ai import service as ai_service
+
+    ai_config = ai_service.resolve_provider_config(session, ctx.org_id)
     return {
         "configured": bool(settings.aws_region.strip() and settings.bedrock_model_id.strip()),
         "region": settings.aws_region.strip() or None,
         "model_id": settings.bedrock_model_id.strip() or None,
-        "note": "Configuration only, not a live AWS access check. Credentials, model access and Converse "
-                "support must be available inside the API container. Website URLs are not fetched.",
+        "ai_provider": ai_config.provider,
+        "ai_provider_source": ai_config.source,
+        "ai_model": ai_config.model,
+        "ai_configured": ai_service.provider_configured(session, ctx.org_id),
+        "note": "Configuration only, not a live provider access check. Credentials, model access and "
+                "inference support must be available inside the API container. Website URLs are not fetched.",
     }
 
 
@@ -1222,7 +1229,7 @@ def generate(enrollment_id: str, data: ContextInput, session: Session = Depends(
     before = {m.id: (m.subject, m.body, m.status, m.approved_at) for m in messages}
     try:
         if campaign.product_id or enrollment.contact_id:
-            ctx = bedrock.resolve_generation_context(
+            gen_ctx = bedrock.resolve_generation_context(
                 session,
                 product_id=campaign.product_id,
                 lead_id=enrollment.lead_id,
@@ -1230,14 +1237,16 @@ def generate(enrollment_id: str, data: ContextInput, session: Session = Depends(
                 research_fact_ids=data.research_fact_ids or None,
             )
             if context.strip():
-                ctx.product_context = f"{ctx.product_context}\n{context}".strip() if ctx.product_context else context.strip()
+                gen_ctx.product_context = f"{gen_ctx.product_context}\n{context}".strip() if gen_ctx.product_context else context.strip()
             generated = bedrock.generate_sequence_with_context(
-                ctx, len(messages), inference_profile_id=data.inference_profile_id
+                gen_ctx, len(messages), inference_profile_id=data.inference_profile_id,
+                session=session, org_id=ctx.org_id,
             )
         else:
             generated = bedrock.generate_sequence(
                 lead.company_name, context, len(messages),
-                inference_profile_id=data.inference_profile_id
+                inference_profile_id=data.inference_profile_id,
+                session=session, org_id=ctx.org_id,
             )
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
@@ -1260,7 +1269,7 @@ def classify(reply_id: str, session: Session = Depends(get_db), ctx: TenantConte
         raise HTTPException(409, "Delivery reports and unsubscribe requests require manual review.")
     previous_classification = reply.classification
     try:
-        classification = bedrock.classify_reply(reply.body)
+        classification = bedrock.classify_reply(reply.body, session=session, org_id=ctx.org_id)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
     lock_mail_workflow(session)
@@ -1280,7 +1289,8 @@ def suggest_response(reply_id: str, session: Session = Depends(get_db), ctx: Ten
     original = session.get(EmailMessage, reply.original_email_id) if reply.original_email_id else None
     try:
         return bedrock.suggest_response(reply.body, original.subject if original else "",
-                                        original.body if original else "")
+                                        original.body if original else "",
+                                        session=session, org_id=ctx.org_id)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
 

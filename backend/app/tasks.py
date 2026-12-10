@@ -109,16 +109,18 @@ def send_due_mail(message_id: str):
 
 @celery_app.task(name="app.tasks.classify_replies")
 def classify_replies():
-    if not settings.aws_region or not settings.bedrock_model_id:
+    from app.ai import service as ai_service
+    if not ai_service.provider_configured():
         return
     with SessionLocal() as session:
         replies = session.scalars(select(EmailReply).where(
             EmailReply.enrollment_id.is_not(None), EmailReply.classification.is_(None)
         ).limit(25)).all()
-        pending = [(reply.id, reply.body) for reply in replies]
-    for reply_id, body in pending:
+        pending = [(reply.id, reply.body, reply.organization_id) for reply in replies]
+    for reply_id, body, org_id in pending:
         try:
-            classification = bedrock.classify_reply(body)
+            with SessionLocal() as session:
+                classification = bedrock.classify_reply(body, session=session, org_id=org_id)
         except RuntimeError as exc:
             logger.warning("Reply classification failed for %s: %s", reply_id, exc)
             continue

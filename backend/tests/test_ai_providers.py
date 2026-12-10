@@ -107,7 +107,7 @@ def test_converse_json_falls_back_to_bedrock(monkeypatch):
         calls["hit"] = True
         return {"ok": True}, {"input_tokens": 3, "output_tokens": 4}
 
-    monkeypatch.setattr(bedrock, "converse_json", fake_converse)
+    monkeypatch.setattr(bedrock, "bedrock_converse_json", fake_converse)
     parsed = ai_service.converse_json("Return JSON.", {})
     assert parsed == {"ok": True}
     assert calls["hit"]

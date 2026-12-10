@@ -669,9 +669,9 @@ def test_meeting_classification_creates_one_sales_task_and_suggests_draft(workfl
         session.add(reply)
         session.flush()
         reply_id = reply.id
-    monkeypatch.setattr("app.followup_api.bedrock.classify_reply", lambda body: "meeting_requested")
+    monkeypatch.setattr("app.followup_api.bedrock.classify_reply", lambda body, **kwargs: "meeting_requested")
     monkeypatch.setattr("app.followup_api.bedrock.suggest_response",
-                        lambda body, subject, original: {"subject": "Re: Meeting", "body": "Let's discuss."})
+                        lambda body, subject, original, **kwargs: {"subject": "Re: Meeting", "body": "Let's discuss."})
     assert client.post(f"/replies/{reply_id}/classify").status_code == 200
     assert client.post(f"/replies/{reply_id}/classify").status_code == 200
     tasks = client.get("/sales-tasks").json()

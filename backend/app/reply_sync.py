@@ -160,7 +160,7 @@ def ingest_incoming_email(
             classification = fast_cls
         elif enrollment:
             try:
-                inferred = bedrock.classify_reply(clean_body)
+                inferred = bedrock.classify_reply(clean_body, session=session, org_id=org_id)
                 if inferred:
                     classification = inferred
             except Exception:

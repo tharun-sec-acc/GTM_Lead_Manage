@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import EmailMessage, EmailReply, Enrollment, MailboxState, Suppression, now
+from app.models import Campaign, EmailMessage, EmailReply, Enrollment, MailboxState, Suppression, now
 
 LOCK_ID = 776281946
 
@@ -113,9 +113,13 @@ def process_incoming(session: Session, raw: bytes, mailbox_uid: str):
         if fast_cls and fast_cls != "ambiguous":
             classification = fast_cls
         elif enrollment:
-            # Only run Bedrock Claude if email is matched to an active GTM prospect
+            # Only run the AI classifier if email is matched to an active GTM prospect
+            org_id = None
+            if enrollment.campaign_id:
+                campaign = session.get(Campaign, enrollment.campaign_id)
+                org_id = campaign.organization_id if campaign else None
             try:
-                inferred = bedrock.classify_reply(body)
+                inferred = bedrock.classify_reply(body, session=session, org_id=org_id)
                 if inferred:
                     classification = inferred
             except Exception:

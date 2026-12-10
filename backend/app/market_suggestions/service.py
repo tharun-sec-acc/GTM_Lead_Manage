@@ -77,10 +77,11 @@ class Findings(Output):
     published_counts: list[PublishedCount] = Field(default_factory=list, max_length=2)
 
 
-def infer(model: str, schema: type[Output], prompt: str, data: dict) -> Output:
+def infer(model: str, schema: type[Output], prompt: str, data: dict, *, session=None, org_id: str | None = None) -> Output:
     if settings.bedrock_model_id and (settings.bedrock_api_key or settings.aws_region):
         result = bedrock.converse_json(
             prompt, {**data, "response_schema": schema.model_json_schema()}, max_tokens=1600,
+            session=session, org_id=org_id,
         )
         return schema.model_validate(result)
     if not model.strip():
@@ -180,7 +181,7 @@ def gather(terms: str, geography: str) -> tuple[list[dict], list[str]]:
     return sources, notes
 
 
-def review_sources(model: str, product: str, segment: dict, geography: str, sources: list[dict]) -> tuple[list[dict], list[dict]]:
+def review_sources(model: str, product: str, segment: dict, geography: str, sources: list[dict], *, session=None, org_id: str | None = None) -> tuple[list[dict], list[dict]]:
     if not sources:
         return [], []
     findings = infer(
@@ -200,6 +201,7 @@ def review_sources(model: str, product: str, segment: dict, geography: str, sour
          "geography": geography, "sources": [
              {"number": index, "text": source["text"]} for index, source in enumerate(sources, start=1)
          ]},
+        session=session, org_id=org_id,
     )
     reviewed = {}
     for finding in findings.observations:
@@ -292,10 +294,12 @@ def process_run(run_id: str) -> None:
             return
         run = session.get(MarketSuggestionRun, run_id)
         product, material, geography = run.product_name, run.product_material, run.geography
+        org_id = run.organization_id
         website, plan = run.product_website, run.plan
         model = run.model_used or settings.market_suggestions_model
         run.model_used = model
 
+    session_ctx = SessionLocal()
     try:
         if not plan:
             if website:
@@ -322,6 +326,7 @@ def process_run(run_id: str) -> None:
                 "Summarize only capabilities supplied in the product material. Do not assume a pricing or subscription model. "
                 "Do not rank or score segments or companies.",
                 {"product": product, "material": material[:6000], "geography": geography, "website": website_material},
+                session=session_ctx, org_id=org_id,
             ).model_dump()
             plan["website_source"] = website_material
             plan["segments"].sort(key=lambda segment: segment["name"].casefold())
@@ -342,7 +347,7 @@ def process_run(run_id: str) -> None:
                     continue
             terms = segment["search_terms"]
             sources, notes = gather(terms, geography)
-            suggestions, published_counts = review_sources(model, product, segment, geography, sources)
+            suggestions, published_counts = review_sources(model, product, segment, geography, sources, session=session_ctx, org_id=org_id)
             check_company_identities(suggestions, notes)
             with SessionLocal.begin() as session:
                 run = session.get(MarketSuggestionRun, run_id, with_for_update=True)
@@ -371,3 +376,5 @@ def process_run(run_id: str) -> None:
                     run.error = "A research dependency timed out. Resume to retry from the last completed segment."
                 else:
                     run.error = "Research stopped before finishing. Check the local model and public-source connection, then resume."
+    finally:
+        session_ctx.close()

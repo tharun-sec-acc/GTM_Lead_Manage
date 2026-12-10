@@ -63,7 +63,7 @@ def test_discovery_review_and_tenant_scoped_crm_handoff(workspace, monkeypatch):
     assert response.status_code == 202
     run_id = response.json()["id"]
 
-    def infer(_, schema, prompt, data):
+    def infer(_, schema, prompt, data, **kwargs):
         if schema is service.Plan:
             assert data["product"] == "Inspection software a"
             assert "Photo-based" in data["material"]
