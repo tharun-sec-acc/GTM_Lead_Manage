@@ -1,3 +1,7 @@
+# InsightPilots OpenTelemetry Collector — development profile.
+# Traces → Jaeger (UI on :16686), metrics → Prometheus endpoint (:8889),
+# logs → debug exporter. For the full Tempo/Loki/Grafana stack see
+# observability/collector/config.yaml + docker-compose.observability.yml.
 receivers:
   otlp:
     protocols:
@@ -6,7 +10,30 @@ receivers:
       http:
         endpoint: 0.0.0.0:4318
 
+  # Collector self-monitoring (always cheap, always useful).
+  prometheus/self:
+    config:
+      scrape_configs:
+        - job_name: otel-collector
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["localhost:8888"]
+
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+
+  resource/normalize:
+    attributes:
+      - key: service.namespace
+        value: insightpilots
+        action: upsert
+      - key: deployment.environment.name
+        value: ${env:DEPLOYMENT_ENVIRONMENT}
+        action: upsert
+
   batch:
     timeout: 5s
     send_batch_size: 512
@@ -24,16 +51,19 @@ exporters:
     verbosity: basic
 
 service:
+  telemetry:
+    logs:
+      level: info
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
+      processors: [memory_limiter, resource/normalize, batch]
       exporters: [otlp/jaeger]
     metrics:
-      receivers: [otlp]
-      processors: [batch]
+      receivers: [otlp, prometheus/self]
+      processors: [memory_limiter, resource/normalize, batch]
       exporters: [prometheus]
     logs:
       receivers: [otlp]
-      processors: [batch]
+      processors: [memory_limiter, resource/normalize, batch]
       exporters: [debug]

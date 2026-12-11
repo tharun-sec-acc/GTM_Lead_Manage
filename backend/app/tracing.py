@@ -156,6 +156,11 @@ def security_audit_log(
     """
     tid = get_trace_id()
     rid = get_request_id()
+    try:
+        from app.observability.metrics import security_events
+        security_events.add(1, {"event_type": str(event_type)[:64], "status": str(status)[:16]})
+    except Exception:
+        pass
     entry = {
         "timestamp": time.time(),
         "trace_id": tid,

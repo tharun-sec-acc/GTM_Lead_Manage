@@ -1,0 +1,198 @@
+apiVersion: 1
+
+# Contact point — configure the actual notification channel (Slack/SMTP/PagerDuty
+# webhook) in Grafana UI or replace with a file-provisioned contact point once
+# credentials are available via env-managed secrets. Never commit real creds.
+contactPoints:
+  - orgId: 1
+    name: insightpilots-default
+    receivers:
+      - uid: insightpilots-default-email
+        type: email
+        settings:
+          addresses: $ENV{GRAFANA_ALERT_EMAIL}
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: insightpilots-default
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: insightpilots-api
+    folder: InsightPilots
+    interval: 1m
+    rules:
+      - uid: ip-api-error-rate
+        title: "API error rate elevated"
+        condition: C
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "5xx rate above 1% of traffic for 5 minutes"
+          runbook: "docs/observability/OPERATIONS_RUNBOOK.md#api-errors"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: "sum(rate(insightpilots_http_requests_total{status_class=\"5xx\"}[5m])) / sum(rate(insightpilots_http_requests_total[5m]))"
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0.01] }
+              refId: C
+
+      - uid: ip-api-latency-p95
+        title: "API p95 latency high"
+        condition: C
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 request latency above 2s for 10 minutes"
+          runbook: "docs/observability/OPERATIONS_RUNBOOK.md#api-latency"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: "histogram_quantile(0.95, sum(rate(insightpilots_http_duration_seconds_bucket[5m])) by (le))"
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+              refId: C
+
+  - orgId: 1
+    name: insightpilots-jobs
+    folder: InsightPilots
+    interval: 1m
+    rules:
+      - uid: ip-task-failures
+        title: "Celery task failures elevated"
+        condition: C
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Task failure rate above 0.2/s sustained"
+          runbook: "docs/observability/OPERATIONS_RUNBOOK.md#celery-tasks"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: "sum(rate(insightpilots_celery_task_outcomes_total{outcome=\"failure\"}[5m]))"
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0.2] }
+              refId: C
+
+      - uid: ip-queue-backlog
+        title: "Celery queue backlog growing"
+        condition: C
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Queue depth above 500 for 15 minutes"
+          runbook: "docs/observability/OPERATIONS_RUNBOOK.md#queue-backlog"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: "sum(insightpilots_celery_queue_depth)"
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [500] }
+              refId: C
+
+  - orgId: 1
+    name: insightpilots-security
+    folder: InsightPilots
+    interval: 1m
+    rules:
+      - uid: ip-auth-failures
+        title: "Authentication failure spike"
+        condition: C
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Security events (auth failures) above 1/s"
+          runbook: "docs/observability/OPERATIONS_RUNBOOK.md#security-events"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: "sum(rate(insightpilots_security_events_total{status=\"failure\"}[5m]))"
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              reducer: last
+              expression: A
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [1] }
+              refId: C

@@ -305,31 +305,72 @@ def _converse_with(
     max_tokens: int,
     include_usage: bool,
 ):
-    if config.provider == "openai_compatible":
-        # Caller-supplied model ids that look like Bedrock identifiers
-        # (ARNs or "vendor.model:version") must not be sent to OpenAI-style APIs.
-        effective_model = model_id if model_id and ":" not in model_id else config.model
-        parsed, usage = _openai_compatible_converse(
-            instruction,
-            data,
-            model=effective_model,
-            base_url=config.base_url,
-            api_key=config.api_key,
-            max_tokens=max_tokens,
+    from app.observability import metrics as obs_metrics
+    from app.observability.spans import business_span, error_category
+
+    provider_name = config.provider
+    requested_model = model_id or config.model
+    started_attrs = {
+        "ai.provider.name": provider_name,
+        "ai.request.model": requested_model or "unknown",
+        "ai.operation": "chat",
+    }
+    import time as _time
+
+    start = _time.monotonic()
+    input_tokens = output_tokens = None
+    try:
+        with business_span(
+            f"ai.{provider_name}.converse",
+            module="ai",
+            operation="converse",
+            attributes=started_attrs,
+        ) as span:
+            if config.provider == "openai_compatible":
+                # Caller-supplied model ids that look like Bedrock identifiers
+                # (ARNs or "vendor.model:version") must not be sent to OpenAI-style APIs.
+                effective_model = model_id if model_id and ":" not in model_id else config.model
+                parsed, usage = _openai_compatible_converse(
+                    instruction,
+                    data,
+                    model=effective_model,
+                    base_url=config.base_url,
+                    api_key=config.api_key,
+                    max_tokens=max_tokens,
+                )
+            elif config.provider == "anthropic":
+                parsed, usage = _anthropic_converse(
+                    instruction,
+                    data,
+                    model=model_id if model_id and ":" not in model_id else config.model,
+                    base_url=config.base_url,
+                    api_key=config.api_key,
+                    max_tokens=max_tokens,
+                )
+            else:
+                parsed, usage = bedrock.bedrock_converse_json(
+                    instruction, data, model_id=model_id, include_usage=True, max_tokens=max_tokens
+                )
+            actual_model = usage.get("model") if isinstance(usage, dict) else None
+            if actual_model:
+                span.set_attribute("ai.response.model", str(actual_model)[:128])
+            input_tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+            output_tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
+            if input_tokens is not None:
+                span.set_attribute("ai.usage.input_tokens", int(input_tokens))
+            if output_tokens is not None:
+                span.set_attribute("ai.usage.output_tokens", int(output_tokens))
+            if config.source == "fallback":
+                span.set_attribute("ai.fallback", True)
+    except Exception:
+        obs_metrics.record_ai_request(
+            provider_name, requested_model, "error", _time.monotonic() - start
         )
-    elif config.provider == "anthropic":
-        parsed, usage = _anthropic_converse(
-            instruction,
-            data,
-            model=model_id if model_id and ":" not in model_id else config.model,
-            base_url=config.base_url,
-            api_key=config.api_key,
-            max_tokens=max_tokens,
-        )
-    else:
-        parsed, usage = bedrock.bedrock_converse_json(
-            instruction, data, model_id=model_id, include_usage=True, max_tokens=max_tokens
-        )
+        raise
+    obs_metrics.record_ai_request(
+        provider_name, requested_model, "success", _time.monotonic() - start,
+        input_tokens=input_tokens, output_tokens=output_tokens,
+    )
 
     if include_usage:
         return parsed, usage

@@ -1,0 +1,36 @@
+{
+  "title": "InsightPilots — Celery & Background Jobs",
+  "uid": "ip-jobs",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Task throughput by task",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (task) (rate(insightpilots_celery_task_outcomes_total[5m]))", "legendFormat": "{{task}}" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Task failure rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum by (task) (rate(insightpilots_celery_task_outcomes_total{outcome=\"failure\"}[5m]))", "legendFormat": "{{task}}" }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Task duration p95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "topk(10, histogram_quantile(0.95, sum by (le, task) (rate(insightpilots_celery_task_duration_seconds_bucket[5m]))))", "legendFormat": "{{task}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Queue depth",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum(insightpilots_celery_queue_depth)", "legendFormat": "queued" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Retries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "targets": [{ "expr": "sum by (task) (rate(insightpilots_celery_task_outcomes_total{outcome=\"retry\"}[5m]))", "legendFormat": "{{task}}" }]
+    }
+  ]
+}

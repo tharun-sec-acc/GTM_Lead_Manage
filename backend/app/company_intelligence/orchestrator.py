@@ -438,11 +438,50 @@ def _synthesize_report(job_id: str, company_id: str, limitations: list[str],
 
 def _role_response(job_id: str, company_id: str, agent: str,
                    profile_arn: str | None) -> tuple[str, dict, dict]:
-    payload, usage = extract_category_facts(job_id, company_id, agent, profile_arn)
+    from app.observability.spans import business_span
+
+    with business_span(
+        f"research.agent.{agent}",
+        module="company_intelligence",
+        operation="agent",
+        attributes={"research.agent": agent},
+    ):
+        payload, usage = extract_category_facts(job_id, company_id, agent, profile_arn)
     return agent, payload, usage
 
 
 def run_research_job(job_id: str) -> dict:
+    """Instrumented entry point — wraps the job body in a business span."""
+    import time as _time
+
+    from app.observability import metrics as obs_metrics
+    from app.observability.spans import business_span
+
+    start = _time.monotonic()
+    outcome = "success"
+    try:
+        with business_span(
+            "research.job",
+            module="company_intelligence",
+            operation="run_research",
+        ) as span:
+            result = _run_research_job(job_id)
+            status = (result or {}).get("status", "unknown")
+            span.set_attribute("research.outcome", str(status)[:32])
+            if status in {"failed", "error"}:
+                outcome = "failure"
+            elif status in {"partial", "cancelled"}:
+                outcome = status
+            return result
+    except Exception:
+        outcome = "failure"
+        raise
+    finally:
+        obs_metrics.research_jobs.add(1, {"outcome": outcome})
+        obs_metrics.agent_runs.add(1, {"outcome": outcome})
+
+
+def _run_research_job(job_id: str) -> dict:
     errors: list[str] = []
     limitations: list[str] = []
     with SessionLocal.begin() as session:

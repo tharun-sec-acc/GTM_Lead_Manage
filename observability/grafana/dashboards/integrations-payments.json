@@ -1,0 +1,51 @@
+{
+  "title": "InsightPilots — Integrations, Payments & Security",
+  "uid": "ip-integrations",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Provider calls by provider/outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(insightpilots_provider_calls_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Provider errors by category",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum by (provider, error_category) (rate(insightpilots_provider_errors_total[5m]))", "legendFormat": "{{provider}} {{error_category}}" }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Provider latency p95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, provider) (rate(insightpilots_provider_duration_seconds_bucket[5m])))", "legendFormat": "{{provider}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Payment events",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(insightpilots_payments_events_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Webhook events",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(insightpilots_webhooks_events_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Security events",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "sum by (event_type, status) (rate(insightpilots_security_events_total[5m]))", "legendFormat": "{{event_type}} {{status}}" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Message dispatch outcomes",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{ "expr": "sum by (channel, outcome) (rate(insightpilots_messages_dispatch_total[5m]))", "legendFormat": "{{channel}} {{outcome}}" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Booking events",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_booking_events_total[5m]))", "legendFormat": "{{outcome}}" }]
+    }
+  ]
+}

@@ -9,7 +9,8 @@ def test_telemetry_disabled_by_default(monkeypatch):
     monkeypatch.delenv("OTEL_ENABLED", raising=False)
     monkeypatch.delenv("OTEL_SDK_DISABLED", raising=False)
     monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
-    # settings.otel_enabled defaults to False
+    # Container/CI env may set OTEL_ENABLED=true — force the setting off too.
+    monkeypatch.setattr(telemetry.settings, "otel_enabled", False)
     assert telemetry.telemetry_enabled() is False
 
 

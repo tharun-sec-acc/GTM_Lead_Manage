@@ -1,0 +1,44 @@
+{
+  "title": "InsightPilots — Browser RUM & Workflows",
+  "uid": "ip-rum",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Web Vitals (LCP/INP/CLS values over time)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [{ "query": '{ span.name =~ "web.vital.*" }', "queryType": "traceId", "refId": "A" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Browser API calls (http.client spans)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [{ "query": '{ span.name = "http.client" && resource.service.name = "insightpilots-browser" }', "queryType": "traceId", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Browser errors",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [{ "query": '{ span.name =~ "browser.*" }', "queryType": "traceId", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Workflow executions by outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_workflow_executions_total[5m]))", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Workflow node duration p95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, node_type) (rate(insightpilots_workflow_node_duration_seconds_bucket[5m])))", "legendFormat": "{{node_type}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "OCR document outcomes",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_ocr_documents_total[5m]))", "legendFormat": "{{outcome}}" }]
+    }
+  ]
+}

@@ -31,6 +31,8 @@ from app.commerce.schemas import (
     RazorpayRefundRequest,
     RazorpayRefundResponse,
 )
+from app.observability.metrics import payment_events, webhook_events
+from app.observability.spans import observed
 
 logger = logging.getLogger(__name__)
 
@@ -310,10 +312,12 @@ def public_sign_proposal(
     return proposal
 
 
+@observed(module="commerce", operation="payment_webhook", attributes={"provider": "generic"})
 def process_payment_webhook(db: Session, org_id: str, provider: str, payload: dict) -> dict:
     """Process incoming payment webhook from Stripe, Razorpay, or external processor."""
     if not settings.provider_simulation_active:
         raise HTTPException(404, "Simulated payment callbacks are disabled.")
+    webhook_events.add(1, {"provider": provider or "unknown", "outcome": "received"})
     external_id = payload.get("id") or payload.get("payment_intent") or payload.get("razorpay_payment_id")
     event_type = payload.get("type") or payload.get("event") or "payment.succeeded"
 
@@ -420,6 +424,7 @@ def create_razorpay_order(
     )
 
 
+@observed(module="commerce", operation="verify_payment", attributes={"provider": "razorpay"})
 def verify_razorpay_payment(
     db: Session,
     org_id: str,
@@ -533,6 +538,7 @@ def verify_razorpay_payment(
         lk.status = "completed"
 
     db.commit()
+    payment_events.add(1, {"provider": "razorpay", "outcome": "verified"})
 
     return RazorpayPaymentVerifyResponse(
         success=True,
@@ -795,6 +801,7 @@ def _invoice_document_hash(invoice: Invoice) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+@observed(module="commerce", operation="share_invoice")
 def share_invoice(db: Session, org_id: str, invoice_id: str, actor: str | None = None) -> dict:
     invoice = db.scalar(
         select(Invoice).where(Invoice.id == invoice_id, Invoice.organization_id == org_id)
@@ -862,6 +869,7 @@ def get_public_invoice(db: Session, token: str, client_ip: str | None = None) ->
     return _public_invoice_payload(db, invoice)
 
 
+@observed(module="commerce", operation="sign_invoice")
 def sign_public_invoice(
     db: Session,
     token: str,

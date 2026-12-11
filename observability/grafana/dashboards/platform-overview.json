@@ -1,0 +1,58 @@
+{
+  "title": "InsightPilots — Platform Overview",
+  "uid": "ip-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Request rate",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(rate(insightpilots_http_requests_total[5m]))", "legendFormat": "req/s" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Error rate (5xx+)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "sum(rate(insightpilots_http_requests_total{status_class=\"5xx\"}[5m])) or vector(0)", "legendFormat": "5xx/s" }],
+      "fieldConfig": { "defaults": { "unit": "reqps", "thresholds": { "steps": [{ "color": "green" }, { "color": "red", "value": 0.5 }] } } }
+    },
+    {
+      "id": 3, "type": "stat", "title": "p95 API latency",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(insightpilots_http_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p95" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Active requests",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "sum(insightpilots_http_active_requests)", "legendFormat": "active" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Request rate by status class",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [{ "expr": "sum by (status_class) (rate(insightpilots_http_requests_total[5m]))", "legendFormat": "{{status_class}}" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "API latency p50/p95/p99",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(insightpilots_http_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(insightpilots_http_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(insightpilots_http_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p99" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Celery task outcomes",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_celery_task_outcomes_total[5m]))", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "AI requests by provider/outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(insightpilots_ai_requests_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    }
+  ]
+}

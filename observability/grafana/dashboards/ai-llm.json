@@ -1,0 +1,43 @@
+{
+  "title": "InsightPilots — AI & Agent Observability",
+  "uid": "ip-ai",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "AI requests by provider",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (provider, outcome) (rate(insightpilots_ai_requests_total[5m]))", "legendFormat": "{{provider}} {{outcome}}" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Token consumption",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum by (direction) (rate(insightpilots_ai_tokens_total[5m]))", "legendFormat": "{{direction}}" }],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "AI inference latency p95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, provider) (rate(insightpilots_ai_duration_seconds_bucket[5m])))", "legendFormat": "{{provider}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Research jobs by outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_research_jobs_total[5m]))", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Agent runs by outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "sum by (outcome) (rate(insightpilots_agent_runs_total[5m]))", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "id": 6, "type": "table", "title": "Recent AI traces (Tempo)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [{ "query": '{ span.name =~ "ai\\..*converse" }', "queryType": "traceId", "refId": "A" }]
+    }
+  ]
+}

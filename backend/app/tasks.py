@@ -307,3 +307,51 @@ def dispatch_market_suggestions():
         ).order_by(MarketSuggestionRun.updated_at).limit(10)).all()
     for run_id in ids:
         run_market_suggestions.delay(run_id)
+
+
+# ---------------------------------------------------------------------------
+# Telemetry: bounded per-task duration + outcome metrics.
+# Task IDs are deliberately NOT metric labels (cardinality) — they stay in
+# the CeleryInstrumentor traces.
+# ---------------------------------------------------------------------------
+import time as _obs_time
+
+from celery.signals import task_failure, task_postrun, task_prerun, task_retry
+
+from app.observability.metrics import record_task_outcome
+
+_task_started_at: dict[str, float] = {}
+
+
+def _obs_task_name(sender) -> str:
+    name = getattr(sender, "name", None) or "unknown"
+    # Bound the label space: strip module path to the final task segment.
+    return name.rsplit(".", 1)[-1][:64]
+
+
+@task_prerun.connect
+def _obs_prerun(sender=None, task_id=None, **_kw):
+    if task_id:
+        _task_started_at[task_id] = _obs_time.monotonic()
+
+
+def _obs_finish(sender, task_id, outcome):
+    started = _task_started_at.pop(task_id, None) if task_id else None
+    duration = _obs_time.monotonic() - started if started is not None else 0.0
+    record_task_outcome(_obs_task_name(sender), outcome, duration)
+
+
+@task_postrun.connect
+def _obs_postrun(sender=None, task_id=None, state=None, **_kw):
+    outcome = {"SUCCESS": "success", "FAILURE": "failure"}.get(str(state or "").upper(), "success")
+    _obs_finish(sender, task_id, outcome)
+
+
+@task_failure.connect
+def _obs_failure(sender=None, task_id=None, **_kw):
+    _obs_finish(sender, task_id, "failure")
+
+
+@task_retry.connect
+def _obs_retry(sender=None, task_id=None, **_kw):
+    _obs_finish(sender, task_id, "retry")

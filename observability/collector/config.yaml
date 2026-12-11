@@ -1,0 +1,116 @@
+# InsightPilots OpenTelemetry Collector — full observability profile.
+# Traces → Tempo, metrics → Prometheus (pull via :8890 + remote write),
+# logs → Loki. Runs as `otel-collector-full` in docker-compose.observability.yml.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  prometheus/self:
+    config:
+      scrape_configs:
+        - job_name: otel-collector
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["localhost:8888"]
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  resource/normalize:
+    attributes:
+      - key: service.namespace
+        value: insightpilots
+        action: upsert
+      - key: deployment.environment.name
+        value: ${env:DEPLOYMENT_ENVIRONMENT}
+        action: upsert
+
+  # Drop obvious noise before it reaches storage.
+  filter/drop_health:
+    error_mode: ignore
+    traces:
+      span:
+        - 'attributes["http.route"] == "/health"'
+        - 'attributes["http.route"] == "/ready"'
+        - 'attributes["http.route"] == "/metrics"'
+        - 'name == "health_check"'
+
+  # Defense-in-depth redaction: strip attributes that look sensitive even if
+  # an instrumented call site forgot to sanitize.
+  attributes/redact:
+    actions:
+      - key: "http.request.header.authorization"
+        action: delete
+      - key: "http.request.header.cookie"
+        action: delete
+      - key: "db.statement"
+        action: delete
+      - key: "db.query.text"
+        action: delete
+      - key: "gen_ai.prompt"
+        action: delete
+      - key: "gen_ai.completion"
+        action: delete
+      - key: "enduser.*"
+        pattern: '^enduser\.'
+        action: delete
+      - key: "url.query"
+        action: delete
+      - key: "url.full"
+        action: delete
+      - key: "http.url"
+        action: delete
+      - key: "http.target"
+        action: delete
+
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+
+exporters:
+  otlphttp/tempo:
+    endpoint: http://tempo:4318
+    tls:
+      insecure: true
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+    tls:
+      insecure: true
+  # Metrics are ALSO exposed for Prometheus pull scraping on :8890.
+  prometheus:
+    endpoint: 0.0.0.0:8890
+    namespace: insightpilots
+  # Loki accepts OTLP logs at /otlp (Loki >= 2.9).
+  otlphttp/loki:
+    endpoint: http://loki:3100
+    tls:
+      insecure: true
+    logs_endpoint: http://loki:3100/otlp/v1/logs
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/normalize, filter/drop_health, attributes/redact, batch]
+      exporters: [otlphttp/tempo, debug]
+    metrics:
+      receivers: [otlp, prometheus/self]
+      processors: [memory_limiter, resource/normalize, attributes/redact, batch]
+      exporters: [prometheus, prometheusremotewrite]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/normalize, attributes/redact, batch]
+      exporters: [otlphttp/loki, debug]

@@ -5,6 +5,7 @@ import "./theme.css";
 import AppShell from "../components/app-shell";
 import { AuthProvider } from "../lib/auth-context";
 import { ThemeProvider } from "../lib/theme";
+import { TelemetryProvider } from "../lib/observability/rum";
 
 export const metadata: Metadata = {
   title: "InsightPilots | Enterprise Sales Intelligence Platform",
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <ThemeProvider>
           <AuthProvider>
+            <TelemetryProvider />
             <AppShell>{children}</AppShell>
           </AuthProvider>
         </ThemeProvider>

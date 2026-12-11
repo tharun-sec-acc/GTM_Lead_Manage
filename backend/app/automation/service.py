@@ -162,6 +162,12 @@ def start_execution(
     context: dict[str, Any] | None = None,
 ) -> WorkflowExecution:
     """Enroll a lead or opportunity into a workflow and advance the first node."""
+    from app.observability import metrics as obs_metrics
+    from app.observability.spans import business_span
+
+    import time as _time
+    _start = _time.monotonic()
+    _outcome = "success"
     ctx = dict(context or {})
     if lead:
         ctx["lead"] = {
@@ -188,9 +194,26 @@ def start_execution(
 
     # Process first and subsequent synchronous steps
     step_count = 0
-    while execution.status == "running" and execution.current_node_id and step_count < 30:
-        step_count += 1
-        _execute_node(session, organization, execution)
+    try:
+        with business_span(
+            "workflow.execution",
+            module="automation",
+            operation="execute",
+            attributes={"workflow.id": workflow.id, "workflow.trigger": getattr(workflow, "trigger_type", "") or ""},
+        ) as _span:
+            while execution.status == "running" and execution.current_node_id and step_count < 30:
+                step_count += 1
+                _execute_node(session, organization, execution)
+            _span.set_attribute("workflow.final_status", str(execution.status)[:32])
+            _span.set_attribute("workflow.steps", step_count)
+            if execution.status not in {"completed", "waiting_delay", "waiting_approval", "paused_crm_context"}:
+                _outcome = "failure"
+    except Exception:
+        _outcome = "failure"
+        raise
+    finally:
+        obs_metrics.workflow_executions.add(1, {"outcome": _outcome})
+        obs_metrics.workflow_node_duration.record(_time.monotonic() - _start, {"node_type": "execution", "outcome": _outcome})
 
     session.commit()
     session.refresh(execution)
@@ -247,6 +270,42 @@ def _check_crm_safety_guards(
 
 
 def _execute_node(
+    session: Session,
+    organization: Organization,
+    execution: WorkflowExecution,
+) -> None:
+    """Instrumented wrapper — one span + duration metric per node visit."""
+    import time as _time
+
+    from app.observability import metrics as obs_metrics
+    from app.observability.spans import business_span
+
+    node = session.get(WorkflowNode, execution.current_node_id)
+    node_type = node.node_type if node else "unknown"
+    start = _time.monotonic()
+    outcome = "success"
+    try:
+        with business_span(
+            f"workflow.node.{node_type}",
+            module="automation",
+            operation="node",
+            attributes={
+                "workflow.node_type": node_type,
+                "workflow.action_type": (node.action_type or "")[:64] if node else "",
+            },
+        ):
+            _execute_node_impl(session, organization, execution)
+    except Exception:
+        outcome = "failure"
+        raise
+    finally:
+        obs_metrics.workflow_node_duration.record(
+            _time.monotonic() - start,
+            {"node_type": node_type, "outcome": outcome},
+        )
+
+
+def _execute_node_impl(
     session: Session,
     organization: Organization,
     execution: WorkflowExecution,

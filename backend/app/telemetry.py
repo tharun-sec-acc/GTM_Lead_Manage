@@ -87,11 +87,22 @@ def telemetry_enabled() -> bool:
 
 
 def _build_resource(service_name: str | None) -> Resource:
+    import socket
+
+    version = (
+        os.getenv("APP_VERSION")
+        or os.getenv("GIT_SHA")
+        or settings.app_version
+    )
     return Resource.create(
         {
             "service.name": service_name or settings.otel_service_name,
-            "service.version": settings.app_version,
+            "service.namespace": "insightpilots",
+            "service.version": version,
+            "service.instance.id": socket.gethostname(),
             "deployment.environment": settings.environment,
+            "deployment.environment.name": settings.environment,
+            "host.name": socket.gethostname(),
         }
     )
 
@@ -181,7 +192,10 @@ def init_telemetry(app=None, service_name: str | None = None) -> bool:
     LoggingInstrumentor().instrument()
 
     if app is not None:
-        FastAPIInstrumentor.instrument_app(app)
+        FastAPIInstrumentor.instrument_app(
+            app,
+            excluded_urls="/health,/api/health,/ready,/api/ready,/metrics,/api/metrics",
+        )
 
     logger.info(
         "OpenTelemetry enabled: service=%s endpoint=%s",
