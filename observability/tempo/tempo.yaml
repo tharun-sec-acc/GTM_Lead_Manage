@@ -15,7 +15,8 @@ ingester:
 
 compactor:
   compaction:
-    block_retention: 72h
+    # Traces: 14 days (within the suggested 7-14 day window).
+    block_retention: 336h
 
 storage:
   trace:

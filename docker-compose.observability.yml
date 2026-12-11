@@ -26,8 +26,11 @@ services:
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.retention.time=15d
-      - --storage.tsdb.retention.size=4GB
+      # Infrastructure + aggregated performance metrics: 30 days local TSDB.
+      # The 90-day aggregated tier requires a long-term store (Thanos/Mimir
+      # or remote_write to managed Prometheus) — see OPERATIONS_RUNBOOK.md.
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=8GB
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus

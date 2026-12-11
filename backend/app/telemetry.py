@@ -141,14 +141,28 @@ def _build_sampler():
     return ParentBased(root=sampler) if parent_based else sampler
 
 
+_EXCLUDED_URLS = "/health,/api/health,/ready,/api/ready,/metrics,/api/metrics"
+
+
+def _instrument_fastapi_app(app) -> None:
+    """Idempotently instrument a FastAPI app (safe on repeat init calls)."""
+    if getattr(app, "_is_instrumented_by_opentelemetry", False):
+        return
+    FastAPIInstrumentor.instrument_app(app, excluded_urls=_EXCLUDED_URLS)
+
+
 def init_telemetry(app=None, service_name: str | None = None) -> bool:
     """
     Configure OTel SDK providers and instrument common libraries.
-    Safe to call multiple times — only the first call has an effect.
+    Safe to call multiple times — providers are configured once, but a
+    later call that passes ``app`` still gets FastAPI instrumentation
+    (module import order can run this first from Celery task modules).
     Returns True when telemetry was actually enabled.
     """
     global _initialized
     if _initialized:
+        if app is not None:
+            _instrument_fastapi_app(app)
         return telemetry_enabled()
     _initialized = True
 
@@ -192,10 +206,7 @@ def init_telemetry(app=None, service_name: str | None = None) -> bool:
     LoggingInstrumentor().instrument()
 
     if app is not None:
-        FastAPIInstrumentor.instrument_app(
-            app,
-            excluded_urls="/health,/api/health,/ready,/api/ready,/metrics,/api/metrics",
-        )
+        _instrument_fastapi_app(app)
 
     logger.info(
         "OpenTelemetry enabled: service=%s endpoint=%s",

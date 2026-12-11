@@ -96,7 +96,23 @@ frontend.
 
 ## Retention & cost
 
-- Prometheus TSDB: 15d / 4GB (compose flags).
-- Tempo blocks: 72h. Loki: 168h (`retention_period` in loki.yaml).
-- Reduce cost: lower `OTEL_TRACES_SAMPLER_ARG`, shorten retention,
-  or run only the dev profile.
+Initial retention strategy (implemented in the stack configs):
+
+| Signal | Retention | Where configured |
+|---|---|---|
+| Distributed traces | 14 days | `observability/tempo/tempo.yaml` → `block_retention: 336h` |
+| Application logs | 30 days | `observability/loki/loki.yaml` → `retention_period: 720h` |
+| Infrastructure + aggregated performance metrics | 30 days | `docker-compose.observability.yml` → Prometheus `--storage.tsdb.retention.time=30d` |
+| Aggregated performance metrics (90-day tier) | 90 days | **Not in local TSDB** — requires Thanos/Mimir or remote_write to a managed long-term store; documented gap |
+| AI operational telemetry | 14–30 days | Covered by traces (14d) + metrics (30d) above |
+| Business analytics | per business requirements | Lives in the application database, not telemetry |
+| Security audit records | per compliance | `gtmprospecting.audit` durable logs + app DB — **not** governed by telemetry retention |
+| Financial transaction records | per regulations | Commerce DB ledger is the source of truth — telemetry never replaces it |
+
+Notes:
+- Trace sampling (`OTEL_TRACES_SAMPLER_ARG`) is the biggest cost lever —
+  lower it before shortening retention.
+- The dev profile (Jaeger) keeps whatever Jaeger defaults to; set
+  `SPAN_STORAGE_TYPE`/badger options if long dev retention is needed.
+- Never point retention decisions at sampled traces for security,
+  financial or audit evidence — those live in durable app storage.

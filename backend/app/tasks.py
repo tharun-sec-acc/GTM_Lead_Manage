@@ -18,7 +18,12 @@ celery_app = Celery("prospecting", broker=settings.redis_url)
 
 from app.telemetry import init_telemetry, instrument_celery
 
-init_telemetry(service_name="insightpilots-worker")
+import os as _os
+
+# Honor OTEL_SERVICE_NAME: this module is also imported by the API process
+# (via company_intelligence routes), so a hardcoded worker name would
+# mislabel API telemetry. Compose sets the correct name per service.
+init_telemetry(service_name=_os.getenv("OTEL_SERVICE_NAME") or "insightpilots-worker")
 instrument_celery(celery_app)
 celery_app.conf.update(
     task_acks_late=True,
