@@ -96,7 +96,7 @@ def _seed_all(workspace):
 
 
 def test_source_and_product_registry_seeding(workspace):
-    """Verifies that official Solwer products and 62 sources seed cleanly into DB."""
+    """Verifies that official InsightPilots products and 62 sources seed cleanly into DB."""
     _seed_all(workspace)
 
     products = workspace.query(ProductCatalog).all()
@@ -169,7 +169,7 @@ def test_event_classification_heuristic(workspace):
 
 
 def test_explainable_opportunity_matching_and_alerts(workspace):
-    """Verifies that events trigger explainable Solwer opportunities with dual scores and high-priority alerts."""
+    """Verifies that events trigger explainable InsightPilots opportunities with dual scores and high-priority alerts."""
     _seed_all(workspace)
 
     # Create dummy source, article, company, and event

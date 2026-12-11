@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app import bedrock
+from app.ai import service as ai_service
 from app.company_intelligence import api, orchestrator
 from app.company_intelligence.agents import runner
 from app.company_intelligence.models import (CompanyResearchProfile, ResearchAgentRun, ResearchCitation,
@@ -64,7 +65,7 @@ def research(tmp_path, monkeypatch):
             return {"facts": [fact], "not_available": None}, {"input_tokens": 25, "output_tokens": 10}
         return {}, {"input_tokens": 25, "output_tokens": 10}
 
-    monkeypatch.setattr(bedrock, "converse_json", converse)
+    monkeypatch.setattr(ai_service, "converse_json", converse)
     with factory.begin() as session:
         lead = Lead(company_name="Synthetic Company", company_key="synthetic", domain="example.com", extra={})
         session.add(lead)
@@ -177,7 +178,7 @@ def test_fabricated_quotes_and_values_are_excluded(research, monkeypatch):
              "quote": "Fake manufacturing appears nowhere."},
         ]}, {}
 
-    monkeypatch.setattr(bedrock, "converse_json", invalid)
+    monkeypatch.setattr(ai_service, "converse_json", invalid)
     created = submit(client, lead_id).json()
     orchestrator.run_research_job(created["job_id"])
     assert client.get(f"/intelligence/companies/{created['company_id']}/facts").json()["total"] == 0

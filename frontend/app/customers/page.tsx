@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
 import UiIcon from "../../components/ui-icon";
+import ContactPanel from "../../components/contact-panel";
 
 const API_BASE = getApiBase();
 
@@ -255,14 +256,14 @@ export default function CustomersPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: "#0f172a" }}>
+            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: "var(--ip-ink)" }}>
  Customer 360 & Traditional Support Desk
             </h1>
-            <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 4 }}>
  ENTERPRISE DESK ACTIVE
             </span>
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--ip-muted)" }}>
  Omnichannel ticket queue, dual-notification email dispatch, SLA timers, customer health radar, and interactive CSAT.
           </p>
         </div>
@@ -273,9 +274,9 @@ export default function CustomersPage() {
  rel="noreferrer"
  style={{
  textDecoration: "none",
- background: "#ffffff",
- color: "#334155",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  padding: "9px 16px",
  borderRadius: 8,
  fontSize: 13,
@@ -290,8 +291,8 @@ export default function CustomersPage() {
           <button
  onClick={() => setNewTicketModal(true)}
  style={{
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  padding: "9px 18px",
  borderRadius: 8,
@@ -308,42 +309,42 @@ export default function CustomersPage() {
 
  {/* KPI Metrics Ribbon */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>Total Inquiries</div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", textTransform: "uppercase" }}>Total Inquiries</div>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {stats?.total_tickets ?? tickets.length}
           </div>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "#4338ca", textTransform: "uppercase" }}>Open Tickets</div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#4338ca", marginTop: 4 }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-primary)", textTransform: "uppercase" }}>Open Tickets</div>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ip-primary)", marginTop: 4 }}>
  {stats?.open_tickets ?? tickets.filter((t) => t.status === "open").length}
           </div>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#ea580c", textTransform: "uppercase" }}>In Progress</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: "#ea580c", marginTop: 4 }}>
  {stats?.in_progress_tickets ?? tickets.filter((t) => t.status === "in_progress" || t.status === "pending").length}
           </div>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#dc2626", textTransform: "uppercase" }}>SLA Breaches</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: stats && stats.sla_breached_tickets > 0 ? "#dc2626" : "#059669", marginTop: 4 }}>
  {stats?.sla_breached_tickets ?? 0}
           </div>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#059669", textTransform: "uppercase" }}>SLA Compliance</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: "#059669", marginTop: 4 }}>
  {stats?.sla_compliance_pct ?? 100}%
           </div>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 18px", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#d97706", textTransform: "uppercase" }}>Avg CSAT Rating</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: "#d97706", marginTop: 4 }}>
  {stats?.avg_csat_score ? `${stats.avg_csat_score} ` : "5.0 "}
@@ -351,8 +352,12 @@ export default function CustomersPage() {
         </div>
       </div>
 
+      <div style={{ marginBottom: 24, maxWidth: 520 }}>
+        <ContactPanel compact />
+      </div>
+
  {/* Tabs */}
-      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #e2e8f0", marginBottom: 20 }}>
+      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--ip-line)", marginBottom: 20 }}>
         <button
  onClick={() => setActiveTab("tickets")}
  style={{
@@ -389,14 +394,14 @@ export default function CustomersPage() {
  {activeTab === "tickets" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
  {/* Search & Filter Bar */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "14px 18px", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", gap: 10, flex: 1, minWidth: 260 }}>
               <input
  type="text"
  placeholder="Search ticket #, subject, customer email, keyword..."
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
- style={{ flex: 1, padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ flex: 1, padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
               />
             </div>
 
@@ -428,7 +433,7 @@ export default function CustomersPage() {
               <select
  value={priorityFilter}
  onChange={(e) => setPriorityFilter(e.target.value)}
- style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12.5 }}
+ style={{ padding: "6px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 12.5 }}
  >
                 <option value="all">All Priorities</option>
                 <option value="urgent">Urgent</option>
@@ -440,7 +445,7 @@ export default function CustomersPage() {
               <select
  value={categoryFilter}
  onChange={(e) => setCategoryFilter(e.target.value)}
- style={{ padding: "6px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12.5 }}
+ style={{ padding: "6px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 12.5 }}
  >
                 <option value="all">All Categories</option>
                 <option value="technical">Technical</option>
@@ -453,10 +458,10 @@ export default function CustomersPage() {
           </div>
 
  {/* Table */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
               <thead>
-                <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569", fontWeight: 600 }}>
+                <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", color: "var(--ip-muted)", fontWeight: 600 }}>
                   <th style={{ padding: "12px 16px" }}>Ticket #</th>
                   <th style={{ padding: "12px 16px" }}>Requester & Subject</th>
                   <th style={{ padding: "12px 16px" }}>Product</th>
@@ -470,13 +475,13 @@ export default function CustomersPage() {
               <tbody>
  {loading ? (
                   <tr>
-                    <td colSpan={8} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
+                    <td colSpan={8} style={{ padding: "32px", textAlign: "center", color: "var(--ip-faint)" }}>
  Loading support desk inquiries...
                     </td>
                   </tr>
  ) : tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
+                    <td colSpan={8} style={{ padding: "32px", textAlign: "center", color: "var(--ip-faint)" }}>
  No tickets match the selected filters. All queues clear!
                     </td>
                   </tr>
@@ -492,16 +497,16 @@ export default function CustomersPage() {
  transition: "background 0.15s",
  }}
  >
-                      <td style={{ padding: "12px 16px", fontWeight: 700, color: "#4f46e5" }}>
+                      <td style={{ padding: "12px 16px", fontWeight: 700, color: "var(--ip-primary)" }}>
  #{t.ticket_number}
                       </td>
                       <td style={{ padding: "12px 16px", maxWidth: 300 }}>
-                        <div style={{ fontWeight: 600, color: "#0f172a" }}>{t.subject}</div>
-                        <div style={{ fontSize: 12, color: "#64748b" }}>
+                        <div style={{ fontWeight: 600, color: "var(--ip-ink)" }}>{t.subject}</div>
+                        <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {t.contact_name ? `${t.contact_name} (${t.contact_email})` : t.contact_email}
                         </div>
                       </td>
-                      <td style={{ padding: "12px 16px", fontSize: 12.5, color: "#475569" }}>
+                      <td style={{ padding: "12px 16px", fontSize: 12.5, color: "var(--ip-muted)" }}>
  {t.product_affected || "InsightPilots core"}
                       </td>
                       <td style={{ padding: "12px 16px", textTransform: "capitalize", fontSize: 12.5 }}>
@@ -532,7 +537,7 @@ export default function CustomersPage() {
  {t.status.replace("_", " ")}
                         </span>
                       </td>
-                      <td style={{ padding: "12px 16px", fontSize: 12, color: "#64748b" }}>
+                      <td style={{ padding: "12px 16px", fontSize: 12, color: "var(--ip-muted)" }}>
  {t.sla_due_at ? new Date(t.sla_due_at).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit" }) : "48h SLA"}
                       </td>
                       <td style={{ padding: "12px 16px", textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
@@ -584,14 +589,14 @@ export default function CustomersPage() {
  {activeTab === "health" && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
  {healthRecords.length === 0 ? (
-            <div style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center", background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, color: "#94a3b8" }}>
+            <div style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center", background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, color: "var(--ip-faint)" }}>
  No customer health records yet. Health scores are updated automatically from account engagement.
             </div>
  ) : (
  healthRecords.map((h) => (
-              <div key={h.id} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+              <div key={h.id} style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>Account Health Radar</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>Account Health Radar</span>
                   <span style={{
  padding: "3px 10px",
  borderRadius: 12,
@@ -603,19 +608,19 @@ export default function CustomersPage() {
  {h.health_status.toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: 32, fontWeight: 800, color: "#0f172a", marginBottom: 12 }}>
- {h.health_score}<span style={{ fontSize: 16, fontWeight: 400, color: "#94a3b8" }}>/100</span>
+                <div style={{ fontSize: 32, fontWeight: 800, color: "var(--ip-ink)", marginBottom: 12 }}>
+ {h.health_score}<span style={{ fontSize: 16, fontWeight: 400, color: "var(--ip-faint)" }}>/100</span>
                 </div>
                 <div style={{ marginBottom: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#64748b", marginBottom: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ip-muted)", marginBottom: 4 }}>
                     <span>Onboarding Progress</span>
                     <span>{h.onboarding_pct}%</span>
                   </div>
-                  <div style={{ width: "100%", height: 6, background: "#f1f5f9", borderRadius: 3, overflow: "hidden" }}>
+                  <div style={{ width: "100%", height: 6, background: "var(--ip-surface-2)", borderRadius: 3, overflow: "hidden" }}>
                     <div style={{ width: `${h.onboarding_pct}%`, height: "100%", background: "#6366f1" }} />
                   </div>
                 </div>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
+                <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
                   <strong>Churn Risk:</strong> {h.churn_risk_score}% &bull; <strong>NPS:</strong> {h.nps_score ?? "N/A"}
                 </div>
               </div>
@@ -627,13 +632,13 @@ export default function CustomersPage() {
  {/* Ticket Conversation Thread Drawer / Modal */}
  {selectedTicket && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", justifyContent: "flex-end", zIndex: 100 }}>
-          <div style={{ background: "#ffffff", width: "100%", maxWidth: 640, height: "100%", display: "flex", flexDirection: "column", boxShadow: "-4px 0 25px rgba(0,0,0,0.15)" }}>
+          <div style={{ background: "var(--ip-surface)", width: "100%", maxWidth: 640, height: "100%", display: "flex", flexDirection: "column", boxShadow: "-4px 0 25px rgba(0,0,0,0.15)" }}>
  {/* Drawer Header */}
-            <div style={{ padding: "18px 24px", borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
+            <div style={{ padding: "18px 24px", borderBottom: "1px solid var(--ip-line)", background: "var(--ip-paper)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontSize: 16, fontWeight: 800, color: "#4f46e5" }}>
+                    <span style={{ fontSize: 16, fontWeight: 800, color: "var(--ip-primary)" }}>
  #{selectedTicket.ticket_number}
                     </span>
                     <span style={{
@@ -647,17 +652,17 @@ export default function CustomersPage() {
  {selectedTicket.priority.toUpperCase()}
                     </span>
                   </div>
-                  <h3 style={{ margin: "4px 0 2px 0", fontSize: 17, fontWeight: 700, color: "#0f172a" }}>
+                  <h3 style={{ margin: "4px 0 2px 0", fontSize: 17, fontWeight: 700, color: "var(--ip-ink)" }}>
  {selectedTicket.subject}
                   </h3>
-                  <div style={{ fontSize: 12.5, color: "#64748b" }}>
+                  <div style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>
  Requester: <strong>{selectedTicket.contact_name || selectedTicket.contact_email}</strong> ({selectedTicket.contact_email})
  {selectedTicket.contact_phone && ` • ${selectedTicket.contact_phone}`}
                   </div>
                 </div>
                 <button
  onClick={() => setSelectedTicket(null)}
- style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  ✕
                 </button>
@@ -666,11 +671,11 @@ export default function CustomersPage() {
  {/* Status & Action Bar */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#475569" }}>Status:</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-muted)" }}>Status:</span>
                   <select
  value={selectedTicket.status}
  onChange={(e) => handleUpdateStatus(selectedTicket.id, e.target.value)}
- style={{ padding: "4px 8px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12, fontWeight: 600 }}
+ style={{ padding: "4px 8px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 12, fontWeight: 600 }}
  >
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
@@ -703,7 +708,7 @@ export default function CustomersPage() {
  {/* Conversation Messages Thread */}
             <div style={{ flex: 1, overflowY: "auto", padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
  {drawerLoading ? (
-                <div style={{ textAlign: "center", color: "#94a3b8", padding: 20 }}>
+                <div style={{ textAlign: "center", color: "var(--ip-faint)", padding: 20 }}>
  Loading conversation thread...
                 </div>
  ) : selectedTicket.messages && selectedTicket.messages.length > 0 ? (
@@ -726,25 +731,25 @@ export default function CustomersPage() {
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: isInternal ? "#b45309" : isAgent ? "#4338ca" : "#475569" }}>
  {isInternal ? " Internal Team Note" : isAgent ? " Support Agent" : " Customer"}
                         </span>
-                        <span style={{ fontSize: 11, color: "#94a3b8" }}>
+                        <span style={{ fontSize: 11, color: "var(--ip-faint)" }}>
  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
-                      <div style={{ fontSize: 13.5, color: "#1e293b", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                      <div style={{ fontSize: 13.5, color: "var(--ip-ink)", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
  {m.body}
                       </div>
                     </div>
  );
  })
  ) : (
-                <div style={{ background: "#f8fafc", padding: 16, borderRadius: 8, fontSize: 13.5, color: "#334155" }}>
+                <div style={{ background: "var(--ip-paper)", padding: 16, borderRadius: 8, fontSize: 13.5, color: "var(--ip-ink)" }}>
  {selectedTicket.description}
                 </div>
  )}
             </div>
 
  {/* Dual Mode Reply Box */}
-            <form onSubmit={handleSendReply} style={{ padding: "18px 24px", borderTop: "1px solid #e2e8f0", background: "#f8fafc" }}>
+            <form onSubmit={handleSendReply} style={{ padding: "18px 24px", borderTop: "1px solid var(--ip-line)", background: "var(--ip-paper)" }}>
  {/* Mode Selector Tabs */}
               <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
                 <button
@@ -793,13 +798,13 @@ export default function CustomersPage() {
  type="button"
  onClick={() => setReplyBody((prev) => (prev ? `${prev} ${snippet}` : snippet))}
  style={{
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 4,
  fontSize: 11,
  padding: "3px 8px",
  cursor: "pointer",
- color: "#475569",
+ color: "var(--ip-muted)",
  }}
  >
  + &quot;{snippet.slice(0, 24)}...&quot;
@@ -824,7 +829,7 @@ export default function CustomersPage() {
               />
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 11.5, color: "#64748b" }}>
+                <span style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  {isInternalNote ? " Internal notes will NOT be sent to the customer." : ` Will be dispatched to ${selectedTicket.contact_email}`}
                 </span>
                 <button
@@ -852,30 +857,30 @@ export default function CustomersPage() {
  {/* New Ticket Modal */}
  {newTicketModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: 20 }}>
-          <div style={{ background: "#ffffff", padding: 28, borderRadius: 16, width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 700, color: "#0f172a" }}>
+          <div style={{ background: "var(--ip-surface)", padding: 28, borderRadius: 16, width: "100%", maxWidth: 500, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>
  Log Customer Support Ticket
             </h3>
-            <p style={{ margin: "0 0 16px 0", fontSize: 12.5, color: "#64748b" }}>
+            <p style={{ margin: "0 0 16px 0", fontSize: 12.5, color: "var(--ip-muted)" }}>
  Dispatches dual notifications: customer confirmation email + support alert.
             </p>
 
             <form onSubmit={handleCreateTicket}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Customer Name
                   </label>
                   <input
  type="text"
  value={contactName}
  onChange={(e) => setContactName(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  placeholder="Priya Nair"
                   />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Customer Email *
                   </label>
                   <input
@@ -883,7 +888,7 @@ export default function CustomersPage() {
  required
  value={contactEmail}
  onChange={(e) => setContactEmail(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  placeholder="priya@enterprise.com"
                   />
                 </div>
@@ -891,13 +896,13 @@ export default function CustomersPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Affected Product
                   </label>
                   <select
  value={productAffected}
  onChange={(e) => setProductAffected(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                     <option value="Sarvam Voice Calling">Sarvam Indic Voice Agents</option>
                     <option value="Omnichannel WhatsApp">WhatsApp & OmniFlow</option>
@@ -908,13 +913,13 @@ export default function CustomersPage() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Priority & SLA
                   </label>
                   <select
  value={priority}
  onChange={(e) => setPriority(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                     <option value="low">Low (48h SLA)</option>
                     <option value="medium">Medium (24h SLA)</option>
@@ -925,20 +930,20 @@ export default function CustomersPage() {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Subject *
                 </label>
                 <input
  required
  value={subject}
  onChange={(e) => setSubject(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  placeholder="Webhook latency on Gujarati voice corridor"
                 />
               </div>
 
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Description *
                 </label>
                 <textarea
@@ -946,7 +951,7 @@ export default function CustomersPage() {
  rows={4}
  value={description}
  onChange={(e) => setDescription(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  placeholder="Detailed problem description or customer issue..."
                 />
               </div>
@@ -957,10 +962,10 @@ export default function CustomersPage() {
  onClick={() => setNewTicketModal(false)}
  style={{
  padding: "8px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
- background: "#ffffff",
- color: "#334155",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  fontWeight: 500,
  cursor: "pointer",
  }}
@@ -974,8 +979,8 @@ export default function CustomersPage() {
  padding: "8px 18px",
  border: "none",
  borderRadius: 6,
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  fontWeight: 700,
  cursor: "pointer",
  }}
@@ -989,7 +994,7 @@ export default function CustomersPage() {
  )}
 
       {/* Knowledge Base Grounded AI Support & Support Analytics */}
-      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+      <div style={{ marginTop: 24, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Knowledge-Grounded AI Support &amp; Analytics</h3>
           <button
@@ -998,13 +1003,13 @@ export default function CustomersPage() {
               const res = await fetch(`${API_BASE}/customers/support/analytics`, { headers, credentials: "include" });
               if (res.ok) setSupportAnalytics(await res.json());
             }}
-            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontWeight: 600, cursor: "pointer" }}
           >
             Load Support Analytics
           </button>
         </div>
         {supportAnalytics && (
-          <div style={{ marginBottom: 12, fontSize: 13, color: "#334155" }}>
+          <div style={{ marginBottom: 12, fontSize: 13, color: "var(--ip-ink)" }}>
             FCR Rate: <strong>{supportAnalytics.fcr_rate_pct}%</strong> · Backlog: <strong>{supportAnalytics.backlog_count}</strong> · SLA Compliance: <strong>{supportAnalytics.sla_compliance_pct}%</strong>
           </div>
         )}
@@ -1014,7 +1019,7 @@ export default function CustomersPage() {
             value={kbQuestion}
             onChange={(e) => setKbQuestion(e.target.value)}
             placeholder="Ask Knowledge Base AI Agent..."
-            style={{ flex: 1, padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+            style={{ flex: 1, padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
           />
           <button
             type="button"
@@ -1028,13 +1033,13 @@ export default function CustomersPage() {
               });
               if (res.ok) setKbAnswer(await res.json());
             }}
-            style={{ padding: "8px 14px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            style={{ padding: "8px 14px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
           >
             Ask KB Agent
           </button>
         </div>
         {kbAnswer && (
-          <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 13 }}>
+          <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "var(--ip-paper)", border: "1px solid var(--ip-line)", fontSize: 13 }}>
             <strong>{kbAnswer.grounded ? "Grounded Answer:" : "No KB Match:"}</strong> {kbAnswer.answer}
           </div>
         )}

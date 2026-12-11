@@ -751,3 +751,244 @@ def process_razorpay_webhook_event(
         "received": True, "event": event_type, "status": "processed",
         "invoice_id": invoice.id, "payment_id": payment_id,
     }
+
+
+# --- Invoice sharing, e-signature acceptance & PDF documents ---
+
+def _record_invoice_event(
+    db: Session,
+    invoice: Invoice,
+    event_type: str,
+    actor_label: str | None = None,
+    ip_address: str | None = None,
+    detail: dict | None = None,
+) -> None:
+    from app.commerce.models import InvoiceDocumentEvent
+
+    db.add(InvoiceDocumentEvent(
+        organization_id=invoice.organization_id,
+        invoice_id=invoice.id,
+        event_type=event_type,
+        actor_label=actor_label,
+        ip_address=ip_address,
+        detail_json=detail,
+    ))
+
+
+def _invoice_document_hash(invoice: Invoice) -> str:
+    """SHA-256 over the canonical invoice content captured at signing time."""
+    import hashlib
+
+    canonical = "|".join([
+        invoice.organization_id or "",
+        invoice.invoice_number or "",
+        invoice.customer_name or "",
+        invoice.customer_email or "",
+        f"{float(invoice.amount or 0):.2f}",
+        f"{float(invoice.tax_amount or 0):.2f}",
+        f"{float(invoice.total_amount or 0):.2f}",
+        invoice.currency or "",
+        invoice.status or "",
+        str(invoice.due_date or ""),
+        invoice.notes or "",
+    ])
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def share_invoice(db: Session, org_id: str, invoice_id: str, actor: str | None = None) -> dict:
+    invoice = db.scalar(
+        select(Invoice).where(Invoice.id == invoice_id, Invoice.organization_id == org_id)
+    )
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    if invoice.status == "cancelled":
+        raise HTTPException(status_code=400, detail="Cancelled invoices cannot be shared.")
+    if not invoice.share_token:
+        invoice.share_token = secrets.token_urlsafe(24)
+    _record_invoice_event(db, invoice, "shared", actor_label=actor)
+    db.commit()
+    return {
+        "invoice_id": invoice.id,
+        "share_token": invoice.share_token,
+        "share_path": f"/invoice/{invoice.share_token}",
+    }
+
+
+def _get_invoice_by_token(db: Session, token: str) -> Invoice:
+    invoice = db.scalar(select(Invoice).where(Invoice.share_token == token))
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice link is invalid or has been revoked.")
+    return invoice
+
+
+def _public_invoice_payload(db: Session, invoice: Invoice) -> dict:
+    from app.auth.models import Organization
+
+    org = db.get(Organization, invoice.organization_id)
+    payment_url = None
+    link = db.scalar(
+        select(PaymentLink)
+        .where(PaymentLink.invoice_id == invoice.id, PaymentLink.status == "active")
+        .order_by(PaymentLink.created_at.desc())
+    )
+    if link:
+        payment_url = link.payment_url if link.payment_url.startswith("http") else None
+    return {
+        "invoice_number": invoice.invoice_number,
+        "customer_name": invoice.customer_name,
+        "customer_email": invoice.customer_email,
+        "amount": invoice.amount,
+        "tax_amount": invoice.tax_amount,
+        "total_amount": invoice.total_amount,
+        "currency": invoice.currency,
+        "status": invoice.status,
+        "due_date": invoice.due_date,
+        "notes": invoice.notes,
+        "issued_at": invoice.created_at,
+        "organization_name": org.name if org else "",
+        "is_signed": bool(invoice.signed_at),
+        "signature_name": invoice.signature_name,
+        "signature_email": invoice.signature_email,
+        "signed_at": invoice.signed_at,
+        "signature_hash": invoice.signature_hash,
+        "payment_url": payment_url,
+    }
+
+
+def get_public_invoice(db: Session, token: str, client_ip: str | None = None) -> dict:
+    invoice = _get_invoice_by_token(db, token)
+    _record_invoice_event(db, invoice, "viewed", ip_address=client_ip)
+    db.commit()
+    return _public_invoice_payload(db, invoice)
+
+
+def sign_public_invoice(
+    db: Session,
+    token: str,
+    signature_name: str,
+    signature_email: str,
+    consent: bool,
+    client_ip: str | None = None,
+) -> dict:
+    invoice = _get_invoice_by_token(db, token)
+    if invoice.status == "cancelled":
+        raise HTTPException(status_code=400, detail="This invoice has been cancelled.")
+    if not consent:
+        raise HTTPException(status_code=400, detail="Consent is required to sign this invoice.")
+    if invoice.signed_at:
+        return _public_invoice_payload(db, invoice)
+
+    invoice.signature_name = signature_name.strip()
+    invoice.signature_email = signature_email.strip().lower()
+    invoice.signature_consent = True
+    invoice.signature_method = "typed_name_consent"
+    invoice.signed_at = datetime.now(timezone.utc)
+    invoice.signature_ip = client_ip
+    invoice.signature_hash = _invoice_document_hash(invoice)
+    _record_invoice_event(
+        db, invoice, "signed",
+        actor_label=invoice.signature_name,
+        ip_address=client_ip,
+        detail={"signature_hash": invoice.signature_hash, "method": invoice.signature_method},
+    )
+    db.commit()
+    return _public_invoice_payload(db, invoice)
+
+
+def render_invoice_pdf(db: Session, invoice: Invoice) -> bytes:
+    """Renders a printable invoice PDF with signature block and verification hash."""
+    from io import BytesIO
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    from app.auth.models import Organization
+
+    org = db.get(Organization, invoice.organization_id)
+    org_name = org.name if org else ""
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("title", parent=styles["Title"], fontSize=20, textColor=colors.HexColor("#0f172a"))
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=12, textColor=colors.HexColor("#334155"))
+    body = ParagraphStyle("body", parent=styles["BodyText"], fontSize=10, leading=14)
+    small = ParagraphStyle("small", parent=styles["BodyText"], fontSize=8, leading=10, textColor=colors.HexColor("#64748b"))
+
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm)
+    story = []
+
+    story.append(Paragraph(org_name or "Invoice", title_style))
+    story.append(Paragraph("TAX INVOICE", h2))
+    story.append(Spacer(1, 6 * mm))
+
+    meta = Table([
+        ["Invoice Number", invoice.invoice_number, "Status", (invoice.status or "").upper()],
+        ["Issued", str(invoice.created_at.date() if invoice.created_at else ""), "Due Date", str(invoice.due_date or "-")],
+        ["Bill To", invoice.customer_name, "Email", invoice.customer_email],
+    ], colWidths=[28 * mm, 62 * mm, 24 * mm, 58 * mm])
+    meta.setStyle(TableStyle([
+        ("FONT", (0, 0), (0, -1), "Helvetica-Bold", 9),
+        ("FONT", (2, 0), (2, -1), "Helvetica-Bold", 9),
+        ("FONT", (1, 0), (1, -1), "Helvetica", 9),
+        ("FONT", (3, 0), (3, -1), "Helvetica", 9),
+        ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#0f172a")),
+        ("LINEBELOW", (0, 0), (-1, -2), 0.5, colors.HexColor("#e2e8f0")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(meta)
+    story.append(Spacer(1, 8 * mm))
+
+    totals = Table([
+        ["Subtotal", f"{invoice.currency} {float(invoice.amount or 0):,.2f}"],
+        ["Tax", f"{invoice.currency} {float(invoice.tax_amount or 0):,.2f}"],
+        ["Total", f"{invoice.currency} {float(invoice.total_amount or 0):,.2f}"],
+    ], colWidths=[40 * mm, 40 * mm])
+    totals.setStyle(TableStyle([
+        ("FONT", (0, 0), (-1, -2), "Helvetica", 10),
+        ("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 12),
+        ("TEXTCOLOR", (0, -1), (-1, -1), colors.HexColor("#0f172a")),
+        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+        ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#0f172a")),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(totals)
+
+    if invoice.notes:
+        story.append(Spacer(1, 6 * mm))
+        story.append(Paragraph("Notes", h2))
+        story.append(Paragraph(invoice.notes.replace("\n", "<br/>"), body))
+
+    if invoice.signed_at:
+        story.append(Spacer(1, 10 * mm))
+        story.append(Paragraph("Customer Acceptance", h2))
+        sig_lines = [
+            f"Signed by: {invoice.signature_name}",
+            f"Email: {invoice.signature_email}",
+            f"Signed at (UTC): {invoice.signed_at.isoformat()}",
+        ]
+        if invoice.signature_ip:
+            sig_lines.append(f"IP address: {invoice.signature_ip}")
+        if invoice.signature_hash:
+            sig_lines.append(f"Document hash (SHA-256): {invoice.signature_hash}")
+        sig_lines.append("Method: typed-name consent captured via the shared invoice link.")
+        story.append(Paragraph("<br/>".join(sig_lines), body))
+    else:
+        story.append(Spacer(1, 10 * mm))
+        story.append(Paragraph("This invoice has not been signed yet.", small))
+
+    story.append(Spacer(1, 12 * mm))
+    story.append(Paragraph(
+        "This is a computer-generated invoice. Verify authenticity using the document hash "
+        "and signature details above.", small,
+    ))
+
+    doc.build(story)
+    return buf.getvalue()

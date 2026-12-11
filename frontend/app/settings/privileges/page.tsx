@@ -266,8 +266,8 @@ function PrivilegeManagementContent() {
  return (
       <div style={{ maxWidth: 1220, margin: "0 auto", padding: "64px 24px", textAlign: "center" }}>
         <div style={{ fontSize: 36, marginBottom: 16 }}><UiIcon name="shield" size={16} /></div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: "#0f172a" }}>Loading Central Access Control Mesh...</h2>
-        <p style={{ color: "#64748b", fontSize: 14 }}>Connecting role hierarchy, tenant data scopes &amp; privilege matrix.</p>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--ip-ink)" }}>Loading Central Access Control Mesh...</h2>
+        <p style={{ color: "var(--ip-muted)", fontSize: 14 }}>Connecting role hierarchy, tenant data scopes &amp; privilege matrix.</p>
       </div>
  );
  }
@@ -279,7 +279,7 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
       <div
  style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%)",
+ background: "#183C49",
  borderRadius: 16,
  padding: "28px 32px",
  color: "#ffffff",
@@ -401,8 +401,8 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
       <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: "20px 24px",
  marginBottom: 28,
@@ -411,10 +411,10 @@ function PrivilegeManagementContent() {
  >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 12 }}>
           <div>
-            <span style={{ fontSize: 11, fontWeight: 800, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
  STEP 1: SELECT TEAM MEMBER
             </span>
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "2px 0 0 0" }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "2px 0 0 0" }}>
  Organization Roster ({members.length} Users)
             </h3>
           </div>
@@ -428,10 +428,10 @@ function PrivilegeManagementContent() {
  width: "100%",
  padding: "7px 12px",
  fontSize: 12.5,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
- background: "#faf8f5",
- color: "#0f172a",
+ background: "var(--ip-paper)",
+ color: "var(--ip-ink)",
  }}
             />
           </div>
@@ -483,10 +483,10 @@ function PrivilegeManagementContent() {
  {m.full_name ? m.full_name.charAt(0).toUpperCase() : "U"}
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <strong style={{ fontSize: 13, color: "#0f172a", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <strong style={{ fontSize: 13, color: "var(--ip-ink)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {m.full_name || m.email}
                     </strong>
-                    <span style={{ fontSize: 11, color: "#64748b", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 11, color: "var(--ip-muted)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {m.email}
                     </span>
                   </div>
@@ -506,7 +506,7 @@ function PrivilegeManagementContent() {
  >
  {m.role}
                   </span>
-                  <span style={{ fontSize: 10.5, color: "#64748b" }}>
+                  <span style={{ fontSize: 10.5, color: "var(--ip-muted)" }}>
  {m.data_scope === "own_only" ? " Own" : m.data_scope === "team" ? " Team" : " Org"}
                   </span>
                 </div>
@@ -523,8 +523,8 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: "22px 26px",
  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
@@ -541,8 +541,8 @@ function PrivilegeManagementContent() {
  width: 52,
  height: 52,
  borderRadius: 14,
- background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  display: "flex",
  alignItems: "center",
  justifyContent: "center",
@@ -555,19 +555,19 @@ function PrivilegeManagementContent() {
               </div>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--ip-ink)", margin: 0 }}>
  {activeMember.full_name}
                   </h2>
-                  <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 6 }}>
  ACTIVE MEMBER
                   </span>
  {activeMember.role === "owner" && (
-                    <span style={{ fontSize: 11, fontWeight: 800, background: "#eef2ff", color: "#4338ca", padding: "2px 8px", borderRadius: 6 }}>
+                    <span style={{ fontSize: 11, fontWeight: 800, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "2px 8px", borderRadius: 6 }}>
  ORG OWNER
                     </span>
  )}
                 </div>
-                <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
+                <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>
                   <span>{activeMember.email}</span> • <span>Joined: {new Date(activeMember.joined_at).toLocaleDateString()}</span> • Current Baseline:{" "}
                   <strong>{matrix?.role_presets[activeRole]?.title || activeRole.toUpperCase()}</strong>
                 </div>
@@ -577,12 +577,12 @@ function PrivilegeManagementContent() {
  {/* Privilege Counter HUD */}
             <div style={{ minWidth: 260 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
-                <span style={{ color: "#0f172a" }}>Active Privileges</span>
-                <span style={{ color: "#4f46e5" }}>
+                <span style={{ color: "var(--ip-ink)" }}>Active Privileges</span>
+                <span style={{ color: "var(--ip-primary)" }}>
  {grantedCount} of {totalCount} Granted ({grantedPct}%)
                 </span>
               </div>
-              <div style={{ width: "100%", height: 10, borderRadius: 999, background: "#f1f5f9", overflow: "hidden" }}>
+              <div style={{ width: "100%", height: 10, borderRadius: 999, background: "var(--ip-surface-2)", overflow: "hidden" }}>
                 <div
  style={{
  width: `${grantedPct}%`,
@@ -601,18 +601,18 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: 24,
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  }}
  >
             <div style={{ marginBottom: 16 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
  STEP 2: CHOOSE BASELINE ROLE PRESET
               </span>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "2px 0 0 0" }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "2px 0 0 0" }}>
  1-Click Role Profiles (Sets Baseline Privileges &amp; Scope)
               </h3>
             </div>
@@ -642,14 +642,14 @@ function PrivilegeManagementContent() {
  >
                       <div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                          <strong style={{ fontSize: 13.5, color: "#0f172a" }}>{preset.title.split("/")[0]}</strong>
+                          <strong style={{ fontSize: 13.5, color: "var(--ip-ink)" }}>{preset.title.split("/")[0]}</strong>
  {isCurrentRole && <span style={{ fontSize: 12, color: "#9333ea" }}>✓ Active</span>}
                         </div>
-                        <p style={{ fontSize: 11.5, color: "#64748b", margin: 0, lineHeight: 1.4 }}>
+                        <p style={{ fontSize: 11.5, color: "var(--ip-muted)", margin: 0, lineHeight: 1.4 }}>
  {preset.description}
                         </p>
                       </div>
-                      <div style={{ marginTop: 12, paddingTop: 8, borderTop: "1px solid #f1f5f9", fontSize: 10.5, fontWeight: 700, color: "#4f46e5" }}>
+                      <div style={{ marginTop: 12, paddingTop: 8, borderTop: "1px solid #f1f5f9", fontSize: 10.5, fontWeight: 700, color: "var(--ip-primary)" }}>
  {Object.values(preset.permissions).filter(Boolean).length} Capabilities
                       </div>
                     </button>
@@ -663,18 +663,18 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: 24,
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  }}
  >
             <div style={{ marginBottom: 16 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
  STEP 3: DATA VISIBILITY BOUNDARY
               </span>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "2px 0 0 0" }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "2px 0 0 0" }}>
  Tenant Record Isolation Scope
               </h3>
             </div>
@@ -697,7 +697,7 @@ function PrivilegeManagementContent() {
  }}
  >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                      <strong style={{ fontSize: 14, color: "#0f172a" }}>{scope.name}</strong>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>{scope.name}</strong>
                       <span
  style={{
  fontSize: 10.5,
@@ -711,7 +711,7 @@ function PrivilegeManagementContent() {
  {scope.badge}
                       </span>
                     </div>
-                    <p style={{ fontSize: 12, color: "#475569", margin: 0, lineHeight: 1.45 }}>
+                    <p style={{ fontSize: 12, color: "var(--ip-muted)", margin: 0, lineHeight: 1.45 }}>
  {scope.description}
                     </p>
                   </div>
@@ -725,8 +725,8 @@ function PrivilegeManagementContent() {
  ========================================================================= */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: 26,
  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
@@ -734,10 +734,10 @@ function PrivilegeManagementContent() {
  >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 14 }}>
               <div>
-                <span style={{ fontSize: 11, fontWeight: 800, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
  STEP 4: FINE-GRAINED CAPABILITY TOGGLES
                 </span>
-                <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", margin: "2px 0 0 0" }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: "var(--ip-ink)", margin: "2px 0 0 0" }}>
  Module Permissions Matrix (35 Capabilities)
                 </h3>
               </div>
@@ -752,10 +752,10 @@ function PrivilegeManagementContent() {
  style={{
  padding: "7px 12px",
  fontSize: 12.5,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
- background: "#faf8f5",
- color: "#0f172a",
+ background: "var(--ip-paper)",
+ color: "var(--ip-ink)",
  width: 250,
  }}
                 />
@@ -764,9 +764,9 @@ function PrivilegeManagementContent() {
  onClick={handleGrantAll}
  style={{
  padding: "7px 12px",
- background: "#f0fdf4",
- border: "1px solid #bbf7d0",
- color: "#166534",
+ background: "var(--ip-success-soft)",
+ border: "1px solid var(--ip-success-soft)",
+ color: "var(--ip-success)",
  borderRadius: 8,
  fontSize: 12,
  fontWeight: 700,
@@ -780,9 +780,9 @@ function PrivilegeManagementContent() {
  onClick={handleRevokeAll}
  style={{
  padding: "7px 12px",
- background: "#fef2f2",
- border: "1px solid #fecaca",
- color: "#991b1b",
+ background: "var(--ip-error-soft)",
+ border: "1px solid var(--ip-error-soft)",
+ color: "var(--ip-error)",
  borderRadius: 8,
  fontSize: 12,
  fontWeight: 700,
@@ -800,18 +800,18 @@ function PrivilegeManagementContent() {
                 <div
  key={mod.id}
  style={{
- background: "#faf8f5",
- border: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 14,
  padding: "18px 20px",
  }}
  >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, borderBottom: "1px solid #e2e8f0", paddingBottom: 10 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, borderBottom: "1px solid var(--ip-line)", paddingBottom: 10 }}>
                     <div>
-                      <strong style={{ fontSize: 15, color: "#0f172a" }}>{mod.name}</strong>
-                      <span style={{ fontSize: 12, color: "#64748b", marginLeft: 10 }}>{mod.description}</span>
+                      <strong style={{ fontSize: 15, color: "var(--ip-ink)" }}>{mod.name}</strong>
+                      <span style={{ fontSize: 12, color: "var(--ip-muted)", marginLeft: 10 }}>{mod.description}</span>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "#4f46e5" }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-primary)" }}>
  {mod.permissions.filter((p) => activePerms[p.key]).length} of {mod.permissions.length} Active
                     </span>
                   </div>
@@ -825,7 +825,7 @@ function PrivilegeManagementContent() {
  key={perm.key}
  onClick={() => handleTogglePerm(perm.key)}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: isGranted ? "1px solid #a5b4fc" : "1px solid #e2e8f0",
  borderRadius: 10,
  padding: "12px 14px",
@@ -870,7 +870,7 @@ function PrivilegeManagementContent() {
  {perm.level}
                               </span>
                             </div>
-                            <span style={{ fontSize: 11.5, color: "#64748b", display: "block", lineHeight: 1.35 }}>
+                            <span style={{ fontSize: 11.5, color: "var(--ip-muted)", display: "block", lineHeight: 1.35 }}>
  {perm.description}
                             </span>
                           </div>
@@ -887,7 +887,7 @@ function PrivilegeManagementContent() {
  flexShrink: 0,
  }}
  >
-                          <div style={{ position: "absolute", top: 3, left: isGranted ? 23 : 3, width: 18, height: 18, borderRadius: "50%", background: "#ffffff", transition: "left 0.2s ease", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
+                          <div style={{ position: "absolute", top: 3, left: isGranted ? 23 : 3, width: 18, height: 18, borderRadius: "50%", background: "var(--ip-surface)", transition: "left 0.2s ease", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
                         </div>
                       </div>
  );
@@ -929,7 +929,7 @@ function PrivilegeManagementContent() {
             <div style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>
  Allocating Privileges for: <span style={{ color: "#818cf8" }}>{activeMember.full_name}</span> ({activeMember.email})
             </div>
-            <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2 }}>
+            <div style={{ fontSize: 11.5, color: "var(--ip-faint)", marginTop: 2 }}>
  Baseline: <strong>{activeRole.toUpperCase()}</strong> • Scope: <strong>{activeScope.toUpperCase()}</strong> •{" "}
  {grantedCount} of {totalCount} Active
             </div>
@@ -959,8 +959,8 @@ function PrivilegeManagementContent() {
  style={{
  padding: "9px 20px",
  borderRadius: 8,
- background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontSize: 13,
  fontWeight: 750,
@@ -982,7 +982,7 @@ function PrivilegeManagementContent() {
 
 export default function PrivilegeManagementPage() {
  return (
-    <Suspense fallback={<div style={{ padding: 40, color: "#64748b" }}>Loading Access Control Hub...</div>}>
+    <Suspense fallback={<div style={{ padding: 40, color: "var(--ip-muted)" }}>Loading Access Control Hub...</div>}>
       <PrivilegeManagementContent />
     </Suspense>
  );

@@ -4,6 +4,7 @@ import ContactPanel, { FloatingContact } from "../components/contact-panel";
 import ScrollReveals from "../components/scroll-reveals";
 import UiIcon, { type IconName } from "../components/ui-icon";
 import HomeActions from "./home-actions";
+import ExplorerGeometry from "../components/explorer-geometry";
 import HomePreview from "./home-preview";
 import HomeFeatureExample from "./home-feature-examples";
 import styles from "./home.module.css";
@@ -119,10 +120,11 @@ export default function HomePage() {
       <main className={styles.main} id="home-content">
         <ScrollReveals rootId="home-content" />
         <section className={styles.hero} aria-labelledby="hero-title">
+          <ExplorerGeometry className={styles.heroGeometry} />
           <div className={`${styles.shell} ${styles.heroLayout}`}>
             <div className={styles.heroIntro}>
               <p className={styles.eyebrow}>Sales, marketing &amp; operations</p>
-              <h1 id="hero-title">From first click to <span>paid invoice.</span></h1>
+              <h1 id="hero-title">See further. <span>Move smarter.</span></h1>
               <p className={styles.heroCopy}>
                 Find new customers, pick up every conversation where it left off, and manage deals,
                 invoices and projects in one place.

@@ -27,8 +27,30 @@ logger = logging.getLogger(__name__)
 
 # Try importing top open-source OCR and PDF libraries
 try:
+    import os
+    import shutil
+
     import pytesseract
     from PIL import Image, ImageEnhance
+
+    _tesseract_cmd = (
+        os.environ.get("TESSERACT_CMD")
+        or shutil.which("tesseract")
+        or next(
+            (
+                p
+                for p in (
+                    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                    os.path.expandvars(r"%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe"),
+                    os.path.expanduser("~/Tesseract-OCR/tesseract.exe"),
+                )
+                if os.path.exists(p)
+            ),
+            None,
+        )
+    )
+    if _tesseract_cmd:
+        pytesseract.pytesseract.tesseract_cmd = _tesseract_cmd
 
     HAS_TESSERACT = True
 except ImportError:

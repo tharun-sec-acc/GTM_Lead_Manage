@@ -57,7 +57,7 @@ def add_sending_domain(
         domain=clean_domain,
         status="pending",
         spf_value=f"v=spf1 include:mail.{clean_domain} ~all",
-        dkim_host=f"solwer._domainkey.{clean_domain}",
+        dkim_host=f"insightpilots._domainkey.{clean_domain}",
         dmarc_host=f"_dmarc.{clean_domain}",
     )
     db.add(domain_obj)

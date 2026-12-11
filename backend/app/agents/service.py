@@ -119,7 +119,7 @@ def execute_agent_task(
         summary = f"Generated personalized talking points grounded in {lead_name}'s regional depot footprint."
         recs = [
             "Cite estimated 15-25% reduction in urgent freight shipments.",
-            "Attach DENSO Solwer TWMS 2-page brief.",
+            "Attach DENSO InsightPilots TWMS 2-page brief.",
         ]
     elif agent == "followup":
         summary = f"Analyzed latest conversation signals for {lead_name}. Recommended scheduling discovery demo."

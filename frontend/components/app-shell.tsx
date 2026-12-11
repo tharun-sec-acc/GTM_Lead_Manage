@@ -6,164 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import BrandLink from "./brand-link";
 import UiIcon, { type IconName } from "./ui-icon";
 import ProductSelector from "./product-selector";
+import ExplorerGeometry from "./explorer-geometry";
+import RecentWorkspaceRecords from "./recent-workspace-records";
 import CommandPalette from "./command-palette";
 import { useAuth } from "../lib/auth-context";
 import { getApiBase } from "../lib/api-config";
-
-type WorkspaceNavItem = {
-  id: string;
-  label: string;
-  href: string;
-  icon: IconName;
-  agentType: string;
-  description: string;
-  subItems: { href: string; label: string; description: string }[];
-};
-
-const workspaces: WorkspaceNavItem[] = [
-  {
-    id: "overview",
-    label: "Overview",
-    href: "/dashboard",
-    icon: "grid",
-    agentType: "analyst",
-    description: "Business activity, connected customer journey and shortcuts",
-    subItems: [
-      { href: "/dashboard", label: "Overview", description: "Executive summary and workspace activity" },
-      { href: "/dashboard#companies", label: "Companies & Contacts", description: "Review companies and contacts" },
-      { href: "/pilot", label: "Insight Pilot", description: "Mobile lead search and quick updates" },
-    ],
-  },
-  {
-    id: "acquisition",
-    label: "Acquisition",
-    href: "/prospecting",
-    icon: "target",
-    agentType: "prospecting",
-    description: "Prospect discovery, company intelligence and buying signals",
-    subItems: [
-      { href: "/prospecting", label: "Find Leads", description: "Discover companies and contacts" },
-      { href: "/intelligence", label: "Company Research", description: "Source-grounded account intelligence" },
-      { href: "/market-intelligence", label: "Market Research", description: "Industry news and market trends" },
-      { href: "/signals", label: "Buying Signals", description: "High-intent signal monitoring" },
-    ],
-  },
-  {
-    id: "sales",
-    label: "Sales",
-    href: "/crm",
-    icon: "spark",
-    agentType: "sales",
-    description: "Pipeline, forecasting, deal rooms and meeting bookings",
-    subItems: [
-      { href: "/crm", label: "Deals & Forecasts", description: "Pipeline, forecast and deal risks" },
-      { href: "/deal-rooms", label: "Deal Rooms", description: "Digital sales rooms and e-sign" },
-      { href: "/meetings", label: "Meetings & Bookings", description: "Booking links and meeting notes" },
-    ],
-  },
-  {
-    id: "marketing",
-    label: "Marketing",
-    href: "/advertising",
-    icon: "globe",
-    agentType: "marketing",
-    description: "Campaigns, ad attribution, forms and Bot/Email Studio",
-    subItems: [
-      { href: "/advertising", label: "Campaigns & Funnel", description: "Google/Meta ads, forms and ROAS funnel" },
-      { href: "/landing", label: "Landing Pages", description: "Hosted acquisition pages with lead capture" },
-      { href: "/studio", label: "Bot & Email Studio", description: "WhatsApp bots and email templates" },
-    ],
-  },
-  {
-    id: "communication",
-    label: "Communication",
-    href: "/omnichannel",
-    icon: "mail",
-    agentType: "voice",
-    description: "Omnichannel inbox, email sequences and cloud telephony",
-    subItems: [
-      { href: "/omnichannel", label: "Shared Inbox", description: "WhatsApp, email and social channels" },
-      { href: "/followups", label: "Email & Follow-ups", description: "Campaign sequences and reply sync" },
-      { href: "/telephony", label: "Calls & AI Voice", description: "PSTN, WebRTC and AI voice assistants" },
-    ],
-  },
-  {
-    id: "automation",
-    label: "Automation",
-    href: "/automation",
-    icon: "bolt",
-    agentType: "automation",
-    description: "Universal event-driven workflows, segments and replay",
-    subItems: [
-      { href: "/automation", label: "Workflow Engine", description: "Triggers, branches, approvals and replay" },
-    ],
-  },
-  {
-    id: "operations",
-    label: "Operations",
-    href: "/projects",
-    icon: "file",
-    agentType: "project",
-    description: "Project delivery, milestones, tasks and profitability",
-    subItems: [
-      { href: "/projects", label: "Projects & Delivery", description: "Milestones, tasks and finance summary" },
-    ],
-  },
-  {
-    id: "finance",
-    label: "Finance",
-    href: "/commerce",
-    icon: "grid",
-    agentType: "finance",
-    description: "CPQ quotes, tax invoices, payment verification and AR aging",
-    subItems: [
-      { href: "/commerce", label: "Quotes & Invoices", description: "CPQ, invoicing, payment verification and AR" },
-    ],
-  },
-  {
-    id: "support",
-    label: "Support",
-    href: "/customers",
-    icon: "user",
-    agentType: "support",
-    description: "Helpdesk, knowledge base, incidents, portals and renewals",
-    subItems: [
-      { href: "/customers", label: "Support & Knowledge Base", description: "Tickets, KB, incidents and feedback" },
-      { href: "/renewals", label: "Success & Renewals", description: "Health scores, ARR/MRR and QBRs" },
-      { href: "/portals", label: "Client Portals", description: "Customer self-service portal" },
-    ],
-  },
-  {
-    id: "intelligence",
-    label: "Intelligence",
-    href: "/analytics",
-    icon: "spark",
-    agentType: "supervisor",
-    description: "BI reports, cohorts, decision engine and Universal AI layer",
-    subItems: [
-      { href: "/analytics", label: "BI & Universal AI", description: "Reports, cohorts, decision engine and AI traces" },
-    ],
-  },
-  {
-    id: "settings",
-    label: "Settings",
-    href: "/settings/integrations",
-    icon: "shield",
-    agentType: "supervisor",
-    description: "Connected tools, team roles, billing and system health",
-    subItems: [
-      { href: "/settings/integrations", label: "Connected Tools", description: "BYO credentials vault & telemetry" },
-      { href: "/settings/email-accounts", label: "Email Accounts", description: "Gmail & Outlook senders" },
-      { href: "/settings/team", label: "Team & Roles", description: "Member invitations and RBAC" },
-      { href: "/settings/privileges", label: "Access Permissions", description: "Role-based access control" },
-      { href: "/settings/billing", label: "Billing & Plan", description: "Subscription and usage" },
-      { href: "/settings/organization", label: "Company Settings", description: "Workspace profile" },
-      { href: "/settings/health", label: "System Health", description: "Runtime diagnostics" },
-      { href: "/admin/quality", label: "Quality Registry", description: "Automated feature verification registry" },
-      { href: "/zoho", label: "Zoho CRM", description: "Two-way Zoho sync" },
-    ],
-  },
-];
+import { workspaces } from "../lib/workspace-nav";
 
 function initialsOf(name: string | undefined) {
   if (!name) return "SG";
@@ -176,6 +24,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, organization, organizations, logout, switchOrganization } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
   const [unreadAlertsCount, setUnreadAlertsCount] = useState<number>(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -204,6 +53,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setPaletteOpen(false);
       }
     };
     const handleOpenPaletteEvent = () => setPaletteOpen(true);
@@ -231,12 +82,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("ip-sidebar-collapsed") === "1") setSidebarCollapsed(true);
+    } catch {}
+  }, []);
+
   const isAccountPage = ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email"].includes(pathname);
   const isPublicPage =
     pathname === "/" ||
+    pathname === "/pilot" ||
+    pathname === "/demo" ||
     isAccountPage ||
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/book/") ||
+    pathname.startsWith("/invoice/") ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/call/") ||
     pathname.startsWith("/public/") ||
     pathname.startsWith("/client-portal/");
 
@@ -263,18 +125,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div id="workspace-content" className="account-surface">
         <header className="account-brandbar"><BrandLink /></header>
-        <div className="account-view">{children}</div>
+        <div className="account-layout">
+          <aside className="account-brand-panel">
+            <ExplorerGeometry className="account-geometry" />
+            <p>See further.<br />Move smarter.</p>
+          </aside>
+          <div className="account-view">{children}</div>
+        </div>
       </div>
     );
   }
 
   if (isPublicPage) {
-    return <div id="workspace-content">{children}</div>;
-  }
-
-  // The field-friendly pilot is intentionally a focused surface. It keeps the mobile route limited to lead search, lead updates, and follow-ups.
-  if (pathname === "/pilot") {
-    return <div id="workspace-content" className="pilot-standalone">{children}</div>;
+    return <div id="workspace-content" className={pathname === "/" || pathname === "/demo" ? undefined : "public-workspace"}>{children}</div>;
   }
 
   const activeWorkspace =
@@ -326,7 +189,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={`app-shell${menuOpen ? " menu-open" : ""}`} onKeyDown={event => {
+    <div className={`app-shell${menuOpen ? " menu-open" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} onKeyDown={event => {
       if (event.key === "Escape") setMenuOpen(false);
     }}>
       <a className="skip-link" href="#workspace-content">Skip to content</a>
@@ -341,10 +204,46 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
 
+      {sidebarCollapsed && (
+        <button
+          type="button"
+          className="sidebar-expand-fab"
+          aria-label={organization ? `Show sidebar — ${organization.name}` : "Show sidebar"}
+          title={organization ? `${organization.name} — show sidebar` : "Show sidebar"}
+          onClick={() => {
+            setSidebarCollapsed(false);
+            try { localStorage.setItem("ip-sidebar-collapsed", "0"); } catch {}
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/insightpilot-logo.svg" alt="InsightPilots" width={20} height={20} style={{ display: "block", flexShrink: 0 }} />
+        </button>
+      )}
+
       <aside className="sidebar" id="workspace-sidebar">
         {/* Top Fixed Header: Brand & Organization Switcher */}
         <div className="sidebar-top">
           <BrandLink href="/dashboard" onClick={() => setMenuOpen(false)} />
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+            title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+            aria-pressed={sidebarCollapsed}
+            onClick={() => {
+              setSidebarCollapsed(prev => {
+                const next = !prev;
+                try { localStorage.setItem("ip-sidebar-collapsed", next ? "1" : "0"); } catch {}
+                return next;
+              });
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {sidebarCollapsed
+                ? <><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></>
+                : <><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></>}
+            </svg>
+          </button>
 
           {/* Organization Switcher */}
           {organization && (
@@ -449,6 +348,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
+          <RecentWorkspaceRecords onNavigate={() => setMenuOpen(false)} />
           <div className="sidebar-guide">
             <span className="icon-tile"><UiIcon name="link" /></span>
             <strong>Evidence before outreach.</strong>
@@ -471,7 +371,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               Sign out
             </button>
           ) : (
-            <Link href="/login" style={{ fontSize: 12, color: "#4f46e5", textDecoration: "none", fontWeight: 650 }}>
+            <Link href="/login" style={{ fontSize: 12, color: "var(--ip-primary)", textDecoration: "none", fontWeight: 650 }}>
               Sign in
             </Link>
           )}
@@ -516,74 +416,40 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <span className="user-avatar sm" aria-hidden="true">{initialsOf(user?.full_name)}</span>
               <span className="topbar-profile-name">{user ? user.full_name : "Account"}</span>
             </Link>
-            <span className="workspace-label">
-              <span className="local-dot-pulse" />
-              <span>{organization?.plan || "Workspace"}</span>
-            </span>
+            {organization?.plan && <span className="workspace-label">{organization.plan}</span>}
           </div>
         </header>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "8px 20px",
-            borderBottom: "1px solid var(--border, #e5e7eb)",
-            background: "var(--surface-muted, #fafafa)",
-            flexWrap: "wrap",
-          }}
-          aria-label={`${activeWorkspace.label} workspace navigation`}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 12, color: "var(--text-muted, #64748b)", marginRight: 6 }}>
-              {activeWorkspace.label}
-            </strong>
-            {activeWorkspace.subItems.map((sub) => {
-              const isSubActive = current.href === sub.href;
-              return (
-                <Link
-                  key={sub.href}
-                  href={sub.href}
-                  title={sub.description}
-                  style={{
-                    fontSize: 13,
-                    fontWeight: isSubActive ? 600 : 500,
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    textDecoration: "none",
-                    color: isSubActive ? "#1d4ed8" : "#334155",
-                    background: isSubActive ? "#eff6ff" : "transparent",
-                  }}
-                >
-                  {sub.label}
-                </Link>
-              );
-            })}
+        <nav className="workspace-context" aria-label={`${activeWorkspace.label} workspace navigation`}>
+          <div className="workspace-context-links">
+            <strong>{activeWorkspace.label}</strong>
+            {activeWorkspace.subItems.map((sub) => (
+              <Link
+                key={sub.href}
+                href={sub.href}
+                title={sub.description}
+                aria-current={current.href === sub.href ? "page" : undefined}
+              >
+                {sub.label}
+              </Link>
+            ))}
           </div>
           <button
+            className="workspace-ai-toggle"
             type="button"
+            aria-expanded={aiOpen}
+            aria-controls="workspace-ai-panel"
             onClick={() => setAiOpen((prev) => !prev)}
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              padding: "5px 12px",
-              borderRadius: 999,
-              border: "1px solid #c7d2fe",
-              background: aiOpen ? "#4f46e5" : "#eef2ff",
-              color: aiOpen ? "#ffffff" : "#4338ca",
-              cursor: "pointer",
-            }}
           >
             Ask AI ({activeWorkspace.agentType})
           </button>
-        </div>
+        </nav>
         {aiOpen && (
           <div
+            id="workspace-ai-panel"
             style={{
               padding: "12px 20px",
-              borderBottom: "1px solid #e2e8f0",
-              background: "#f8fafc",
+              borderBottom: "1px solid var(--ip-line)",
+              background: "var(--ip-paper)",
             }}
           >
             <form onSubmit={handleAskWorkspaceAI} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -597,7 +463,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   minWidth: 220,
                   padding: "7px 12px",
                   borderRadius: 6,
-                  border: "1px solid #cbd5e1",
+                  border: "1px solid var(--ip-control-border)",
                   fontSize: 13,
                 }}
               />
@@ -607,8 +473,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 style={{
                   padding: "7px 14px",
                   borderRadius: 6,
-                  background: "#4f46e5",
-                  color: "#ffffff",
+                  background: "var(--ip-primary)",
+                  color: "var(--ip-on-primary)",
                   border: "none",
                   fontSize: 13,
                   fontWeight: 600,
@@ -619,7 +485,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </form>
             {aiReply && (
-              <div style={{ marginTop: 8, fontSize: 13, color: "#1e293b", background: "#ffffff", padding: "8px 12px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+              <div style={{ marginTop: 8, fontSize: 13, color: "var(--ip-ink)", background: "var(--ip-surface)", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line)" }}>
                 {aiReply}
               </div>
             )}

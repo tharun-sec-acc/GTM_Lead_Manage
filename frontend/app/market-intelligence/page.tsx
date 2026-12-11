@@ -359,7 +359,7 @@ export default function MarketIntelligencePage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20, flexWrap: "wrap", gap: 14 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <h1 style={{ margin: 0, fontSize: 26, color: "#0f172a", fontWeight: 700 }}>
+              <h1 style={{ margin: 0, fontSize: 26, color: "var(--ip-ink)", fontWeight: 700 }}>
  Automotive Market Intelligence &amp; Opportunity Detection
               </h1>
               <span
@@ -368,7 +368,7 @@ export default function MarketIntelligencePage() {
  fontWeight: 700,
  textTransform: "uppercase",
  background: "#dbeafe",
- color: "#1d4ed8",
+ color: "var(--ip-primary)",
  padding: "3px 10px",
  borderRadius: 12,
  }}
@@ -376,14 +376,14 @@ export default function MarketIntelligencePage() {
  Autonomous Radar
               </span>
             </div>
-            <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 14 }}>
+            <p style={{ margin: "6px 0 0", color: "var(--ip-muted)", fontSize: 14 }}>
  Continuous monitoring across 62 Indian automotive, logistics, OEM, supplier, and dealership websites with explainable product opportunity scoring.
             </p>
           </div>
 
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
  {actionNotice && (
-              <span style={{ fontSize: 13, background: "#ecfdf5", color: "#065f46", border: "1px solid #a7f3d0", padding: "6px 12px", borderRadius: 6, fontWeight: 600 }}>
+              <span style={{ fontSize: 13, background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", padding: "6px 12px", borderRadius: 6, fontWeight: 600 }}>
  ✓ {actionNotice}
               </span>
  )}
@@ -416,9 +416,9 @@ export default function MarketIntelligencePage() {
  style={{
  padding: "8px 16px",
  borderRadius: 6,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#334155",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  fontSize: 13,
  fontWeight: 600,
  cursor: "pointer",
@@ -433,7 +433,7 @@ export default function MarketIntelligencePage() {
         </div>
 
  {/* Navigation Tabs */}
-        <div style={{ display: "flex", gap: 6, borderBottom: "1px solid #e2e8f0", marginBottom: 24, overflowX: "auto" }}>
+        <div style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--ip-line)", marginBottom: 24, overflowX: "auto" }}>
  {[
  { key: "overview", label: " Overview" },
  { key: "feed", label: ` Live Market Feed (${articles.length})` },
@@ -481,9 +481,9 @@ export default function MarketIntelligencePage() {
  })
  }
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  padding: "18px 20px",
  boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
  cursor: "pointer",
@@ -491,12 +491,12 @@ export default function MarketIntelligencePage() {
  }}
  >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>Signals Detected Today</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", background: "#eff6ff", padding: "1px 6px", borderRadius: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>Signals Detected Today</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", background: "var(--ip-primary-soft)", padding: "1px 6px", borderRadius: 4 }}>
  Click to view news &rarr;
                   </span>
                 </div>
-                <div style={{ fontSize: 28, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+                <div style={{ fontSize: 28, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {overview?.signals_today ?? 0}
                 </div>
                 <small style={{ color: "#16a34a", fontWeight: 600 }}>Autonomous real-time updates</small>
@@ -513,9 +513,9 @@ export default function MarketIntelligencePage() {
  })
  }
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
- border: "1px solid #fecaca",
+ border: "1px solid var(--ip-error-soft)",
  padding: "18px 20px",
  boxShadow: "0 1px 3px rgba(225,29,72,0.08)",
  cursor: "pointer",
@@ -523,7 +523,7 @@ export default function MarketIntelligencePage() {
  }}
  >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>High-Priority Opportunities</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>High-Priority Opportunities</span>
                   <span style={{ fontSize: 11, fontWeight: 700, color: "var(--red)", background: "#fff1f2", padding: "1px 6px", borderRadius: 4 }}>
  Click to view &rarr;
                   </span>
@@ -531,7 +531,7 @@ export default function MarketIntelligencePage() {
                 <div style={{ fontSize: 28, fontWeight: 800, color: "var(--red)", marginTop: 4 }}>
  {overview?.high_priority_opportunities ?? 0}
                 </div>
-                <small style={{ color: "#475569" }}>Scored &ge; 80/100 readiness</small>
+                <small style={{ color: "var(--ip-muted)" }}>Scored &ge; 80/100 readiness</small>
               </div>
 
  {/* Card 3: New Companies Discovered */}
@@ -545,7 +545,7 @@ export default function MarketIntelligencePage() {
  })
  }
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
  border: "1px solid #bae6fd",
  padding: "18px 20px",
@@ -555,7 +555,7 @@ export default function MarketIntelligencePage() {
  }}
  >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>New Companies Discovered</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>New Companies Discovered</span>
                   <span style={{ fontSize: 11, fontWeight: 700, color: "#0284c7", background: "#f0f9ff", padding: "1px 6px", borderRadius: 4 }}>
  Click to view &rarr;
                   </span>
@@ -570,9 +570,9 @@ export default function MarketIntelligencePage() {
               <div
  onClick={() => setActiveTab("sources")}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
- border: "1px solid #bbf7d0",
+ border: "1px solid var(--ip-success-soft)",
  padding: "18px 20px",
  boxShadow: "0 1px 3px rgba(22,163,74,0.08)",
  cursor: "pointer",
@@ -580,24 +580,24 @@ export default function MarketIntelligencePage() {
  }}
  >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>Monitored Sources Active</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: "#16a34a", background: "#f0fdf4", padding: "1px 6px", borderRadius: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>Monitored Sources Active</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "#16a34a", background: "var(--ip-success-soft)", padding: "1px 6px", borderRadius: 4 }}>
  Manage sources &rarr;
                   </span>
                 </div>
                 <div style={{ fontSize: 28, fontWeight: 800, color: "#16a34a", marginTop: 4 }}>
  {overview?.sources_active ?? 60} / {overview?.sources_total ?? 62}
                 </div>
-                <small style={{ color: "#475569" }}>All 62 Indian websites configured</small>
+                <small style={{ color: "var(--ip-muted)" }}>All 62 Indian websites configured</small>
               </div>
             </div>
 
  {/* Product Opportunities Grid */}
-            <div style={{ background: "#ffffff", borderRadius: 12, border: "1px solid #e2e8f0", padding: 22, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+            <div style={{ background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--ip-line)", padding: 22, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>Opportunities by product</h3>
-                  <small style={{ color: "#64748b" }}>Click on any product number or card to inspect the matching news and where it directly helps.</small>
+                  <h3 style={{ margin: 0, fontSize: 17, color: "var(--ip-ink)" }}>Opportunities by product</h3>
+                  <small style={{ color: "var(--ip-muted)" }}>Click on any product number or card to inspect the matching news and where it directly helps.</small>
                 </div>
                 <button
  type="button"
@@ -641,7 +641,7 @@ export default function MarketIntelligencePage() {
  style={{
  padding: 16,
  borderRadius: 10,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  background: count > 0 ? "#f8fafc" : "#ffffff",
  cursor: "pointer",
  transition: "all 0.15s ease",
@@ -666,8 +666,8 @@ export default function MarketIntelligencePage() {
  {count} {count === 1 ? "Opportunity" : "Opportunities"}
                         </span>
                       </div>
-                      <strong style={{ fontSize: 15, color: "#0f172a", display: "block" }}>{p.name}</strong>
-                      <p style={{ margin: "6px 0 0", fontSize: 12, color: "#64748b", lineHeight: 1.4 }}>
+                      <strong style={{ fontSize: 15, color: "var(--ip-ink)", display: "block" }}>{p.name}</strong>
+                      <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--ip-muted)", lineHeight: 1.4 }}>
  {p.description.slice(0, 100)}…
                       </p>
                       <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end" }}>
@@ -696,7 +696,7 @@ export default function MarketIntelligencePage() {
  style={{
  padding: "8px 14px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 14,
  minWidth: 260,
  }}
@@ -736,17 +736,17 @@ export default function MarketIntelligencePage() {
  {/* Articles Stream */}
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
  {articles.length === 0 ? (
-                <div style={{ background: "#ffffff", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-                  <p style={{ margin: 0, color: "#64748b" }}>No articles found matching filters. Trigger a crawl from the Source Management tab.</p>
+                <div style={{ background: "var(--ip-surface)", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+                  <p style={{ margin: 0, color: "var(--ip-muted)" }}>No articles found matching filters. Trigger a crawl from the Source Management tab.</p>
                 </div>
  ) : (
  articles.map((art) => (
                   <div
  key={art.id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  padding: "16px 20px",
  boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
  }}
@@ -757,11 +757,11 @@ export default function MarketIntelligencePage() {
                           <span style={{ fontSize: 11, fontWeight: 700, color: "#0284c7", background: "#e0f2fe", padding: "1px 8px", borderRadius: 6 }}>
  {art.publisher}
                           </span>
-                          <span style={{ fontSize: 12, color: "#64748b" }}>
+                          <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {art.published_at ? new Date(art.published_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "Today"}
                           </span>
                         </div>
-                        <h4 style={{ margin: 0, fontSize: 16, color: "#0f172a", fontWeight: 700 }}>
+                        <h4 style={{ margin: 0, fontSize: 16, color: "var(--ip-ink)", fontWeight: 700 }}>
  {art.headline}
                         </h4>
                       </div>
@@ -783,7 +783,7 @@ export default function MarketIntelligencePage() {
  Original Source &rarr;
                       </a>
                     </div>
-                    <p style={{ margin: "8px 0 0", fontSize: 13, color: "#475569", lineHeight: 1.5 }}>
+                    <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--ip-muted)", lineHeight: 1.5 }}>
  {art.body_preview || art.summary}
                     </p>
                   </div>
@@ -801,7 +801,7 @@ export default function MarketIntelligencePage() {
               <select
  value={productFilter}
  onChange={(e) => setProductFilter(e.target.value)}
- style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                 <option value="all">All products</option>
                 <option value="TWMS">TWMS (Transport &amp; Warehouse)</option>
@@ -815,7 +815,7 @@ export default function MarketIntelligencePage() {
               <select
  value={priorityFilter}
  onChange={(e) => setPriorityFilter(e.target.value)}
- style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                 <option value="all">All Priorities</option>
                 <option value="high">High Priority (&ge;80)</option>
@@ -826,15 +826,15 @@ export default function MarketIntelligencePage() {
 
  {/* Opportunities List */}
  {opportunities.length === 0 ? (
-              <div style={{ background: "#ffffff", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-                <p style={{ margin: 0, color: "#64748b" }}>No opportunities match current filters.</p>
+              <div style={{ background: "var(--ip-surface)", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+                <p style={{ margin: 0, color: "var(--ip-muted)" }}>No opportunities match current filters.</p>
               </div>
  ) : (
  opportunities.map((opp) => (
                 <div
  key={opp.id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 12,
  border: opp.priority_level === "high" ? "1px solid #fca5a5" : "1px solid #e2e8f0",
  padding: 22,
@@ -844,53 +844,53 @@ export default function MarketIntelligencePage() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
                     <div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, background: "#fee2e2", color: "var(--red)", padding: "2px 8px", borderRadius: 6 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, background: "var(--ip-error-soft)", color: "var(--red)", padding: "2px 8px", borderRadius: 6 }}>
  {opp.product_name}
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 600, color: opp.is_new_company ? "#0284c7" : "#16a34a" }}>
  {opp.is_new_company ? " Newly Discovered Company" : "✓ Existing CRM Account"}
                         </span>
                       </div>
-                      <h3 style={{ margin: 0, fontSize: 18, color: "#0f172a" }}>
+                      <h3 style={{ margin: 0, fontSize: 18, color: "var(--ip-ink)" }}>
  {opp.company_name} {opp.company_domain ? `(${opp.company_domain})` : ""}
                       </h3>
-                      <small style={{ color: "#64748b" }}>Event: {opp.event_title}</small>
+                      <small style={{ color: "var(--ip-muted)" }}>Event: {opp.event_title}</small>
                     </div>
 
  {/* Dual Scores Badge */}
                     <div style={{ display: "flex", gap: 8 }}>
-                      <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", padding: "6px 12px", borderRadius: 8, textAlign: "center" }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block" }}>Market Signal</span>
-                        <strong style={{ fontSize: 16, color: "#0f172a" }}>{opp.market_signal_score.toFixed(0)}/100</strong>
+                      <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line-strong)", padding: "6px 12px", borderRadius: 8, textAlign: "center" }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", display: "block" }}>Market Signal</span>
+                        <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>{opp.market_signal_score.toFixed(0)}/100</strong>
                       </div>
-                      <div style={{ background: "#f0fdf4", border: "1px solid #86efac", padding: "6px 12px", borderRadius: 8, textAlign: "center" }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: "#166534", textTransform: "uppercase", display: "block" }}>Sales Readiness</span>
-                        <strong style={{ fontSize: 16, color: "#15803d" }}>{opp.sales_readiness_score.toFixed(0)}/100</strong>
+                      <div style={{ background: "var(--ip-success-soft)", border: "1px solid #86efac", padding: "6px 12px", borderRadius: 8, textAlign: "center" }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: "var(--ip-success)", textTransform: "uppercase", display: "block" }}>Sales Readiness</span>
+                        <strong style={{ fontSize: 16, color: "var(--ip-success)" }}>{opp.sales_readiness_score.toFixed(0)}/100</strong>
                       </div>
                     </div>
                   </div>
 
  {/* Explainable Reasoning */}
-                  <div style={{ background: "#f8fafc", padding: "12px 16px", borderRadius: 8, border: "1px solid #e2e8f0", marginBottom: 14 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", textTransform: "uppercase", marginBottom: 4 }}>
+                  <div style={{ background: "var(--ip-paper)", padding: "12px 16px", borderRadius: 8, border: "1px solid var(--ip-line)", marginBottom: 14 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", marginBottom: 4 }}>
  Explainable Scoring Analysis:
                     </div>
-                    <p style={{ margin: 0, fontSize: 13, color: "#1e293b", lineHeight: 1.5 }}>
+                    <p style={{ margin: 0, fontSize: 13, color: "var(--ip-ink)", lineHeight: 1.5 }}>
  {opp.score_explanation}
                     </p>
                   </div>
 
  {/* Action recommendation & buyer roles */}
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
-                    <div style={{ background: "#eff6ff", padding: 12, borderRadius: 8, border: "1px solid #bfdbfe" }}>
+                    <div style={{ background: "var(--ip-primary-soft)", padding: 12, borderRadius: 8, border: "1px solid #bfdbfe" }}>
                       <span style={{ fontSize: 11, fontWeight: 700, color: "#1e40af", textTransform: "uppercase" }}>Recommended Next Action:</span>
                       <p style={{ margin: "4px 0 0", fontSize: 13, color: "#1e3a8a", fontWeight: 600 }}>{opp.suggested_next_action}</p>
                     </div>
-                    <div style={{ background: "#f8fafc", padding: 12, borderRadius: 8, border: "1px solid #e2e8f0" }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#475569", textTransform: "uppercase" }}>Target Decision-Maker Roles:</span>
+                    <div style={{ background: "var(--ip-paper)", padding: 12, borderRadius: 8, border: "1px solid var(--ip-line)" }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>Target Decision-Maker Roles:</span>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
  {opp.suggested_buyer_roles.map((r, i) => (
-                          <span key={i} style={{ fontSize: 11, background: "#ffffff", border: "1px solid #cbd5e1", padding: "2px 8px", borderRadius: 12, fontWeight: 600, color: "#334155" }}>
+                          <span key={i} style={{ fontSize: 11, background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", padding: "2px 8px", borderRadius: 12, fontWeight: 600, color: "var(--ip-ink)" }}>
  {r}
                           </span>
  ))}
@@ -900,12 +900,12 @@ export default function MarketIntelligencePage() {
 
  {/* Controls */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 10, borderTop: "1px solid #f1f5f9" }}>
-                    <span style={{ fontSize: 12, color: "#64748b" }}>Status: {opp.review_status}</span>
+                    <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>Status: {opp.review_status}</span>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
  type="button"
  onClick={() => handleDismissOpp(opp.id)}
- style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Dismiss
                       </button>
@@ -927,16 +927,16 @@ export default function MarketIntelligencePage() {
  {/* TAB 4: DISCOVERED COMPANIES */}
  {activeTab === "companies" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--ip-muted)" }}>
  Companies identified through market news. New companies require human approval before being promoted to sales leads.
             </p>
  {companies.map((c) => (
               <div
  key={c.id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  padding: "16px 20px",
  display: "flex",
  justifyContent: "space-between",
@@ -950,12 +950,12 @@ export default function MarketIntelligencePage() {
                     <span style={{ fontSize: 11, fontWeight: 700, background: c.is_new ? "#e0f2fe" : "#dcfce7", color: c.is_new ? "#0284c7" : "#15803d", padding: "1px 8px", borderRadius: 6 }}>
  {c.is_new ? "Newly Discovered" : "Existing Account"}
                     </span>
-                    <span style={{ fontSize: 12, color: "#64748b" }}>Status: {c.approval_status}</span>
+                    <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>Status: {c.approval_status}</span>
                   </div>
-                  <h4 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>
+                  <h4 style={{ margin: 0, fontSize: 16, color: "var(--ip-ink)" }}>
  {c.company_name} {c.domain ? `(${c.domain})` : ""}
                   </h4>
-                  <small style={{ color: "#64748b" }}>
+                  <small style={{ color: "var(--ip-muted)" }}>
  Industry: {c.industry} · Location: {c.location || "India"} · Associated Events: {c.events_count} · Opportunities: {c.opportunities_count}
                   </small>
                 </div>
@@ -966,7 +966,7 @@ export default function MarketIntelligencePage() {
                       <button
  type="button"
  onClick={() => handleDismissCompany(c.id)}
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Dismiss
                       </button>
@@ -982,7 +982,7 @@ export default function MarketIntelligencePage() {
  {c.gtm_lead_id && (
                     <a
  href={`/leads/${c.gtm_lead_id}`}
- style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#f8fafc", color: "#0f172a", fontSize: 12, fontWeight: 600, textDecoration: "none" }}
+ style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", color: "var(--ip-ink)", fontSize: 12, fontWeight: 600, textDecoration: "none" }}
  >
  Open Lead 360 &rarr;
                     </a>
@@ -997,21 +997,21 @@ export default function MarketIntelligencePage() {
  {activeTab === "sources" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: 14, color: "var(--ip-muted)" }}>
  All 62 Indian and global monitoring targets. Inspect and crawl any website autonomously using Playwright.
               </p>
             </div>
 
-            <div style={{ background: "#ffffff", borderRadius: 10, border: "1px solid #e2e8f0", overflowX: "auto" }}>
+            <div style={{ background: "var(--ip-surface)", borderRadius: 10, border: "1px solid var(--ip-line)", overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Source Name</th>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Category</th>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Status</th>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Articles Discovered</th>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Discovered News URL</th>
-                    <th style={{ padding: "10px 14px", color: "#475569" }}>Actions</th>
+                  <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", textAlign: "left" }}>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Source Name</th>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Category</th>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Status</th>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Articles Discovered</th>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Discovered News URL</th>
+                    <th style={{ padding: "10px 14px", color: "var(--ip-muted)" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1019,10 +1019,10 @@ export default function MarketIntelligencePage() {
                     <tr key={s.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "12px 14px" }}>
                         <strong>{s.name}</strong>
-                        <div style={{ fontSize: 11, color: "#64748b" }}>{s.domain}</div>
+                        <div style={{ fontSize: 11, color: "var(--ip-muted)" }}>{s.domain}</div>
                       </td>
-                      <td style={{ padding: "12px 14px", color: "#475569" }}>
-                        <span style={{ fontSize: 11, background: "#f1f5f9", padding: "2px 6px", borderRadius: 4, fontWeight: 600 }}>
+                      <td style={{ padding: "12px 14px", color: "var(--ip-muted)" }}>
+                        <span style={{ fontSize: 11, background: "var(--ip-surface-2)", padding: "2px 6px", borderRadius: 4, fontWeight: 600 }}>
  {s.source_category.replace("_", " ")}
                         </span>
                       </td>
@@ -1043,7 +1043,7 @@ export default function MarketIntelligencePage() {
                       <td style={{ padding: "12px 14px", fontWeight: 600 }}>
  {s.articles_discovered}
                       </td>
-                      <td style={{ padding: "12px 14px", color: "#64748b", fontSize: 12, maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <td style={{ padding: "12px 14px", color: "var(--ip-muted)", fontSize: 12, maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {s.discovered_news_url || "—"}
                       </td>
                       <td style={{ padding: "12px 14px" }}>
@@ -1052,7 +1052,7 @@ export default function MarketIntelligencePage() {
  type="button"
  disabled={testingSourceId === s.id}
  onClick={() => handleTestSource(s)}
- style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
  >
  {testingSourceId === s.id ? "Testing…" : "Discover"}
                           </button>
@@ -1078,8 +1078,8 @@ export default function MarketIntelligencePage() {
  {activeTab === "watchlists" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
  {/* Add Watchlist Form */}
-            <form onSubmit={handleAddWatchlist} style={{ background: "#ffffff", padding: 18, borderRadius: 10, border: "1px solid #e2e8f0", display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>
+            <form onSubmit={handleAddWatchlist} style={{ background: "var(--ip-surface)", padding: 18, borderRadius: 10, border: "1px solid var(--ip-line)", display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)" }}>
  Company Name
                 <input
  type="text"
@@ -1087,10 +1087,10 @@ export default function MarketIntelligencePage() {
  placeholder="e.g. Tata Motors"
  value={watchName}
  onChange={(e) => setWatchName(e.target.value)}
- style={{ display: "block", marginTop: 4, padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ display: "block", marginTop: 4, padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </label>
-              <label style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)" }}>
  Company Domain
                 <input
  type="text"
@@ -1098,7 +1098,7 @@ export default function MarketIntelligencePage() {
  placeholder="e.g. tatamotors.com"
  value={watchDomain}
  onChange={(e) => setWatchDomain(e.target.value)}
- style={{ display: "block", marginTop: 4, padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ display: "block", marginTop: 4, padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </label>
               <button
@@ -1112,10 +1112,10 @@ export default function MarketIntelligencePage() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
  {watchlists.map((w) => (
-                <div key={w.id} style={{ background: "#ffffff", padding: "14px 18px", borderRadius: 8, border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div key={w.id} style={{ background: "var(--ip-surface)", padding: "14px 18px", borderRadius: 8, border: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
                     <strong>{w.company_name}</strong> ({w.company_domain})
-                    <div style={{ fontSize: 11, color: "#64748b" }}>Active notification triggers on investments, plants, and fleet expansions.</div>
+                    <div style={{ fontSize: 11, color: "var(--ip-muted)" }}>Active notification triggers on investments, plants, and fleet expansions.</div>
                   </div>
                   <button
  type="button"
@@ -1123,7 +1123,7 @@ export default function MarketIntelligencePage() {
  await deleteWatchlist(w.id);
  setWatchlists((prev) => prev.filter((x) => x.id !== w.id));
  }}
- style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", fontSize: 11, color: "#b91c1c", cursor: "pointer" }}
+ style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 11, color: "var(--ip-error)", cursor: "pointer" }}
  >
  Remove
                   </button>
@@ -1139,8 +1139,8 @@ export default function MarketIntelligencePage() {
  {/* Top Inbound Webhook Integration Banner */}
             <div
  style={{
- background: "linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)",
- border: "1px solid #cbd5e1",
+ background: "linear-gradient(135deg, var(--ip-paper) 0%, var(--ip-surface-2) 100%)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 12,
  padding: "20px 24px",
  display: "flex",
@@ -1153,16 +1153,16 @@ export default function MarketIntelligencePage() {
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 18 }}><UiIcon name="bolt" size={16} /></span>
-                  <strong style={{ fontSize: 16, color: "#0f172a" }}>Automated Inbound Webhook Signal Ingestion</strong>
-                  <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 999 }}>
+                  <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>Automated Inbound Webhook Signal Ingestion</strong>
+                  <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 999 }}>
  ACTIVE LISTENER
                   </span>
                 </div>
-                <p style={{ margin: 0, fontSize: 13, color: "#475569", maxWidth: 760 }}>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)", maxWidth: 760 }}>
  External crawlers, tender scrapers, and news feeds can push automotive business developments directly to this endpoint. InsightPilots will automatically classify the event, resolve the company, match relevant products, calculate dual readiness scores, and trigger real-time sales alerts.
                 </p>
                 <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
-                  <code style={{ background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: 6, padding: "4px 10px", fontSize: 12, color: "#0f172a", fontFamily: "monospace" }}>
+                  <code style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, padding: "4px 10px", fontSize: 12, color: "var(--ip-ink)", fontFamily: "monospace" }}>
  POST http://localhost:8000/api/market-intelligence/webhook
                   </code>
                   <button
@@ -1171,7 +1171,7 @@ export default function MarketIntelligencePage() {
  navigator.clipboard.writeText("http://localhost:8000/api/market-intelligence/webhook");
  showNotice("Webhook URL copied to clipboard.");
  }}
- style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
  >
  Copy URL
                   </button>
@@ -1206,19 +1206,19 @@ export default function MarketIntelligencePage() {
             </div>
 
  {/* Outbound Webhook Subscriptions (Slack, MS Teams, CRMs) */}
-            <div style={{ background: "#ffffff", borderRadius: 12, border: "1px solid #e2e8f0", padding: "20px 24px" }}>
+            <div style={{ background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--ip-line)", padding: "20px 24px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>Outbound Webhook Destinations</h3>
-                  <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
+                  <h3 style={{ margin: 0, fontSize: 16, color: "var(--ip-ink)" }}>Outbound Webhook Destinations</h3>
+                  <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Automatically dispatch real-time opportunity alerts to Slack incoming webhooks, Microsoft Teams channels, Zapier, or external CRMs.
                   </p>
                 </div>
               </div>
 
  {/* Add Webhook Form */}
-              <form onSubmit={handleAddSubscription} style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 20, padding: 14, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", flex: "1 1 200px" }}>
+              <form onSubmit={handleAddSubscription} style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 20, padding: 14, background: "var(--ip-paper)", borderRadius: 8, border: "1px solid var(--ip-line)" }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", flex: "1 1 200px" }}>
  Destination Name
                   <input
  type="text"
@@ -1226,10 +1226,10 @@ export default function MarketIntelligencePage() {
  placeholder="e.g. Sales Team Slack Channel"
  value={newSubName}
  onChange={(e) => setNewSubName(e.target.value)}
- style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </label>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", flex: "2 1 320px" }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", flex: "2 1 320px" }}>
  Destination Webhook URL (Slack / Teams / CRM)
                   <input
  type="url"
@@ -1237,17 +1237,17 @@ export default function MarketIntelligencePage() {
  placeholder="https://hooks.slack.com/services/... or https://outlook.office.com/webhook/..."
  value={newSubUrl}
  onChange={(e) => setNewSubUrl(e.target.value)}
- style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </label>
-                <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", flex: "1 1 180px" }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", flex: "1 1 180px" }}>
  Secret Token (optional)
                   <input
  type="text"
  placeholder="HMAC secret token"
  value={newSubSecret}
  onChange={(e) => setNewSubSecret(e.target.value)}
- style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", display: "block", marginTop: 4, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </label>
                 <button
@@ -1261,7 +1261,7 @@ export default function MarketIntelligencePage() {
 
  {/* Subscriptions List */}
  {webhookSubs.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "20px 0", color: "#64748b", fontSize: 13 }}>
+                <div style={{ textAlign: "center", padding: "20px 0", color: "var(--ip-muted)", fontSize: 13 }}>
  No external webhook destinations registered yet. High-priority alerts will be stored in-app. Add a Slack or Teams webhook above to enable cross-platform push notifications.
                 </div>
  ) : (
@@ -1272,8 +1272,8 @@ export default function MarketIntelligencePage() {
                       <div
  key={sub.id}
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 8,
  padding: "12px 16px",
  display: "flex",
@@ -1285,7 +1285,7 @@ export default function MarketIntelligencePage() {
  >
                         <div>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <strong style={{ fontSize: 14, color: "#0f172a" }}>{sub.name}</strong>
+                            <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>{sub.name}</strong>
                             <span style={{ fontSize: 11, background: sub.is_active ? "#dcfce7" : "#fee2e2", color: sub.is_active ? "#15803d" : "#b91c1c", padding: "1px 6px", borderRadius: 6, fontWeight: 600 }}>
  {sub.is_active ? "ACTIVE" : "INACTIVE"}
                             </span>
@@ -1295,11 +1295,11 @@ export default function MarketIntelligencePage() {
                               </span>
  )}
                           </div>
-                          <div style={{ fontSize: 12, color: "#64748b", marginTop: 4, fontFamily: "monospace" }}>
+                          <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 4, fontFamily: "monospace" }}>
  {sub.target_url}
                           </div>
  {sub.last_dispatched_at && (
-                            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                            <div style={{ fontSize: 11, color: "var(--ip-faint)", marginTop: 2 }}>
  Last dispatched: {new Date(sub.last_dispatched_at).toLocaleString()}
                             </div>
  )}
@@ -1319,14 +1319,14 @@ export default function MarketIntelligencePage() {
                           <button
  type="button"
  onClick={() => handleTestPing(sub)}
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Test Ping
                           </button>
                           <button
  type="button"
  onClick={() => handleDeleteSubscription(sub.id)}
- style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-error-soft)", background: "var(--ip-error-soft)", color: "#dc2626", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Delete
                           </button>
@@ -1341,14 +1341,14 @@ export default function MarketIntelligencePage() {
  {/* Live Notifications Stream */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <h3 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>
+                <h3 style={{ margin: 0, fontSize: 16, color: "var(--ip-ink)" }}>
  Live Market Alerts Stream ({alerts.length})
                 </h3>
               </div>
 
  {alerts.length === 0 ? (
-                <div style={{ background: "#ffffff", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-                  <p style={{ margin: 0, color: "#64748b" }}>No triggered notifications at this time. Click &quot;Simulate Inbound Signal&quot; above to test real-time opportunity alerts.</p>
+                <div style={{ background: "var(--ip-surface)", padding: 36, textAlign: "center", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+                  <p style={{ margin: 0, color: "var(--ip-muted)" }}>No triggered notifications at this time. Click &quot;Simulate Inbound Signal&quot; above to test real-time opportunity alerts.</p>
                 </div>
  ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -1381,15 +1381,15 @@ export default function MarketIntelligencePage() {
  >
  {al.priority.toUpperCase()}
                           </span>
-                          <span style={{ fontSize: 11, background: "#f1f5f9", color: "#475569", padding: "2px 6px", borderRadius: 4 }}>
+                          <span style={{ fontSize: 11, background: "var(--ip-surface-2)", color: "var(--ip-muted)", padding: "2px 6px", borderRadius: 4 }}>
  {al.alert_type.replace(/_/g, " ").toUpperCase()}
                           </span>
-                          <span style={{ fontSize: 12, color: "#64748b" }}>
+                          <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {new Date(al.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                           </span>
                         </div>
-                        <strong style={{ fontSize: 15, color: "#0f172a" }}>{al.headline}</strong>
-                        <p style={{ margin: "4px 0 0", fontSize: 13, color: "#475569", lineHeight: "1.5" }}>{al.summary}</p>
+                        <strong style={{ fontSize: 15, color: "var(--ip-ink)" }}>{al.headline}</strong>
+                        <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ip-muted)", lineHeight: "1.5" }}>{al.summary}</p>
                       </div>
 
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1399,7 +1399,7 @@ export default function MarketIntelligencePage() {
  if (!al.is_read) handleMarkAlertRead(al.id);
  setActiveTab("opportunities");
  }}
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
  >
  View Opportunity →
                         </button>
@@ -1407,7 +1407,7 @@ export default function MarketIntelligencePage() {
                           <button
  type="button"
  onClick={() => handleMarkAlertRead(al.id)}
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #86efac", background: "#ecfdf5", color: "#166534", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #86efac", background: "var(--ip-success-soft)", color: "var(--ip-success)", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
  >
  ✓ Mark Read
                           </button>
@@ -1441,7 +1441,7 @@ export default function MarketIntelligencePage() {
  >
             <div
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 16,
  maxWidth: 680,
  width: "100%",
@@ -1456,18 +1456,18 @@ export default function MarketIntelligencePage() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 20 }}><UiIcon name="bolt" size={16} /></span>
-                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0f172a" }}>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>
  Inbound Automotive Signal Webhook Simulator
                     </h2>
                   </div>
-                  <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
+                  <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Simulate an automated signal payload to verify end-to-end event extraction, product matching, explainable scoring, and instant alert notification.
                   </p>
                 </div>
                 <button
  type="button"
  onClick={() => setWebhookModalOpen(false)}
- style={{ border: "none", background: "transparent", fontSize: 22, color: "#94a3b8", cursor: "pointer", padding: "0 4px" }}
+ style={{ border: "none", background: "transparent", fontSize: 22, color: "var(--ip-faint)", cursor: "pointer", padding: "0 4px" }}
  >
  ✕
                 </button>
@@ -1475,7 +1475,7 @@ export default function MarketIntelligencePage() {
 
  {/* Preset Selector */}
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#475569", textTransform: "uppercase", marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", marginBottom: 8 }}>
  Select an Automotive Scenario Preset:
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -1504,51 +1504,51 @@ export default function MarketIntelligencePage() {
  {/* Form Fields */}
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Signal Headline / Tender Title
                   </label>
                   <input
  type="text"
  value={simHeadline}
  onChange={(e) => setSimHeadline(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Company Name
                     </label>
                     <input
  type="text"
  value={simCompany}
  onChange={(e) => setSimCompany(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Domain
                     </label>
                     <input
  type="text"
  value={simDomain}
  onChange={(e) => setSimDomain(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                     />
                   </div>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Event Category
                     </label>
                     <select
  value={simCategory}
  onChange={(e) => setSimCategory(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                       <option value="warehouse_expansion">Warehouse / Logistics Expansion (TWMS)</option>
                       <option value="manufacturing_expansion">Manufacturing / Plant Expansion (Loss Tracker)</option>
@@ -1558,27 +1558,27 @@ export default function MarketIntelligencePage() {
                     </select>
                   </div>
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Publisher Source
                     </label>
                     <input
  type="text"
  value={simPublisher}
  onChange={(e) => setSimPublisher(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Signal Body / Context Details
                   </label>
                   <textarea
  rows={3}
  value={simBody}
  onChange={(e) => setSimBody(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, fontFamily: "inherit" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontFamily: "inherit" }}
                   />
                 </div>
               </div>
@@ -1589,20 +1589,20 @@ export default function MarketIntelligencePage() {
  style={{
  marginTop: 16,
  padding: 16,
- background: "#f0fdf4",
+ background: "var(--ip-success-soft)",
  border: "1px solid #86efac",
  borderRadius: 10,
  }}
  >
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                     <span style={{ fontSize: 16 }}>✓</span>
-                    <strong style={{ fontSize: 14, color: "#166534" }}>Webhook Successfully Triggered &amp; Evaluated!</strong>
+                    <strong style={{ fontSize: 14, color: "var(--ip-success)" }}>Webhook Successfully Triggered &amp; Evaluated!</strong>
                   </div>
-                  <p style={{ margin: "0 0 10px", fontSize: 13, color: "#166534" }}>
+                  <p style={{ margin: "0 0 10px", fontSize: 13, color: "var(--ip-success)" }}>
  Company <strong>{webhookResult.company.company_name}</strong> was {webhookResult.company.is_new ? "discovered as new lead" : "matched to CRM records"}.
                   </p>
 
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#15803d", marginBottom: 6 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-success)", marginBottom: 6 }}>
  MATCHED PRODUCT OPPORTUNITIES ({webhookResult.opportunities_count}):
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
@@ -1610,12 +1610,12 @@ export default function MarketIntelligencePage() {
                       <div
  key={opp.id}
  style={{
- background: "#ffffff",
- border: "1px solid #bbf7d0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-success-soft)",
  borderRadius: 6,
  padding: "6px 10px",
  fontSize: 12,
- color: "#166534",
+ color: "var(--ip-success)",
  }}
  >
                         <strong>{opp.product_name}</strong> · Signal Score: <strong>{opp.market_signal_score}/100</strong> ({opp.priority_level.toUpperCase()})
@@ -1640,7 +1640,7 @@ export default function MarketIntelligencePage() {
  setWebhookModalOpen(false);
  setActiveTab("alerts");
  }}
- style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid #86efac", background: "#ffffff", color: "#166534", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid #86efac", background: "var(--ip-surface)", color: "var(--ip-success)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  View Triggered Alerts →
                     </button>
@@ -1653,7 +1653,7 @@ export default function MarketIntelligencePage() {
                 <button
  type="button"
  onClick={() => setWebhookModalOpen(false)}
- style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Close
                 </button>
@@ -1703,7 +1703,7 @@ export default function MarketIntelligencePage() {
  >
             <div
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 16,
  maxWidth: 860,
  width: "100%",
@@ -1715,24 +1715,24 @@ export default function MarketIntelligencePage() {
  onClick={(e) => e.stopPropagation()}
  >
  {/* Modal Header */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 18, borderBottom: "1px solid #e2e8f0", paddingBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 18, borderBottom: "1px solid var(--ip-line)", paddingBottom: 14 }}>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <span style={{ fontSize: 22 }}>
  {drilldown.type === "product_opportunities" ? "" : drilldown.type === "high_priority" ? "" : drilldown.type === "new_companies" ? "" : ""}
                     </span>
-                    <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#0f172a" }}>
+                    <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--ip-ink)" }}>
  {drilldown.title}
                     </h2>
                   </div>
-                  <p style={{ margin: "6px 0 0", fontSize: 13, color: "#64748b" }}>
+                  <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  {drilldown.subtitle}
                   </p>
                 </div>
                 <button
  type="button"
  onClick={() => setDrilldown(null)}
- style={{ border: "none", background: "transparent", fontSize: 22, color: "#94a3b8", cursor: "pointer", padding: "0 4px" }}
+ style={{ border: "none", background: "transparent", fontSize: 22, color: "var(--ip-faint)", cursor: "pointer", padding: "0 4px" }}
  >
  ✕
                 </button>
@@ -1746,7 +1746,7 @@ export default function MarketIntelligencePage() {
  return (
                   <div>
  {/* Product Capability Info Banner */}
-                    <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "14px 18px", marginBottom: 20 }}>
+                    <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: "14px 18px", marginBottom: 20 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: "var(--red)", textTransform: "uppercase" }}>
  Solution: {p.business_area}
@@ -1762,13 +1762,13 @@ export default function MarketIntelligencePage() {
                           </a>
  )}
                       </div>
-                      <p style={{ margin: "6px 0 10px", fontSize: 13, color: "#334155", lineHeight: 1.5 }}>
+                      <p style={{ margin: "6px 0 10px", fontSize: 13, color: "var(--ip-ink)", lineHeight: 1.5 }}>
  {p.description}
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>Problems Solved:</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)" }}>Problems Solved:</span>
  {(p.problems_solved || []).map((prob, i) => (
-                          <span key={i} style={{ fontSize: 11, background: "#ffffff", border: "1px solid #cbd5e1", padding: "2px 8px", borderRadius: 12, color: "#334155" }}>
+                          <span key={i} style={{ fontSize: 11, background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", padding: "2px 8px", borderRadius: 12, color: "var(--ip-ink)" }}>
  ✓ {prob}
                           </span>
  ))}
@@ -1777,9 +1777,9 @@ export default function MarketIntelligencePage() {
 
  {/* Matched News & Opportunity Cards */}
  {relevantOpps.length === 0 ? (
-                      <div style={{ padding: 30, textAlign: "center", color: "#64748b", background: "#f8fafc", borderRadius: 10 }}>
+                      <div style={{ padding: 30, textAlign: "center", color: "var(--ip-muted)", background: "var(--ip-paper)", borderRadius: 10 }}>
                         <p style={{ margin: 0, fontSize: 14 }}>No opportunities currently generated for {p.name}.</p>
-                        <small style={{ display: "block", marginTop: 6, color: "#94a3b8" }}>
+                        <small style={{ display: "block", marginTop: 6, color: "var(--ip-faint)" }}>
  You can click &quot;Trigger Webhook Signal&quot; or crawl monitored sources to evaluate new automotive developments.
                         </small>
                       </div>
@@ -1800,9 +1800,9 @@ export default function MarketIntelligencePage() {
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
                               <div>
                                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                  <strong style={{ fontSize: 17, color: "#0f172a" }}>{opp.company_name}</strong>
+                                  <strong style={{ fontSize: 17, color: "var(--ip-ink)" }}>{opp.company_name}</strong>
  {opp.company_domain && (
-                                    <span style={{ fontSize: 12, color: "#64748b", fontFamily: "monospace" }}>({opp.company_domain})</span>
+                                    <span style={{ fontSize: 12, color: "var(--ip-muted)", fontFamily: "monospace" }}>({opp.company_domain})</span>
  )}
                                   <span
  style={{
@@ -1832,37 +1832,37 @@ export default function MarketIntelligencePage() {
  >
  {opp.priority_level.toUpperCase()} PRIORITY
                                 </span>
-                                <span style={{ fontSize: 12, fontWeight: 800, background: "#f1f5f9", padding: "3px 8px", borderRadius: 6, color: "#0f172a" }}>
+                                <span style={{ fontSize: 12, fontWeight: 800, background: "var(--ip-surface-2)", padding: "3px 8px", borderRadius: 6, color: "var(--ip-ink)" }}>
  Signal: {opp.market_signal_score}/100
                                 </span>
-                                <span style={{ fontSize: 12, fontWeight: 800, background: "#f0fdf4", color: "#166534", padding: "3px 8px", borderRadius: 6 }}>
+                                <span style={{ fontSize: 12, fontWeight: 800, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "3px 8px", borderRadius: 6 }}>
  Readiness: {opp.sales_readiness_score}/100
                                 </span>
                               </div>
                             </div>
 
  {/* Section 1: The News Announcement */}
-                            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: "12px 14px", marginBottom: 12 }}>
+                            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: "12px 14px", marginBottom: 12 }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                                <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>
+                                <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--ip-muted)" }}>
  Extracted Business News / Tender
                                 </span>
-                                <span style={{ fontSize: 11, color: "#94a3b8" }}>·</span>
-                                <span style={{ fontSize: 11, color: "#475569", fontWeight: 600 }}>
+                                <span style={{ fontSize: 11, color: "var(--ip-faint)" }}>·</span>
+                                <span style={{ fontSize: 11, color: "var(--ip-muted)", fontWeight: 600 }}>
  {opp.article_publisher || "Verified Automotive Source"}
                                 </span>
  {opp.location && (
                                   <>
-                                    <span style={{ fontSize: 11, color: "#94a3b8" }}>·</span>
-                                    <span style={{ fontSize: 11, color: "#64748b" }}> {opp.location}</span>
+                                    <span style={{ fontSize: 11, color: "var(--ip-faint)" }}>·</span>
+                                    <span style={{ fontSize: 11, color: "var(--ip-muted)" }}> {opp.location}</span>
                                   </>
  )}
                               </div>
-                              <h4 style={{ margin: "2px 0 6px", fontSize: 14, color: "#0f172a", fontWeight: 700 }}>
+                              <h4 style={{ margin: "2px 0 6px", fontSize: 14, color: "var(--ip-ink)", fontWeight: 700 }}>
  {opp.article_headline || opp.event_title}
                               </h4>
  {opp.event_description && (
-                                <p style={{ margin: 0, fontSize: 12, color: "#475569", lineHeight: 1.4 }}>
+                                <p style={{ margin: 0, fontSize: 12, color: "var(--ip-muted)", lineHeight: 1.4 }}>
  {opp.event_description}
                                 </p>
  )}
@@ -1871,29 +1871,29 @@ export default function MarketIntelligencePage() {
  {/* Section 2: Where this can be helpful */}
                             <div
  style={{
- background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)",
+ background: "linear-gradient(135deg, var(--ip-success-soft) 0%, var(--ip-success-soft) 100%)",
  border: "1px solid #86efac",
  borderRadius: 8,
  padding: "14px 16px",
  marginBottom: 14,
  }}
  >
-                              <div style={{ fontSize: 12, fontWeight: 800, color: "#166534", textTransform: "uppercase", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ip-success)", textTransform: "uppercase", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
                                 <span><UiIcon name="spark" size={16} /></span> Where {p.name} directly helps:
                               </div>
 
  {/* Operational Problem */}
                               <div style={{ marginBottom: 8 }}>
-                                <strong style={{ fontSize: 12, color: "#991b1b" }}> Operational Problem Identified in the News:</strong>
-                                <p style={{ margin: "2px 0 0", fontSize: 12, color: "#334155", lineHeight: 1.45 }}>
+                                <strong style={{ fontSize: 12, color: "var(--ip-error)" }}> Operational Problem Identified in the News:</strong>
+                                <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--ip-ink)", lineHeight: 1.45 }}>
  {opp.operational_problem || "The company announced expansion requiring automated workflow systems to eliminate bottlenecks and enforce turnaround times."}
                                 </p>
                               </div>
 
  {/* How this solves it */}
                               <div style={{ marginBottom: 8 }}>
-                                <strong style={{ fontSize: 12, color: "#166534" }}> Why this is the solution:</strong>
-                                <p style={{ margin: "2px 0 0", fontSize: 12, color: "#334155", lineHeight: 1.45 }}>
+                                <strong style={{ fontSize: 12, color: "var(--ip-success)" }}> Why this is the solution:</strong>
+                                <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--ip-ink)", lineHeight: 1.45 }}>
  {opp.score_explanation || opp.business_implication || p.description}
                                 </p>
                               </div>
@@ -1909,9 +1909,9 @@ export default function MarketIntelligencePage() {
  {/* Target Buyer Roles */}
  {opp.suggested_buyer_roles && opp.suggested_buyer_roles.length > 0 && (
                                 <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
-                                  <span style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>Target Buyer Personas:</span>
+                                  <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)" }}>Target Buyer Personas:</span>
  {opp.suggested_buyer_roles.map((role, idx) => (
-                                    <span key={idx} style={{ fontSize: 11, background: "#ffffff", border: "1px solid #bbf7d0", padding: "1px 8px", borderRadius: 10, color: "#166534", fontWeight: 600 }}>
+                                    <span key={idx} style={{ fontSize: 11, background: "var(--ip-surface)", border: "1px solid var(--ip-success-soft)", padding: "1px 8px", borderRadius: 10, color: "var(--ip-success)", fontWeight: 600 }}>
  {role}
                                     </span>
  ))}
@@ -1921,7 +1921,7 @@ export default function MarketIntelligencePage() {
 
  {/* Card Actions */}
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-                              <div style={{ fontSize: 11, color: "#64748b" }}>
+                              <div style={{ fontSize: 11, color: "var(--ip-muted)" }}>
  Status: <strong style={{ color: opp.review_status === "approved" ? "#16a34a" : "#0f172a" }}>{opp.review_status.toUpperCase()}</strong>
                               </div>
                               <div style={{ display: "flex", gap: 8 }}>
@@ -1953,9 +1953,9 @@ export default function MarketIntelligencePage() {
  style={{
  padding: "6px 14px",
  borderRadius: 6,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#0f172a",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  fontSize: 12,
  fontWeight: 600,
  cursor: "pointer",
@@ -1977,43 +1977,43 @@ export default function MarketIntelligencePage() {
  {drilldown.type === "signals_today" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
  {articles.length === 0 ? (
-                    <div style={{ padding: 30, textAlign: "center", color: "#64748b" }}>No news signals detected today.</div>
+                    <div style={{ padding: 30, textAlign: "center", color: "var(--ip-muted)" }}>No news signals detected today.</div>
  ) : (
  articles.map((art) => {
  const matchedOpps = opportunities.filter((o) => o.event_title.includes(art.headline) || art.headline.includes(o.event_title) || (o.company_name && art.headline.includes(o.company_name)));
  return (
-                        <div key={art.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 16, background: "#ffffff" }}>
+                        <div key={art.id} style={{ border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16, background: "var(--ip-surface)" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                             <div>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                                <span style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", background: "#eff6ff", padding: "1px 6px", borderRadius: 4 }}>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", background: "var(--ip-primary-soft)", padding: "1px 6px", borderRadius: 4 }}>
  {art.publisher}
                                 </span>
  {art.published_at && (
-                                  <span style={{ fontSize: 11, color: "#64748b" }}>{new Date(art.published_at).toLocaleDateString()}</span>
+                                  <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>{new Date(art.published_at).toLocaleDateString()}</span>
  )}
                               </div>
-                              <h4 style={{ margin: "4px 0", fontSize: 15, color: "#0f172a" }}>{art.headline}</h4>
-                              <p style={{ margin: "4px 0 8px", fontSize: 12, color: "#475569", lineHeight: 1.45 }}>
+                              <h4 style={{ margin: "4px 0", fontSize: 15, color: "var(--ip-ink)" }}>{art.headline}</h4>
+                              <p style={{ margin: "4px 0 8px", fontSize: 12, color: "var(--ip-muted)", lineHeight: 1.45 }}>
  {art.summary || art.body_preview || "News extracted from monitored automotive portal."}
                               </p>
                             </div>
                           </div>
 
  {/* Where it helps breakdown */}
-                          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 12, marginTop: 8 }}>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", textTransform: "uppercase", marginBottom: 6 }}>
+                          <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 12, marginTop: 8 }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-ink)", textTransform: "uppercase", marginBottom: 6 }}>
  Product fit:
                             </div>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
  {matchedOpps.length > 0 ? (
  matchedOpps.map((mo) => (
-                                  <span key={mo.id} style={{ fontSize: 11, background: "#ffffff", border: "1px solid #bbf7d0", padding: "3px 8px", borderRadius: 6, color: "#166534" }}>
+                                  <span key={mo.id} style={{ fontSize: 11, background: "var(--ip-surface)", border: "1px solid var(--ip-success-soft)", padding: "3px 8px", borderRadius: 6, color: "var(--ip-success)" }}>
                                     <strong>{mo.product_name}</strong> · Score: {mo.market_signal_score}/100
                                   </span>
  ))
  ) : (
-                                <span style={{ fontSize: 11, color: "#64748b" }}>Applicable across logistics, fleet, and manufacturing lines.</span>
+                                <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>Applicable across logistics, fleet, and manufacturing lines.</span>
  )}
                             </div>
                           </div>
@@ -2030,28 +2030,28 @@ export default function MarketIntelligencePage() {
  {opportunities
  .filter((o) => o.priority_level === "high")
  .map((opp) => (
-                      <div key={opp.id} style={{ border: "1.5px solid #fecaca", borderRadius: 12, background: "#fffbfb", padding: 18 }}>
+                      <div key={opp.id} style={{ border: "1.5px solid var(--ip-error-soft)", borderRadius: 12, background: "#fffbfb", padding: 18 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                          <strong style={{ fontSize: 16, color: "#0f172a" }}>
+                          <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>
  {opp.company_name} — {opp.product_name}
                           </strong>
-                          <span style={{ fontSize: 11, fontWeight: 800, background: "#fee2e2", color: "var(--red)", padding: "2px 8px", borderRadius: 6 }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, background: "var(--ip-error-soft)", color: "var(--red)", padding: "2px 8px", borderRadius: 6 }}>
  Score: {opp.market_signal_score}/100
                           </span>
                         </div>
 
  {/* News */}
-                        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>Triggering News:</span>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a", marginTop: 2 }}>{opp.article_headline || opp.event_title}</div>
+                        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>Triggering News:</span>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginTop: 2 }}>{opp.article_headline || opp.event_title}</div>
                         </div>
 
  {/* Where it helps */}
-                        <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, padding: "12px 14px", marginBottom: 12 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#166534", textTransform: "uppercase", marginBottom: 4 }}>
+                        <div style={{ background: "var(--ip-success-soft)", border: "1px solid #86efac", borderRadius: 8, padding: "12px 14px", marginBottom: 12 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-success)", textTransform: "uppercase", marginBottom: 4 }}>
  Where this can be helpful:
                           </div>
-                          <p style={{ margin: "2px 0 6px", fontSize: 12, color: "#334155", lineHeight: 1.45 }}>
+                          <p style={{ margin: "2px 0 6px", fontSize: 12, color: "var(--ip-ink)", lineHeight: 1.45 }}>
                             <strong>Problem:</strong> {opp.operational_problem || "Manufacturing/supply chain expansion creating operational bottleneck."}
                           </p>
                           <p style={{ margin: "2px 0 0", fontSize: 12, color: "#1e3a8a", fontWeight: 600 }}>
@@ -2067,7 +2067,7 @@ export default function MarketIntelligencePage() {
  setProductFilter(opp.product_code);
  setActiveTab("opportunities");
  }}
- style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 14px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Open Full Opportunity &rarr;
                           </button>
@@ -2085,14 +2085,14 @@ export default function MarketIntelligencePage() {
  .map((comp) => {
  const compOpps = opportunities.filter((o) => o.company_id === comp.id);
  return (
-                        <div key={comp.id} style={{ border: "1px solid #bae6fd", borderRadius: 10, padding: 16, background: "#ffffff" }}>
+                        <div key={comp.id} style={{ border: "1px solid #bae6fd", borderRadius: 10, padding: 16, background: "var(--ip-surface)" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                             <div>
-                              <strong style={{ fontSize: 16, color: "#0f172a" }}>{comp.company_name}</strong>
+                              <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>{comp.company_name}</strong>
  {comp.domain && (
                                 <span style={{ fontSize: 12, color: "#0284c7", marginLeft: 8, fontFamily: "monospace" }}>({comp.domain})</span>
  )}
-                              <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                              <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 2 }}>
  {comp.industry} · {comp.location || "India"} · Segment: {comp.business_segment || "Automotive Tier 1 / OEM"}
                               </div>
                             </div>
@@ -2102,20 +2102,20 @@ export default function MarketIntelligencePage() {
                           </div>
 
  {/* Opportunities for this company */}
-                          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 12, marginTop: 10 }}>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: "#334155", textTransform: "uppercase", marginBottom: 6 }}>
+                          <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 12, marginTop: 10 }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-ink)", textTransform: "uppercase", marginBottom: 6 }}>
  Where this can help {comp.company_name}:
                             </div>
  {compOpps.length > 0 ? (
                               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
  {compOpps.map((co) => (
-                                  <div key={co.id} style={{ fontSize: 12, color: "#1e293b" }}>
+                                  <div key={co.id} style={{ fontSize: 12, color: "var(--ip-ink)" }}>
                                     <strong>{co.product_name}</strong>: {co.suggested_next_action}
                                   </div>
  ))}
                               </div>
  ) : (
-                              <div style={{ fontSize: 12, color: "#64748b" }}>
+                              <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  Identified as automotive prospect through verified industry publications.
                               </div>
  )}
@@ -2134,7 +2134,7 @@ export default function MarketIntelligencePage() {
                             <button
  type="button"
  onClick={() => handleDismissCompany(comp.id)}
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", color: "#64748b", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-muted)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
  >
  Dismiss
                             </button>
@@ -2150,7 +2150,7 @@ export default function MarketIntelligencePage() {
                 <button
  type="button"
  onClick={() => setDrilldown(null)}
- style={{ padding: "8px 18px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 18px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Close
                 </button>

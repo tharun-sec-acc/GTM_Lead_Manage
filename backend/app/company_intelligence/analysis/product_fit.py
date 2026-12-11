@@ -1,7 +1,7 @@
 """Product Opportunity Intelligence Engine.
 
 Evaluates company research evidence against the workspace's own product line.
-The Solwer catalogue below is only a default for callers that do not supply a
+The InsightPilots catalogue below is only a default for callers that do not supply a
 catalogue; account reports use the tenant's products and their documents.
 """
 
@@ -17,13 +17,13 @@ from app.company_intelligence.models import ResearchFact
 
 logger = logging.getLogger(__name__)
 
-APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
+APPROVED_INSIGHTPILOTS_PRODUCTS: dict[str, dict[str, Any]] = {
     "TWMS": {
         "full_name": "TWMS (Transport & Warehouse Management System)",
-        "official_url": "https://solwerindia.com/products/transport-warehouse-management/",
+        "official_url": "https://insightpilots.com/products/transport-warehouse-management/",
         "business_area": "Logistics & Supply Chain",
         "description": (
-            "Solwer TWMS unifies and digitizes end-to-end inbound and outbound supply chain operations, "
+            "InsightPilots TWMS unifies and digitizes end-to-end inbound and outbound supply chain operations, "
             "raw material movements, multi-depot warehouse management, dock scheduling, vehicle selection, "
             "load optimization, and route planning, delivering 20–30% in transport and logistics cost savings."
         ),
@@ -47,10 +47,10 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
     },
     "LOSS_TRACKER_IM": {
         "full_name": "Loss Tracker / IM (Integrated Manufacturing)",
-        "official_url": "https://solwerindia.com/products/loss-tracker/",
+        "official_url": "https://insightpilots.com/products/loss-tracker/",
         "business_area": "Manufacturing & Plant Operations",
         "description": (
-            "Solwer Loss Tracker / IM digitizes factory shop-floor operations, captures real-time machine uptime "
+            "InsightPilots Loss Tracker / IM digitizes factory shop-floor operations, captures real-time machine uptime "
             "and downtime root causes, tracks micro-stoppages, calculates line-level OEE, reduces scrap rates, "
             "and drives continuous KAIZEN improvements across manufacturing lines."
         ),
@@ -74,10 +74,10 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
     },
     "VDI": {
         "full_name": "Vehicle Digital Inspection (VDI)",
-        "official_url": "https://solwerindia.com/products/vehicle-digital-inspection/",
+        "official_url": "https://insightpilots.com/products/vehicle-digital-inspection/",
         "business_area": "Automotive Inspection & Quality Assurance",
         "description": (
-            "Solwer Vehicle Digital Inspection (VDI) provides AI-powered mobile inspections, standardized digital checklists, "
+            "InsightPilots Vehicle Digital Inspection (VDI) provides AI-powered mobile inspections, standardized digital checklists, "
             "automated scratch/dent detection, tamper-proof photo audit trails, and transparent vehicle condition grading "
             "to eliminate turnaround delays and damage dispute claims."
         ),
@@ -101,10 +101,10 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
     },
     "FLEET_MGMT": {
         "full_name": "Fleet Management",
-        "official_url": "https://solwerindia.com/products/fleet-management/",
+        "official_url": "https://insightpilots.com/products/fleet-management/",
         "business_area": "Fleet & Mobility",
         "description": (
-            "Solwer Fleet Management provides a comprehensive fleet digitalization platform managing driver pre/post-trip readiness, "
+            "InsightPilots Fleet Management provides a comprehensive fleet digitalization platform managing driver pre/post-trip readiness, "
             "preventative vehicle maintenance schedules, driver accountability scorecards, telematics integration, "
             "and commercial asset uptime monitoring."
         ),
@@ -127,10 +127,10 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
     },
     "MCE": {
         "full_name": "Mobility Aftermarket SuperApp (MCE)",
-        "official_url": "https://solwerindia.com/products/mobility-aftermarket-superapp/",
+        "official_url": "https://insightpilots.com/products/mobility-aftermarket-superapp/",
         "business_area": "Automotive Aftermarket & Service Networks",
         "description": (
-            "Solwer Mobility Aftermarket SuperApp (MCE) creates a unified digital ecosystem connecting workshops, spare parts distributors, "
+            "InsightPilots Mobility Aftermarket SuperApp (MCE) creates a unified digital ecosystem connecting workshops, spare parts distributors, "
             "and vehicle owners for transparent maintenance workflows, rapid parts ordering, job card digitization, "
             "and customer service updates."
         ),
@@ -152,10 +152,10 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
     },
     "CARBON_MGMT": {
         "full_name": "Carbon Footprint Management",
-        "official_url": "https://solwerindia.com/products/carbon-footprint-management/",
+        "official_url": "https://insightpilots.com/products/carbon-footprint-management/",
         "business_area": "ESG & Sustainable Mobility",
         "description": (
-            "Solwer Carbon Footprint Management automates Scope 1, 2, and 3 emissions accounting across freight routes, "
+            "InsightPilots Carbon Footprint Management automates Scope 1, 2, and 3 emissions accounting across freight routes, "
             "factories, and multi-depot supply chains, enabling green carrier allocation, fleet decarbonization pathways, "
             "and regulatory compliance for SEBI BRSR and global ESG disclosures."
         ),
@@ -179,7 +179,7 @@ APPROVED_SOLWER_PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 # Alias for backwards compatibility
-APPROVED_DENSO_PRODUCTS = APPROVED_SOLWER_PRODUCTS
+APPROVED_DENSO_PRODUCTS = APPROVED_INSIGHTPILOTS_PRODUCTS
 
 
 def _normalize_opportunity(opp: dict[str, Any], default_info: dict[str, Any], code: str, company_name: str) -> dict[str, Any]:
@@ -293,12 +293,12 @@ def evaluate_product_opportunities(
     """Evaluate research facts against the workspace's products.
 
     ``products`` is the tenant product line. When it is omitted the function
-    keeps the legacy Solwer catalogue for callers that have no tenant context.
+    keeps the legacy InsightPilots catalogue for callers that have no tenant context.
     """
     catalogue = (
         _tenant_catalogue(products)
         if products is not None
-        else APPROVED_SOLWER_PRODUCTS
+        else APPROVED_INSIGHTPILOTS_PRODUCTS
     )
     if not catalogue:
         return []

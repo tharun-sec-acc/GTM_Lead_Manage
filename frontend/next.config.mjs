@@ -77,7 +77,12 @@ const nextConfig = {
       },
     ];
 
-    return [...standardRewrites, ...leadRewrites];
+    const intelligenceSource = "/intelligence/:path*";
+    return {
+      afterFiles: [...standardRewrites.filter(route => route.source !== intelligenceSource), ...leadRewrites],
+      // Research job pages resolve locally before proxying intelligence API requests.
+      fallback: standardRewrites.filter(route => route.source === intelligenceSource),
+    };
   },
   async headers() {
     return [

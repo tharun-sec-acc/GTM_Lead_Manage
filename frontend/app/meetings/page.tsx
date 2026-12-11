@@ -91,7 +91,7 @@ export default function MeetingsPage() {
 
  {/* Preserved Calendar Free/Busy Inspector */}
  {showAvailabilityTool && (
-        <section style={{ marginBottom: 24, border: "1px solid var(--border)", background: "#fff", borderRadius: 10, padding: 20 }}>
+        <section style={{ marginBottom: 24, border: "1px solid var(--border)", background: "var(--ip-surface)", borderRadius: 10, padding: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 style={{ margin: 0 }}>Outlook Free/Busy Availability Inspector</h3>
             <span style={{ fontSize: 12, color: "var(--muted)" }}>Delegated Read-Only</span>
@@ -129,7 +129,7 @@ export default function MeetingsPage() {
           </div>
 
  {availability && (
-            <div style={{ marginTop: 16, background: "#f8fafc", padding: 14, borderRadius: 8, border: "1px solid #e2e8f0" }}>
+            <div style={{ marginTop: 16, background: "var(--ip-paper)", padding: 14, borderRadius: 8, border: "1px solid var(--ip-line)" }}>
               <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
  Timezone: {availability.timezone} · Slot Duration: {availability.duration_minutes}m
               </p>

@@ -71,6 +71,7 @@ const PUBLIC_ROUTES = [
   "/forgot-password",
   "/reset-password",
   "/verify-email",
+  "/demo",
 ];
 
 function loginDestination(target?: string): string {
@@ -95,8 +96,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isPublicRoute = (path: string) => {
     if (PUBLIC_ROUTES.includes(path)) return true;
-    if (path.startsWith("/invite/") || path.startsWith("/book/")) return true;
-    return false;
+    return [
+      "/invite/",
+      "/book/",
+      "/invoice/",
+      "/p/",
+      "/call/",
+      "/public/",
+      "/client-portal/",
+    ].some((prefix) => path.startsWith(prefix));
   };
 
   const loadCurrentUser = async (jwtToken?: string | null) => {

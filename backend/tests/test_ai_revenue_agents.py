@@ -51,7 +51,7 @@ def auth_setup(db_session):
     db_session.flush()
 
     user = User(
-        email="revlead@solwer.ai",
+        email="revlead@insightpilots.ai",
         hashed_password=hash_password("Pass12345!"),
         full_name="Rev AI Lead",
         is_active=True,

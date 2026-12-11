@@ -144,14 +144,14 @@ export default function PublicLandingPage() {
       <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui" }}>
         <div style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: 28 }}>Page not found</h1>
-          <p style={{ color: "#64748b" }}>This page is unavailable or has been unpublished.</p>
+          <p style={{ color: "var(--ip-muted)" }}>This page is unavailable or has been unpublished.</p>
         </div>
       </main>
     );
   }
   if (!page) {
     return (
-      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui", color: "#64748b" }}>
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui", color: "var(--ip-muted)" }}>
         Loading…
       </main>
     );
@@ -161,7 +161,7 @@ export default function PublicLandingPage() {
   const inputStyle: React.CSSProperties = {
     width: "100%",
     padding: "10px 12px",
-    border: "1px solid #e2e8f0",
+    border: "1px solid var(--ip-line)",
     borderRadius: 8,
     fontSize: 14,
     boxSizing: "border-box",
@@ -172,10 +172,10 @@ export default function PublicLandingPage() {
     switch (s.type) {
       case "hero":
         return (
-          <section key={key} style={{ padding: "72px 24px", textAlign: "center", background: "linear-gradient(180deg,#f8fafc,#ffffff)" }}>
+          <section key={key} style={{ padding: "72px 24px", textAlign: "center", background: "linear-gradient(180deg,var(--ip-paper),var(--ip-surface))" }}>
             {s.image_url ? <img src={s.image_url} alt="" style={{ maxWidth: 720, width: "100%", borderRadius: 12, marginBottom: 24 }} /> : null}
-            <h1 style={{ fontSize: 42, margin: "0 0 12px", color: "#0f172a" }}>{s.heading}</h1>
-            {s.subheading ? <p style={{ fontSize: 18, color: "#475569", maxWidth: 640, margin: "0 auto 24px" }}>{s.subheading}</p> : null}
+            <h1 style={{ fontSize: 42, margin: "0 0 12px", color: "var(--ip-ink)" }}>{s.heading}</h1>
+            {s.subheading ? <p style={{ fontSize: 18, color: "var(--ip-muted)", maxWidth: 640, margin: "0 auto 24px" }}>{s.subheading}</p> : null}
             {s.label && s.url ? (
               <a href={s.url} style={{ display: "inline-block", background: primary, color: "#fff", padding: "12px 28px", borderRadius: 10, textDecoration: "none", fontWeight: 600 }}>
                 {s.label}
@@ -186,19 +186,19 @@ export default function PublicLandingPage() {
       case "text":
         return (
           <section key={key} style={{ padding: "40px 24px", maxWidth: 720, margin: "0 auto" }}>
-            {s.heading ? <h2 style={{ fontSize: 28, color: "#0f172a" }}>{s.heading}</h2> : null}
-            {s.body ? <p style={{ fontSize: 16, lineHeight: 1.7, color: "#334155", whiteSpace: "pre-wrap" }}>{s.body}</p> : null}
+            {s.heading ? <h2 style={{ fontSize: 28, color: "var(--ip-ink)" }}>{s.heading}</h2> : null}
+            {s.body ? <p style={{ fontSize: 16, lineHeight: 1.7, color: "var(--ip-ink)", whiteSpace: "pre-wrap" }}>{s.body}</p> : null}
           </section>
         );
       case "features":
         return (
           <section key={key} style={{ padding: "48px 24px", maxWidth: 960, margin: "0 auto" }}>
-            {s.heading ? <h2 style={{ textAlign: "center", fontSize: 30, color: "#0f172a", marginBottom: 32 }}>{s.heading}</h2> : null}
+            {s.heading ? <h2 style={{ textAlign: "center", fontSize: 30, color: "var(--ip-ink)", marginBottom: 32 }}>{s.heading}</h2> : null}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 20 }}>
               {(s.items || []).map((item, i) => (
-                <div key={i} style={{ border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, background: "#fff" }}>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 17, color: "#0f172a" }}>{item.title}</h3>
-                  <p style={{ margin: 0, fontSize: 14, color: "#475569", lineHeight: 1.6 }}>{item.description}</p>
+                <div key={i} style={{ border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20, background: "var(--ip-surface)" }}>
+                  <h3 style={{ margin: "0 0 8px", fontSize: 17, color: "var(--ip-ink)" }}>{item.title}</h3>
+                  <p style={{ margin: 0, fontSize: 14, color: "var(--ip-muted)", lineHeight: 1.6 }}>{item.description}</p>
                 </div>
               ))}
             </div>
@@ -206,13 +206,13 @@ export default function PublicLandingPage() {
         );
       case "testimonials":
         return (
-          <section key={key} style={{ padding: "48px 24px", background: "#f8fafc" }}>
-            {s.heading ? <h2 style={{ textAlign: "center", fontSize: 30, color: "#0f172a", marginBottom: 32 }}>{s.heading}</h2> : null}
+          <section key={key} style={{ padding: "48px 24px", background: "var(--ip-paper)" }}>
+            {s.heading ? <h2 style={{ textAlign: "center", fontSize: 30, color: "var(--ip-ink)", marginBottom: 32 }}>{s.heading}</h2> : null}
             <div style={{ maxWidth: 960, margin: "0 auto", display: "grid", gap: 16 }}>
               {(s.items || []).map((item, i) => (
-                <blockquote key={i} style={{ margin: 0, background: "#fff", borderRadius: 12, padding: 24, border: "1px solid #e2e8f0" }}>
-                  <p style={{ margin: "0 0 12px", fontSize: 16, color: "#334155", fontStyle: "italic" }}>“{item.quote}”</p>
-                  <footer style={{ fontSize: 14, color: "#64748b" }}>{item.name}</footer>
+                <blockquote key={i} style={{ margin: 0, background: "var(--ip-surface)", borderRadius: 12, padding: 24, border: "1px solid var(--ip-line)" }}>
+                  <p style={{ margin: "0 0 12px", fontSize: 16, color: "var(--ip-ink)", fontStyle: "italic" }}>“{item.quote}”</p>
+                  <footer style={{ fontSize: 14, color: "var(--ip-muted)" }}>{item.name}</footer>
                 </blockquote>
               ))}
             </div>
@@ -225,7 +225,7 @@ export default function PublicLandingPage() {
               {(s.items || []).map((item, i) => (
                 <div key={i}>
                   <div style={{ fontSize: 32, fontWeight: 700, color: primary }}>{item.title}</div>
-                  <div style={{ fontSize: 14, color: "#64748b" }}>{item.description}</div>
+                  <div style={{ fontSize: 14, color: "var(--ip-muted)" }}>{item.description}</div>
                 </div>
               ))}
             </div>
@@ -235,7 +235,7 @@ export default function PublicLandingPage() {
         return s.image_url ? (
           <section key={key} style={{ padding: "24px" }}>
             <img src={s.image_url} alt={s.heading || ""} style={{ display: "block", maxWidth: 960, width: "100%", margin: "0 auto", borderRadius: 12 }} />
-            {s.body ? <p style={{ textAlign: "center", color: "#64748b", marginTop: 12 }}>{s.body}</p> : null}
+            {s.body ? <p style={{ textAlign: "center", color: "var(--ip-muted)", marginTop: 12 }}>{s.body}</p> : null}
           </section>
         ) : null;
       case "cta":
@@ -244,14 +244,14 @@ export default function PublicLandingPage() {
             <h2 style={{ color: "#fff", fontSize: 30, margin: "0 0 12px" }}>{s.heading || "Ready to get started?"}</h2>
             {s.body ? <p style={{ color: "#e2e8f0", maxWidth: 560, margin: "0 auto 24px" }}>{s.body}</p> : null}
             {s.label && s.url ? (
-              <a href={s.url} style={{ display: "inline-block", background: "#fff", color: primary, padding: "12px 28px", borderRadius: 10, textDecoration: "none", fontWeight: 600 }}>
+              <a href={s.url} style={{ display: "inline-block", background: "var(--ip-surface)", color: primary, padding: "12px 28px", borderRadius: 10, textDecoration: "none", fontWeight: 600 }}>
                 {s.label}
               </a>
             ) : null}
           </section>
         );
       case "divider":
-        return <hr key={key} style={{ border: "none", borderTop: "1px solid #e2e8f0", margin: "32px auto", maxWidth: 960 }} />;
+        return <hr key={key} style={{ border: "none", borderTop: "1px solid var(--ip-line)", margin: "32px auto", maxWidth: 960 }} />;
       case "form":
         return null; // rendered once below the sections
       default:
@@ -263,19 +263,19 @@ export default function PublicLandingPage() {
   const showForm = page.form !== null || hasFormSection;
 
   return (
-    <main style={{ minHeight: "100vh", background: bg, fontFamily: "system-ui, -apple-system, sans-serif", color: "#0f172a" }}>
+    <main style={{ minHeight: "100vh", background: bg, fontFamily: "system-ui, -apple-system, sans-serif", color: "var(--ip-ink)" }}>
       {sections.filter((s) => s.type !== "form").map(renderSection)}
       {showForm ? (
         <section id="form" style={{ padding: "56px 24px", maxWidth: 560, margin: "0 auto" }}>
           {done ? (
-            <div style={{ textAlign: "center", padding: 32, border: "1px solid #e2e8f0", borderRadius: 12, background: "#fff" }}>
+            <div style={{ textAlign: "center", padding: 32, border: "1px solid var(--ip-line)", borderRadius: 12, background: "var(--ip-surface)" }}>
               <h2 style={{ marginTop: 0 }}>Thank you</h2>
-              <p style={{ color: "#475569" }}>{done.message}</p>
+              <p style={{ color: "var(--ip-muted)" }}>{done.message}</p>
             </div>
           ) : (
-            <form onSubmit={submit} style={{ display: "grid", gap: 14, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 28 }}>
+            <form onSubmit={submit} style={{ display: "grid", gap: 14, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 28 }}>
               <h2 style={{ margin: 0, fontSize: 24 }}>{page.title}</h2>
-              {page.description ? <p style={{ margin: 0, color: "#64748b", fontSize: 14 }}>{page.description}</p> : null}
+              {page.description ? <p style={{ margin: 0, color: "var(--ip-muted)", fontSize: 14 }}>{page.description}</p> : null}
               {(["name", "email", "phone", "company"] as const).map((field) => (
                 <input
                   key={field}
@@ -304,7 +304,7 @@ export default function PublicLandingPage() {
                 autoComplete="off"
               />
               {page.requires_consent || page.form?.requires_consent ? (
-                <label style={{ display: "flex", gap: 8, fontSize: 13, color: "#475569" }}>
+                <label style={{ display: "flex", gap: 8, fontSize: 13, color: "var(--ip-muted)" }}>
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
                   {page.form?.consent_text || "I agree to be contacted about this offer."}
                 </label>
@@ -321,7 +321,7 @@ export default function PublicLandingPage() {
           )}
         </section>
       ) : null}
-      <footer style={{ padding: "32px 24px", textAlign: "center", color: "#94a3b8", fontSize: 13 }}>
+      <footer style={{ padding: "32px 24px", textAlign: "center", color: "var(--ip-faint)", fontSize: 13 }}>
         Powered by InsightPilots
       </footer>
     </main>

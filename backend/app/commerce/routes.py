@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +15,9 @@ from app.commerce.schemas import (
     ProposalResponse,
     InvoiceCreate,
     InvoiceResponse,
+    InvoiceShareResponse,
+    InvoiceSignRequest,
+    PublicInvoiceResponse,
     PaymentLinkCreate,
     PaymentLinkResponse,
     RazorpayOrderRequest,
@@ -160,6 +163,38 @@ def verify_invoice_payment(
     return inv
 
 
+@router.post("/invoices/{invoice_id}/share", response_model=InvoiceShareResponse)
+def share_invoice_link(
+    invoice_id: str,
+    tenant: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    """Generates (or returns) the public share link for an invoice."""
+    return service.share_invoice(db, tenant.organization_id, invoice_id, actor=tenant.user_id)
+
+
+@router.get("/invoices/{invoice_id}/pdf")
+def download_invoice_pdf(
+    invoice_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Downloads the invoice as a PDF for workspace members."""
+    from app.commerce.models import Invoice
+
+    invoice = db.scalar(
+        select(Invoice).where(Invoice.id == invoice_id, Invoice.organization_id == tenant.organization_id)
+    )
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    pdf_bytes = service.render_invoice_pdf(db, invoice)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{invoice.invoice_number}.pdf"'},
+    )
+
+
 @router.get("/ar-aging")
 def get_ar_aging_report(
     tenant: TenantContext = Depends(get_tenant_context),
@@ -234,6 +269,58 @@ def public_sign_proposal(
     """Public client electronic signature on proposals and contracts."""
     client_ip = request.client.host if request.client else None
     return service.public_sign_proposal(db, proposal_id, sign_data, client_ip)
+
+
+@router.get("/public/invoices/{token}", response_model=PublicInvoiceResponse)
+def get_public_invoice(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Public client view of a shared invoice (no login required)."""
+    client_ip = request.client.host if request.client else None
+    return service.get_public_invoice(db, token, client_ip)
+
+
+@router.post("/public/invoices/{token}/sign", response_model=PublicInvoiceResponse)
+def sign_public_invoice(
+    token: str,
+    sign_data: InvoiceSignRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Records the client's typed-name consent signature on a shared invoice."""
+    client_ip = request.client.host if request.client else None
+    return service.sign_public_invoice(
+        db, token,
+        signature_name=sign_data.signature_name,
+        signature_email=sign_data.signature_email,
+        consent=sign_data.consent,
+        client_ip=client_ip,
+    )
+
+
+@router.get("/public/invoices/{token}/pdf")
+def download_public_invoice_pdf(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Downloads the shared invoice PDF (signed copy included when signed)."""
+    from app.commerce.models import Invoice
+
+    invoice = db.scalar(select(Invoice).where(Invoice.share_token == token))
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice link is invalid or has been revoked.")
+    client_ip = request.client.host if request.client else None
+    service._record_invoice_event(db, invoice, "downloaded", ip_address=client_ip)
+    db.commit()
+    pdf_bytes = service.render_invoice_pdf(db, invoice)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{invoice.invoice_number}.pdf"'},
+    )
 
 
 # --- Payment Webhooks (Stripe / Razorpay) ---

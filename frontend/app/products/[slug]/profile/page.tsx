@@ -118,7 +118,7 @@ function ProductProfile() {
     display: "block",
     fontSize: 12,
     fontWeight: 700,
-    color: "#334155",
+    color: "var(--ip-ink)",
     marginBottom: 4,
   };
   const fieldHint: CSSProperties = {
@@ -132,10 +132,10 @@ function ProductProfile() {
   const inputStyle: CSSProperties = {
     width: "100%",
     padding: "9px 11px",
-    border: "1px solid #cbd5e1",
+    border: "1px solid var(--ip-line-strong)",
     borderRadius: 8,
     fontSize: 13,
-    background: "#ffffff",
+    background: "var(--ip-surface)",
   };
   const cardStyle: CSSProperties = {
     background: "var(--surface)",
@@ -160,9 +160,9 @@ function ProductProfile() {
           style={{
             fontSize: 12,
             fontWeight: 600,
-            color: "#475569",
-            background: "#f1f5f9",
-            border: "1px solid #e2e8f0",
+            color: "var(--ip-muted)",
+            background: "var(--ip-surface-2)",
+            border: "1px solid var(--ip-line)",
             borderRadius: 999,
             padding: "5px 12px",
           }}
@@ -252,7 +252,7 @@ function ProductProfile() {
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(primaryColor) ? primaryColor : "#dc2626"}
                 onChange={(e) => setPrimaryColor(e.target.value)}
-                style={{ width: 40, height: 38, padding: 2, border: "1px solid #cbd5e1", borderRadius: 8, background: "#fff" }}
+                style={{ width: 40, height: 38, padding: 2, border: "1px solid var(--ip-line-strong)", borderRadius: 8, background: "var(--ip-surface)" }}
               />
               <input
                 value={primaryColor}
@@ -286,7 +286,7 @@ function ProductProfile() {
       <section style={cardStyle} aria-labelledby="product-documents-heading">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
           <div>
-            <h2 id="product-documents-heading" style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>
+            <h2 id="product-documents-heading" style={{ margin: 0, fontSize: 17, color: "var(--ip-ink)" }}>
               Product documents
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)", maxWidth: 620 }}>
@@ -317,7 +317,7 @@ function ProductProfile() {
             <p style={{ fontSize: 13, color: "var(--muted)" }}>Loading documents…</p>
           ) : documents.length === 0 ? (
             <div className="empty-state" style={{ padding: "26px 18px", textAlign: "center" }}>
-              <p style={{ margin: 0, fontWeight: 600, color: "#334155" }}>No documents attached yet</p>
+              <p style={{ margin: 0, fontWeight: 600, color: "var(--ip-ink)" }}>No documents attached yet</p>
               <small style={{ color: "var(--muted)" }}>
                 PDF, DOCX, TXT, Markdown or CSV up to 10 MB.
               </small>
@@ -333,13 +333,13 @@ function ProductProfile() {
                     alignItems: "center",
                     gap: 12,
                     padding: "10px 14px",
-                    border: "1px solid #e2e8f0",
+                    border: "1px solid var(--ip-line)",
                     borderRadius: 10,
-                    background: "#f8fafc",
+                    background: "var(--ip-paper)",
                   }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <strong style={{ fontSize: 13, color: "#0f172a", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <strong style={{ fontSize: 13, color: "var(--ip-ink)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {document.filename}
                     </strong>
                     <small style={{ fontSize: 11, color: "var(--muted)" }}>

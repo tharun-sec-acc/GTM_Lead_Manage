@@ -217,14 +217,14 @@ export default function PortalsPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: "#0f172a" }}>
+            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: "var(--ip-ink)" }}>
  Portals & External Collaboration Hub
             </h1>
-            <span style={{ fontSize: 11, fontWeight: 700, background: "#e0e7ff", color: "#4338ca", padding: "3px 8px", borderRadius: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "3px 8px", borderRadius: 4 }}>
  ENTERPRISE GTM SLA
             </span>
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: 14, color: "var(--ip-muted)" }}>
  Client-facing delivery hubs, traditional support ticket portal, partner deal registration, and vendor collaboration for {organization?.name || "Zyrotek"}.
           </p>
         </div>
@@ -251,7 +251,7 @@ export default function PortalsPage() {
       </div>
 
  {/* Main Tabs */}
-      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #e2e8f0", marginBottom: 24 }}>
+      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--ip-line)", marginBottom: 24 }}>
  {[
  { key: "client", label: "Client Workspace & Support Portal" },
  { key: "partner", label: "Partner & Reseller Portal" },
@@ -281,25 +281,25 @@ export default function PortalsPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
  {/* Submission Banner Confirmation if just created */}
  {submittedTicket && (
-            <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 12, padding: "18px 22px" }}>
+            <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 12, padding: "18px 22px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   
                   <div>
-                    <h3 style={{ margin: "0 0 4px 0", fontSize: 16, fontWeight: 700, color: "#065f46" }}>
+                    <h3 style={{ margin: "0 0 4px 0", fontSize: 16, fontWeight: 700, color: "var(--ip-success)" }}>
  Support Ticket Registered: #{submittedTicket.ticket_number}
                     </h3>
-                    <p style={{ margin: "0 0 6px 0", fontSize: 13.5, color: "#047857" }}>
+                    <p style={{ margin: "0 0 6px 0", fontSize: 13.5, color: "var(--ip-success)" }}>
                       <strong>Traditional Email Dispatch Confirmed:</strong> A receipt has been sent to <strong>{submittedTicket.contact_email}</strong> with your SLA resolution commitment and instructions to reply directly by email.
                     </p>
-                    <div style={{ fontSize: 12.5, color: "#065f46" }}>
+                    <div style={{ fontSize: 12.5, color: "var(--ip-success)" }}>
  Committed SLA Response: <strong>Within {submittedTicket.priority === "urgent" ? "4" : submittedTicket.priority === "high" ? "12" : "48"} hours</strong> &bull; Priority: <strong style={{ textTransform: "uppercase" }}>{submittedTicket.priority}</strong>
                     </div>
                   </div>
                 </div>
                 <button
  onClick={() => setSubmittedTicket(null)}
- style={{ background: "none", border: "none", cursor: "pointer", color: "#047857", fontSize: 16 }}
+ style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ip-success)", fontSize: 16 }}
  >
  ✕
                 </button>
@@ -308,16 +308,16 @@ export default function PortalsPage() {
  )}
 
  {/* Action Ribbon: Submit vs Track */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.02)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.02)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, marginBottom: 20 }}>
               <div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#4f46e5", background: "#e0e7ff", padding: "2px 8px", borderRadius: 4 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-primary)", background: "var(--ip-primary-soft)", padding: "2px 8px", borderRadius: 4 }}>
  CLIENT SELF-SERVICE DESK
                 </span>
-                <h2 style={{ fontSize: 20, fontWeight: 700, margin: "6px 0 2px 0", color: "#0f172a" }}>
+                <h2 style={{ fontSize: 20, fontWeight: 700, margin: "6px 0 2px 0", color: "var(--ip-ink)" }}>
  Autonomous Client Operations & Support Hub
                 </h2>
-                <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)" }}>
  Submit technical queries, monitor live SLAs, review sprint deliverables, and track multi-channel conversation threads.
                 </p>
               </div>
@@ -325,8 +325,8 @@ export default function PortalsPage() {
               <button
  onClick={() => setShowSubmitModal(true)}
  style={{
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  padding: "10px 20px",
  borderRadius: 8,
@@ -344,8 +344,8 @@ export default function PortalsPage() {
             </div>
 
  {/* Quick Track Input Bar */}
-            <div style={{ background: "#f8fafc", padding: "16px 20px", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 8 }}>
+            <div style={{ background: "var(--ip-paper)", padding: "16px 20px", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 8 }}>
  Look Up Support Ticket by ID or Email:
               </div>
               <div style={{ display: "flex", gap: 10 }}>
@@ -358,7 +358,7 @@ export default function PortalsPage() {
  style={{
  flex: 1,
  padding: "9px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
  fontSize: 13.5,
  }}
@@ -390,12 +390,12 @@ export default function PortalsPage() {
 
  {/* Live Ticket Tracker & Conversation Thread View */}
  {trackedTicket && (
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24 }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24 }}>
  {/* Ticket Tracker Header */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1px solid #f1f5f9", paddingBottom: 16, marginBottom: 20 }}>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span style={{ fontSize: 16, fontWeight: 800, color: "#4f46e5" }}>
+                    <span style={{ fontSize: 16, fontWeight: 800, color: "var(--ip-primary)" }}>
  #{trackedTicket.ticket_number}
                     </span>
                     <span style={{
@@ -421,17 +421,17 @@ export default function PortalsPage() {
  {trackedTicket.priority} PRIORITY
                     </span>
                   </div>
-                  <h3 style={{ fontSize: 18, fontWeight: 700, margin: "8px 0 4px 0", color: "#0f172a" }}>
+                  <h3 style={{ fontSize: 18, fontWeight: 700, margin: "8px 0 4px 0", color: "var(--ip-ink)" }}>
  {trackedTicket.subject}
                   </h3>
-                  <div style={{ fontSize: 13, color: "#64748b" }}>
+                  <div style={{ fontSize: 13, color: "var(--ip-muted)" }}>
  Requester: <strong>{trackedTicket.contact_name || trackedTicket.contact_email}</strong> ({trackedTicket.contact_email}) &bull; Product Affected: <strong>{trackedTicket.product_affected || "InsightPilots platform"}</strong>
                   </div>
                 </div>
 
  {/* SLA Timer Indicator */}
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: 2 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", marginBottom: 2 }}>
  SLA Status
                   </div>
                   <span style={{
@@ -449,7 +449,7 @@ export default function PortalsPage() {
 
  {/* Conversation Thread */}
               <div style={{ marginBottom: 24 }}>
-                <h4 style={{ fontSize: 14, fontWeight: 700, color: "#334155", margin: "0 0 14px 0" }}>
+                <h4 style={{ fontSize: 14, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 14px 0" }}>
  Conversation Thread ({trackedTicket.messages.length} messages)
                 </h4>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: 420, overflowY: "auto", paddingRight: 6 }}>
@@ -471,11 +471,11 @@ export default function PortalsPage() {
                           <span style={{ fontSize: 11.5, fontWeight: 700, color: isAgent ? "#4338ca" : "#475569" }}>
  {isAgent ? " Support Engineering" : " Requester (Client)"}
                           </span>
-                          <span style={{ fontSize: 11, color: "#94a3b8" }}>
+                          <span style={{ fontSize: 11, color: "var(--ip-faint)" }}>
  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
-                        <div style={{ fontSize: 13.5, color: "#1e293b", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                        <div style={{ fontSize: 13.5, color: "var(--ip-ink)", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
  {m.body}
                         </div>
                       </div>
@@ -486,7 +486,7 @@ export default function PortalsPage() {
 
  {/* Follow-up Reply Box */}
               <form onSubmit={handleCustomerReply} style={{ borderTop: "1px solid #f1f5f9", paddingTop: 18 }}>
-                <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 6 }}>
  Post Follow-Up Reply or Additional Context:
                 </label>
                 <div style={{ display: "flex", gap: 10 }}>
@@ -495,14 +495,14 @@ export default function PortalsPage() {
  value={customerReply}
  onChange={(e) => setCustomerReply(e.target.value)}
  placeholder="Type a follow-up message to the engineering team..."
- style={{ flex: 1, padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 13 }}
+ style={{ flex: 1, padding: "10px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 13 }}
                   />
                   <button
  type="submit"
  disabled={replying || !customerReply.trim()}
  style={{
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  padding: "0 20px",
  borderRadius: 8,
@@ -515,32 +515,32 @@ export default function PortalsPage() {
  {replying ? "Sending..." : "Reply"}
                   </button>
                 </div>
-                <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 6 }}>
+                <div style={{ fontSize: 11.5, color: "var(--ip-faint)", marginTop: 6 }}>
  Tip: You can also reply directly to the notification email from your Gmail/Outlook client to append to this thread automatically.
                 </div>
               </form>
 
  {/* Interactive CSAT Survey if Ticket is Resolved */}
  {(trackedTicket.status === "resolved" || trackedTicket.csat_score !== null) && (
-                <div style={{ marginTop: 24, padding: 18, background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12 }}>
+                <div style={{ marginTop: 24, padding: 18, background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                     <div>
-                      <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#166534" }}>
+                      <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ip-success)" }}>
  Customer Satisfaction Survey (CSAT)
                       </h4>
-                      <p style={{ margin: "2px 0 0 0", fontSize: 12.5, color: "#15803d" }}>
+                      <p style={{ margin: "2px 0 0 0", fontSize: 12.5, color: "var(--ip-success)" }}>
  How would you rate the resolution speed and support quality for Ticket #{trackedTicket.ticket_number}?
                       </p>
                     </div>
  {trackedTicket.csat_score && (
-                      <span style={{ fontSize: 12, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "4px 10px", borderRadius: 20 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "4px 10px", borderRadius: 20 }}>
  Current Rating: {trackedTicket.csat_score}/5 
                       </span>
  )}
                   </div>
 
  {csatSubmitted ? (
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: "#15803d" }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ip-success)" }}>
  Thank you! Your satisfaction rating has been recorded and delivered to the engineering team.
                     </div>
  ) : (
@@ -608,14 +608,14 @@ export default function PortalsPage() {
 
  {/* Live Deliverables & Billing Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-            <div style={{ background: "#ffffff", padding: 20, borderRadius: 12, border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "var(--ip-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--ip-line)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0f172a" }}>Live Deliverables</h4>
-                <span style={{ fontSize: 11, fontWeight: 700, background: "#e0e7ff", color: "#4338ca", padding: "2px 8px", borderRadius: 4 }}>
+                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>Live Deliverables</h4>
+                <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "2px 8px", borderRadius: 4 }}>
  SPRINT 4
                 </span>
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#475569", lineHeight: 1.8 }}>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--ip-muted)", lineHeight: 1.8 }}>
                 <li>Sarvam Indic Dialect Voice Pipeline (Completed)</li>
                 <li>WhatsApp Template & OmniFlow Studio (In Progress)</li>
                 <li>GSTIN Registration Radar & 5-Tone Corridors (Completed)</li>
@@ -623,35 +623,35 @@ export default function PortalsPage() {
               </ul>
             </div>
 
-            <div style={{ background: "#ffffff", padding: 20, borderRadius: 12, border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "var(--ip-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--ip-line)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0f172a" }}>Billing & Invoices</h4>
-                <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>
+                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>Billing & Invoices</h4>
+                <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 4 }}>
  ACCOUNT IN GOOD STANDING
                 </span>
               </div>
-              <div style={{ fontSize: 13, color: "#475569", marginBottom: 6 }}>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)", marginBottom: 6 }}>
  Active Invoice: <strong>INV-90214 (₹1,02,500.00)</strong>
               </div>
-              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: "var(--ip-muted)", marginBottom: 12 }}>
  GSTIN: <strong>29AAAAA0000A1Z5</strong> &bull; CGST/SGST Included
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "3px 8px", borderRadius: 4 }}>
  PAID &bull; RECEIPT GENERATED
               </span>
             </div>
 
-            <div style={{ background: "#ffffff", padding: 20, borderRadius: 12, border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "var(--ip-surface)", padding: 20, borderRadius: 12, border: "1px solid var(--ip-line)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0f172a" }}>Support SLA Compliance</h4>
-                <span style={{ fontSize: 11, fontWeight: 700, background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>
+                <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>Support SLA Compliance</h4>
+                <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 4 }}>
  98.4% ON TARGET
                 </span>
               </div>
-              <div style={{ fontSize: 13, color: "#475569", marginBottom: 8 }}>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)", marginBottom: 8 }}>
  Priority Response Windows:
               </div>
-              <div style={{ fontSize: 12, color: "#64748b", lineHeight: 1.6 }}>
+              <div style={{ fontSize: 12, color: "var(--ip-muted)", lineHeight: 1.6 }}>
  &bull; Urgent: <strong>4 Hours</strong><br />
  &bull; High: <strong>12 Hours</strong><br />
  &bull; Medium / Low: <strong>24-48 Hours</strong>
@@ -663,15 +663,15 @@ export default function PortalsPage() {
 
  {/* Tab 2: Partner Portal */}
  {activePortalTab === "partner" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 28 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "#0f172a" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 28 }}>
+          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "var(--ip-ink)" }}>
  Partner Deal Registration & Revenue Share Hub
           </h3>
-          <p style={{ fontSize: 14, color: "#64748b", marginBottom: 20 }}>
+          <p style={{ fontSize: 14, color: "var(--ip-muted)", marginBottom: 20 }}>
  Allow authorized channel partners to register prospective deals, prevent territory conflicts, and claim 20% recurring revenue share.
           </p>
-          <div style={{ padding: 24, background: "#f8fafc", borderRadius: 12, border: "1px dashed #cbd5e1", textAlign: "center" }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#0f172a", marginBottom: 6 }}>
+          <div style={{ padding: 24, background: "var(--ip-paper)", borderRadius: 12, border: "1px dashed var(--ip-line-strong)", textAlign: "center" }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Partner Registration Portal Active
             </div>
             <code style={{ fontSize: 13, background: "#e2e8f0", padding: "4px 8px", borderRadius: 4 }}>
@@ -683,11 +683,11 @@ export default function PortalsPage() {
 
  {/* Tab 3: Vendor Portal */}
  {activePortalTab === "vendor" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 28 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "#0f172a" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 28 }}>
+          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "var(--ip-ink)" }}>
  Vendor & Supplier Compliance Hub
           </h3>
-          <p style={{ fontSize: 14, color: "#64748b", marginBottom: 20 }}>
+          <p style={{ fontSize: 14, color: "var(--ip-muted)", marginBottom: 20 }}>
  Submit MSME declarations, upload GST compliance returns, review procurement purchase requests, and monitor payment approvals.
           </p>
         </div>
@@ -696,20 +696,20 @@ export default function PortalsPage() {
  {/* Submit Support Ticket Modal */}
  {showSubmitModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, width: "100%", maxWidth: 540, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, width: "100%", maxWidth: 540, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
             <div style={{ padding: "20px 24px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0f172a" }}>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>
  Open Traditional Support Ticket
                 </h3>
-                <p style={{ margin: "2px 0 0 0", fontSize: 12.5, color: "#64748b" }}>
+                <p style={{ margin: "2px 0 0 0", fontSize: 12.5, color: "var(--ip-muted)" }}>
  Dispatches acknowledgment email with SLA window & tracking token.
                 </p>
               </div>
               <button
  type="button"
  onClick={() => setShowSubmitModal(false)}
- style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  ✕
               </button>
@@ -718,7 +718,7 @@ export default function PortalsPage() {
             <form onSubmit={handlePublicSubmit} style={{ padding: 24 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Your Name *
                   </label>
                   <input
@@ -727,11 +727,11 @@ export default function PortalsPage() {
  value={contactName}
  onChange={(e) => setContactName(e.target.value)}
  placeholder="e.g., Rajesh Sharma"
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Work Email * (For Receipt & Updates)
                   </label>
                   <input
@@ -740,14 +740,14 @@ export default function PortalsPage() {
  value={contactEmail}
  onChange={(e) => setContactEmail(e.target.value)}
  placeholder="rajesh@enterprise.com"
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Contact Phone (Optional)
                   </label>
                   <input
@@ -755,17 +755,17 @@ export default function PortalsPage() {
  value={contactPhone}
  onChange={(e) => setContactPhone(e.target.value)}
  placeholder="+91 98765 43210"
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Affected Product / Module
                   </label>
                   <select
  value={productAffected}
  onChange={(e) => setProductAffected(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                     <option value="Sarvam Voice Calling">Sarvam Indic Voice Agents</option>
                     <option value="Omnichannel WhatsApp">WhatsApp Campaigns & OmniFlow</option>
@@ -779,13 +779,13 @@ export default function PortalsPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Category
                   </label>
                   <select
  value={category}
  onChange={(e) => setCategory(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                     <option value="technical">Technical Support</option>
                     <option value="billing">Billing & Invoicing</option>
@@ -795,13 +795,13 @@ export default function PortalsPage() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Priority & SLA Window
                   </label>
                   <select
  value={priority}
  onChange={(e) => setPriority(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                     <option value="low">Low (48h Resolution SLA)</option>
                     <option value="medium">Medium (24h Resolution SLA)</option>
@@ -812,7 +812,7 @@ export default function PortalsPage() {
               </div>
 
               <div style={{ marginBottom: 14 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Subject *
                 </label>
                 <input
@@ -821,12 +821,12 @@ export default function PortalsPage() {
  value={subject}
  onChange={(e) => setSubject(e.target.value)}
  placeholder="e.g., Sarvam Voice Streaming Latency on Marathi Outbound"
- style={{ width: "100%", padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                 />
               </div>
 
               <div style={{ marginBottom: 20 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>
  Detailed Problem Description *
                 </label>
                 <textarea
@@ -835,7 +835,7 @@ export default function PortalsPage() {
  value={description}
  onChange={(e) => setDescription(e.target.value)}
  placeholder="Provide complete steps to reproduce, error codes, webhook URLs, or timestamps..."
- style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                 />
               </div>
 
@@ -845,10 +845,10 @@ export default function PortalsPage() {
  onClick={() => setShowSubmitModal(false)}
  style={{
  padding: "9px 16px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
- background: "#ffffff",
- color: "#475569",
+ background: "var(--ip-surface)",
+ color: "var(--ip-muted)",
  fontWeight: 500,
  cursor: "pointer",
  }}
@@ -862,8 +862,8 @@ export default function PortalsPage() {
  padding: "9px 20px",
  border: "none",
  borderRadius: 6,
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  fontWeight: 700,
  fontSize: 13.5,
  cursor: "pointer",

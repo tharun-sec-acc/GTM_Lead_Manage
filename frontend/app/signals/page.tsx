@@ -157,7 +157,7 @@ function RecordSignalForm({ onRecorded }: { onRecorded: () => void }) {
  };
 
  return (
-   <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20, marginBottom: 22 }}>
+   <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20, marginBottom: 22 }}>
      <label>Find an account
        <input value={search} onChange={(event) => { setSearch(event.target.value); setAccountId(""); setAccounts([]); }} type="search" placeholder="Company name or domain" />
      </label>
@@ -458,13 +458,13 @@ export default function SignalRadarPage() {
  case "leadership_change":
  return { label: "Executive Leadership Change", bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe", icon: "" };
  case "rfq_filing":
- return { label: "Tender / RFQ Procurement Filing", bg: "#f0fdf4", text: "#15803d", border: "#bbf7d0", icon: "" };
+ return { label: "Tender / RFQ Procurement Filing", bg: "#f0fdf4", text: "#15803d", border: "var(--ip-success-soft)", icon: "" };
  case "competitor_renewal":
  return { label: "Competitor Renewal Window", bg: "#fefce8", text: "#a16207", border: "#fef08a", icon: "" };
  case "competitor_review":
  return { label: "Incumbent Negative Review Spike", bg: "#fff1f2", text: "#be123c", border: "#fecdd3", icon: "" };
  default:
- return { label: "Market Signal", bg: "#f8fafc", text: "#475569", border: "#e2e8f0", icon: "" };
+ return { label: "Market Signal", bg: "#f8fafc", text: "#475569", border: "var(--ip-line)", icon: "" };
  }
  };
 
@@ -496,7 +496,7 @@ export default function SignalRadarPage() {
  icon: "",
  badge: "Corporate Governance & SLAs",
  desc: "Formal C-suite governance, corporate SLAs, vendor compliance, and institutional procurement framing.",
- color: "#1e293b",
+ color: "var(--ip-ink)",
  accent: "#3b82f6",
  },
  {
@@ -561,7 +561,7 @@ export default function SignalRadarPage() {
         <div style={{ position: "absolute", right: 28, top: "50%", transform: "translateY(-50%)", width: 150, height: 150, pointerEvents: "none", opacity: 0.25 }}>
           <div style={{ width: "100%", height: "100%", borderRadius: "50%", border: "2px solid #818cf8", position: "relative" }}>
             <div style={{ position: "absolute", inset: 22, borderRadius: "50%", border: "1px dashed #a5b4fc" }} />
-            <div style={{ position: "absolute", inset: 48, borderRadius: "50%", border: "1px solid #c7d2fe" }} />
+            <div style={{ position: "absolute", inset: 48, borderRadius: "50%", border: "1px solid var(--ip-line-strong)" }} />
             <div style={{ position: "absolute", top: "50%", left: "50%", width: 9, height: 9, borderRadius: "50%", background: "#10b981", transform: "translate(-50%, -50%)" }} />
             <div
               style={{
@@ -639,9 +639,9 @@ export default function SignalRadarPage() {
  {actionNotice && (
         <div role="status"
  style={{
- background: "#ecfdf5",
- border: "1px solid #a7f3d0",
- color: "#065f46",
+ background: "var(--ip-success-soft)",
+ border: "1px solid var(--ip-success-soft)",
+ color: "var(--ip-success)",
  padding: "14px 18px",
  borderRadius: 10,
  marginBottom: 22,
@@ -658,7 +658,7 @@ export default function SignalRadarPage() {
  )}
 
  {/* Main Mode Tabs */}
-      <div style={{ display: "flex", gap: 12, marginBottom: 22, flexWrap: "wrap", borderBottom: "1px solid #e2e8f0", paddingBottom: 14 }}>
+      <div style={{ display: "flex", gap: 12, marginBottom: 22, flexWrap: "wrap", borderBottom: "1px solid var(--ip-line)", paddingBottom: 14 }}>
         <button
  type="button"
  onClick={() => setViewTab("gstin")}
@@ -718,7 +718,7 @@ export default function SignalRadarPage() {
  VIEW 1: REAL-TIME GSTIN RADAR (PRIMARY)
  ========================================================= */}
  {viewTab === "gstin" && gstinFeed !== "simulation" && (
-        <div role="status" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
+        <div role="status" style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
           {gstinFeed === "loading" ? "Checking registry availability…" : gstinFeed === "error" ? "Could not check registry availability. Try again in a moment." : "Live business registry data is not connected."}
         </div>
  )}
@@ -730,8 +730,8 @@ export default function SignalRadarPage() {
  {/* Autonomous Status & Controls Ribbon */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: "22px 26px",
  boxShadow: "0 2px 10px rgba(15, 23, 42, 0.04)",
@@ -759,7 +759,7 @@ export default function SignalRadarPage() {
                 </div>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: "#0f172a" }}>
+                    <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: "var(--ip-ink)" }}>
  Sample registrations and outreach
                     </h3>
                     <span
@@ -777,7 +777,7 @@ export default function SignalRadarPage() {
  {radarConfig?.is_auto_reach_enabled ? "Batch simulation" : "Manual simulation"}
                     </span>
                   </div>
-                  <p style={{ margin: "2px 0 0 0", fontSize: 13, color: "#64748b" }}>
+                  <p style={{ margin: "2px 0 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  {radarConfig?.is_auto_reach_enabled
  ? "A sample scan can create development leads and record simulated outreach."
  : "Review sample registrations and try the outreach preview."}
@@ -815,7 +815,7 @@ export default function SignalRadarPage() {
 
  {/* Tone Selector Ribbon */}
             <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.05em" }}>
  Active Outreach Persona &amp; Voice Tone (Applied to Scripts, Calls &amp; WhatsApp):
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
@@ -851,7 +851,7 @@ export default function SignalRadarPage() {
                       <span style={{ fontSize: 11, fontWeight: 650, color: t.accent }}>
  {t.badge}
                       </span>
-                      <p style={{ margin: 0, fontSize: 11.5, color: "#64748b", lineHeight: 1.4 }}>
+                      <p style={{ margin: 0, fontSize: 11.5, color: "var(--ip-muted)", lineHeight: 1.4 }}>
  {t.desc}
                       </p>
                     </button>
@@ -865,7 +865,7 @@ export default function SignalRadarPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
  {/* State / Corridor Filter */}
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <label htmlFor="stateFilter" style={{ fontSize: 12.5, fontWeight: 700, color: "#64748b" }}>
+                  <label htmlFor="stateFilter" style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ip-muted)" }}>
  Industrial Corridor:
                   </label>
                   <select
@@ -875,11 +875,11 @@ export default function SignalRadarPage() {
  style={{
  padding: "6px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
  fontSize: 13,
  fontWeight: 600,
- color: "#1e293b",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  }}
  >
@@ -896,7 +896,7 @@ export default function SignalRadarPage() {
 
  {/* Tenant Product Selector */}
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <label htmlFor="prodFilter" style={{ fontSize: 12.5, fontWeight: 700, color: "#64748b" }}>
+                  <label htmlFor="prodFilter" style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ip-muted)" }}>
  Target Product Pitch:
                   </label>
                   <select
@@ -906,11 +906,11 @@ export default function SignalRadarPage() {
  style={{
  padding: "6px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
  fontSize: 13,
  fontWeight: 600,
- color: "#1e293b",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  }}
  >
@@ -924,7 +924,7 @@ export default function SignalRadarPage() {
                 </div>
               </div>
 
-              <div style={{ fontSize: 12.5, color: "#64748b", fontWeight: 600 }}>
+              <div style={{ fontSize: 12.5, color: "var(--ip-muted)", fontWeight: 600 }}>
  Showing <strong>{gstinRegistrations.length}</strong> active registrations
               </div>
             </div>
@@ -932,12 +932,12 @@ export default function SignalRadarPage() {
 
  {/* Registrations Cards Grid */}
  {loading ? (
-            <div style={{ textAlign: "center", padding: "80px 20px", color: "#94a3b8" }}>
+            <div style={{ textAlign: "center", padding: "80px 20px", color: "var(--ip-faint)" }}>
               <div style={{ marginBottom: 8 }}><UiIcon name="globe" size={26} /></div>
  Connecting to Indian GSTN &amp; MCA21 registry pipeline...
             </div>
  ) : gstinRegistrations.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "60px 20px", background: "#ffffff", borderRadius: 14, border: "1px solid #e2e8f0", color: "#64748b" }}>
+            <div style={{ textAlign: "center", padding: "60px 20px", background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--ip-line)", color: "var(--ip-muted)" }}>
  No GST registrations found matching the specified filters. Try selecting Pan-India or click &quot;Scan GSTIN Registry Now&quot;.
             </div>
  ) : (
@@ -951,8 +951,8 @@ export default function SignalRadarPage() {
                   <div
  key={reg.gstin}
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: 22,
  boxShadow: "0 2px 10px rgba(15, 23, 42, 0.04)",
@@ -983,12 +983,12 @@ export default function SignalRadarPage() {
                               </span>
  )}
  {selectedTone === "promotional" && (
-                              <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, background: "#fef3c7", color: "#b45309", border: "1px solid #fde68a" }}>
+                              <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, background: "var(--ip-warning-soft)", color: "#b45309", border: "1px solid var(--ip-warning-soft)" }}>
  60-Day Subsidy Package
                               </span>
  )}
  {selectedTone === "executive" && (
-                              <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe" }}>
+                              <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 700, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid #bfdbfe" }}>
  Executive Briefing SLA
                               </span>
  )}
@@ -998,11 +998,11 @@ export default function SignalRadarPage() {
                               </span>
  )}
                           </div>
-                          <h4 style={{ margin: "0 0 2px 0", fontSize: 17, fontWeight: 800, color: "#0f172a", lineHeight: 1.3 }}>
+                          <h4 style={{ margin: "0 0 2px 0", fontSize: 17, fontWeight: 800, color: "var(--ip-ink)", lineHeight: 1.3 }}>
  {reg.legal_name}
                           </h4>
  {reg.trade_name && reg.trade_name !== reg.legal_name && (
-                            <span style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>
+                            <span style={{ fontSize: 12, color: "var(--ip-muted)", fontWeight: 600 }}>
  Trade Name: <em>{reg.trade_name}</em>
                             </span>
  )}
@@ -1027,11 +1027,11 @@ export default function SignalRadarPage() {
                       </div>
 
  {/* GSTIN & Details Box */}
-                      <div style={{ background: "#f8fafc", borderRadius: 10, padding: "12px 14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5 }}>
+                      <div style={{ background: "var(--ip-paper)", borderRadius: 10, padding: "12px 14px", border: "1px solid var(--ip-line)", display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ color: "#64748b" }}>GSTIN:</span>
+                          <span style={{ color: "var(--ip-muted)" }}>GSTIN:</span>
                           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <code style={{ fontFamily: "monospace", fontWeight: 800, color: "#0f172a", fontSize: 12 }}>
+                            <code style={{ fontFamily: "monospace", fontWeight: 800, color: "var(--ip-ink)", fontSize: 12 }}>
  {reg.gstin}
                             </code>
                             <button
@@ -1046,27 +1046,27 @@ export default function SignalRadarPage() {
                         </div>
 
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
-                          <span style={{ color: "#64748b" }}>Corridor &amp; State:</span>
-                          <strong style={{ color: "#334155" }}>
+                          <span style={{ color: "var(--ip-muted)" }}>Corridor &amp; State:</span>
+                          <strong style={{ color: "var(--ip-ink)" }}>
  {reg.industrial_cluster || `${reg.state} (State ${reg.state_code})`}
                           </strong>
                         </div>
 
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
-                          <span style={{ color: "#64748b" }}>Director / Signatory:</span>
-                          <strong style={{ color: "#0f172a" }}>{reg.contact_person || "Director"}</strong>
+                          <span style={{ color: "var(--ip-muted)" }}>Director / Signatory:</span>
+                          <strong style={{ color: "var(--ip-ink)" }}>{reg.contact_person || "Director"}</strong>
                         </div>
 
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
-                          <span style={{ color: "#64748b" }}>Direct Phone:</span>
-                          <span style={{ color: "#4f46e5", fontWeight: 700, fontFamily: "monospace" }}>
+                          <span style={{ color: "var(--ip-muted)" }}>Direct Phone:</span>
+                          <span style={{ color: "var(--ip-primary)", fontWeight: 700, fontFamily: "monospace" }}>
  {reg.phone || "—"}
                           </span>
                         </div>
 
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
-                          <span style={{ color: "#64748b" }}>Registered Date:</span>
-                          <span style={{ color: "#64748b" }}>{reg.registration_date}</span>
+                          <span style={{ color: "var(--ip-muted)" }}>Registered Date:</span>
+                          <span style={{ color: "var(--ip-muted)" }}>{reg.registration_date}</span>
                         </div>
                       </div>
 
@@ -1075,7 +1075,7 @@ export default function SignalRadarPage() {
  style={{
  marginTop: 12,
  padding: "10px 14px",
- background: "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)",
+ background: "linear-gradient(135deg, var(--ip-primary-soft) 0%, #ede9fe 100%)",
  border: "1px solid #ddd6fe",
  borderRadius: 8,
  display: "flex",
@@ -1098,7 +1098,7 @@ export default function SignalRadarPage() {
  style={{
  padding: "6px 12px",
  borderRadius: 6,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: "1px solid #c4b5fd",
  color: "#6d28d9",
  fontSize: 11.5,
@@ -1117,10 +1117,10 @@ export default function SignalRadarPage() {
  {/* Dispatch Actions Toolbar */}
                     <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: 14 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>
  Instant Multi-Tone Outreach
                         </span>
-                        <span style={{ fontSize: 11, color: "#4f46e5", fontWeight: 700 }}>
+                        <span style={{ fontSize: 11, color: "var(--ip-primary)", fontWeight: 700 }}>
  Tone: {selectedTone.toUpperCase()}
                         </span>
                       </div>
@@ -1134,8 +1134,8 @@ export default function SignalRadarPage() {
  padding: "8px 10px",
  borderRadius: 8,
  border: "none",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  fontSize: 12,
  fontWeight: 700,
  cursor: isActioning ? "not-allowed" : "pointer",
@@ -1179,9 +1179,9 @@ export default function SignalRadarPage() {
  style={{
  padding: "8px 10px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#334155",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  fontSize: 12,
  fontWeight: 700,
  cursor: isActioning ? "not-allowed" : "pointer",
@@ -1245,30 +1245,30 @@ export default function SignalRadarPage() {
           }} /> }
  {/* KPI Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 24 }}>
-            <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Recorded signals</small>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{stats ? stats.total_signals : "—"}</div>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Recorded signals</small>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>{stats ? stats.total_signals : "—"}</div>
               <span style={{ fontSize: 12, color: "#059669", fontWeight: 600 }}>In this workspace</span>
             </div>
-            <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>New Unaddressed Triggers</small>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>New Unaddressed Triggers</small>
               <div style={{ fontSize: 24, fontWeight: 800, color: "#e11d48", marginTop: 4 }}>{stats ? stats.new_signals : "—"}</div>
-              <span style={{ fontSize: 12, color: "#64748b" }}>Requiring rep action</span>
+              <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>Requiring rep action</span>
             </div>
-            <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Follow-ups created</small>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>{stats ? stats.followup_tasks : "—"}</div>
-              <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600 }}>Added to CRM tasks</span>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Follow-ups created</small>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-primary)", marginTop: 4 }}>{stats ? stats.followup_tasks : "—"}</div>
+              <span style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 600 }}>Added to CRM tasks</span>
             </div>
-            <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-              <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Leadership &amp; Filings</small>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{stats ? stats.leadership_triggers + stats.filing_triggers : "—"}</div>
-              <span style={{ fontSize: 12, color: "#64748b" }}>Recorded updates</span>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+              <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Leadership &amp; Filings</small>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>{stats ? stats.leadership_triggers + stats.filing_triggers : "—"}</div>
+              <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>Recorded updates</span>
             </div>
           </div>
 
  {/* Filter Tabs */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 20, borderBottom: "1px solid #eae6df", paddingBottom: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 20, borderBottom: "1px solid var(--ip-line)", paddingBottom: 10, flexWrap: "wrap" }}>
  {[
  { id: "all", label: "All Triggers" },
  { id: "leadership", label: "Leadership Moves" },
@@ -1299,7 +1299,7 @@ export default function SignalRadarPage() {
 
  {/* Triggers Stream */}
  {loading ? (
-            <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8" }}>
+            <div style={{ textAlign: "center", padding: "60px 20px", color: "var(--ip-faint)" }}>
  Loading account signals…
             </div>
  ) : signalError ? (
@@ -1307,7 +1307,7 @@ export default function SignalRadarPage() {
               Could not load account signals. Try again in a moment.
             </div>
  ) : filteredSignals.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "60px 20px", background: "#ffffff", borderRadius: 12, border: "1px solid #eae6df", color: "#64748b" }}>
+            <div style={{ textAlign: "center", padding: "60px 20px", background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--ip-line)", color: "var(--ip-muted)" }}>
  No signals match this filter.
             </div>
  ) : (
@@ -1320,8 +1320,8 @@ export default function SignalRadarPage() {
                   <div
  key={sig.id}
  style={{
- background: "#ffffff",
- border: "1px solid #eae6df",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 12,
  padding: "18px 22px",
  display: "flex",
@@ -1348,31 +1348,31 @@ export default function SignalRadarPage() {
  >
                           <span>{badge.icon}</span> {badge.label}
                         </span>
-                        <strong style={{ fontSize: 15, color: "#0f172a" }}>{sig.company_name}</strong>
-                        <span style={{ fontSize: 11.5, color: "#059669", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
+                        <strong style={{ fontSize: 15, color: "var(--ip-ink)" }}>{sig.company_name}</strong>
+                        <span style={{ fontSize: 11.5, color: "#059669", background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
  {sourceUrl ? "Source linked" : "No source link"}
                         </span>
  {sig.status === "resurrected" && (
-                          <span style={{ fontSize: 11.5, color: "#4f46e5", background: "#eef2ff", border: "1px solid #c7d2fe", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
+                          <span style={{ fontSize: 11.5, color: "var(--ip-primary)", background: "var(--ip-primary-soft)", border: "1px solid var(--ip-line-strong)", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
  Previously reviewed
                           </span>
  )}
                       </div>
-                      <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                      <span style={{ fontSize: 12, color: "var(--ip-faint)" }}>
  Detected {new Date(sig.detected_at).toLocaleDateString()}
                       </span>
                     </div>
 
                     <div>
-                      <h3 style={{ margin: "0 0 6px 0", fontSize: 16.5, fontWeight: 700, color: "#0f172a" }}>{sig.title}</h3>
-                      <p style={{ margin: 0, color: "#475569", fontSize: 14, lineHeight: 1.6 }}>{sig.description}</p>
+                      <h3 style={{ margin: "0 0 6px 0", fontSize: 16.5, fontWeight: 700, color: "var(--ip-ink)" }}>{sig.title}</h3>
+                      <p style={{ margin: 0, color: "var(--ip-muted)", fontSize: 14, lineHeight: 1.6 }}>{sig.description}</p>
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, borderTop: "1px solid #f1f5f9", paddingTop: 12 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#64748b" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--ip-muted)" }}>
                         <span>Source:</span>
  {sourceUrl ? (
-                          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "underline" }}>
+                          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ip-primary)", fontWeight: 600, textDecoration: "underline" }}>
  {sig.publisher || "Open source"} <UiIcon name="arrowUpRight" size={12} />
                           </a>
  ) : (
@@ -1387,24 +1387,24 @@ export default function SignalRadarPage() {
  type="button"
  className="secondary"
  onClick={() => handleDismiss(sig.id)}
- style={{ padding: "7px 14px", borderRadius: 7, border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "7px 14px", borderRadius: 7, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-muted)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
  >
  Dismiss
                             </button>
                             <button
  type="button"
  onClick={() => handleAction(sig.id)}
- style={{ padding: "7px 16px", borderRadius: 7, border: "none", background: "#4f46e5", color: "#ffffff", fontSize: 12.5, fontWeight: 650, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+ style={{ padding: "7px 16px", borderRadius: 7, border: "none", background: "var(--ip-primary)", color: "var(--ip-on-primary)", fontSize: 12.5, fontWeight: 650, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
  >
  Create CRM follow-up
                             </button>
                           </>
  ) : followupId ? (
-                          <Link href={`/crm?task=${encodeURIComponent(followupId)}#open-tasks`} style={{ fontSize: 12.5, color: "#4f46e5", fontWeight: 650 }}>
+                          <Link href={`/crm?task=${encodeURIComponent(followupId)}#open-tasks`} style={{ fontSize: 12.5, color: "var(--ip-primary)", fontWeight: 650 }}>
                             Open CRM follow-up
                           </Link>
  ) : (
-                          <span style={{ fontSize: 12.5, color: "#475569", fontWeight: 650 }}>
+                          <span style={{ fontSize: 12.5, color: "var(--ip-muted)", fontWeight: 650 }}>
                             {sig.status === "dismissed" ? "Dismissed" : sig.status === "new" ? "Needs review" : "Previously reviewed"}
                           </span>
  )}
@@ -1437,7 +1437,7 @@ export default function SignalRadarPage() {
  >
           <div
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 18,
  width: "100%",
  maxWidth: 780,
@@ -1452,18 +1452,18 @@ export default function SignalRadarPage() {
             <div
  style={{
  padding: "20px 24px",
- borderBottom: "1px solid #e2e8f0",
+ borderBottom: "1px solid var(--ip-line)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  borderTopLeftRadius: 18,
  borderTopRightRadius: 18,
  }}
  >
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  Multi-Channel Outreach Script Preview
                   </h3>
                   <span
@@ -1472,15 +1472,15 @@ export default function SignalRadarPage() {
  borderRadius: 6,
  fontSize: 11,
  fontWeight: 800,
- background: "#e0e7ff",
- color: "#3730a3",
+ background: "var(--ip-primary-soft)",
+ color: "var(--ip-primary)",
  textTransform: "uppercase",
  }}
  >
  Tone: {selectedTone}
                   </span>
                 </div>
-                <p style={{ margin: "4px 0 0 0", fontSize: 13, color: "#64748b" }}>
+                <p style={{ margin: "4px 0 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Target: <strong>{currentPreviewTarget?.legal_name}</strong> · GSTIN: <code>{currentPreviewTarget?.gstin}</code>
                 </p>
               </div>
@@ -1493,7 +1493,7 @@ export default function SignalRadarPage() {
  border: "none",
  fontSize: 20,
  cursor: "pointer",
- color: "#64748b",
+ color: "var(--ip-muted)",
  padding: 4,
  }}
  >
@@ -1502,8 +1502,8 @@ export default function SignalRadarPage() {
             </div>
 
  {/* Quick Tone Switcher within Modal */}
-            <div style={{ padding: "14px 24px", background: "#f1f5f9", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>Switch Tone:</span>
+            <div style={{ padding: "14px 24px", background: "var(--ip-surface-2)", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)" }}>Switch Tone:</span>
  {tonesMeta.map((t) => (
                 <button
  key={t.id}
@@ -1531,7 +1531,7 @@ export default function SignalRadarPage() {
             </div>
 
  {/* Channel Tabs */}
-            <div style={{ display: "flex", borderBottom: "1px solid #e2e8f0", padding: "0 24px" }}>
+            <div style={{ display: "flex", borderBottom: "1px solid var(--ip-line)", padding: "0 24px" }}>
               <button
  type="button"
  onClick={() => setActivePreviewChannelTab("voice")}
@@ -1585,7 +1585,7 @@ export default function SignalRadarPage() {
  {/* Preview Body */}
             <div style={{ padding: "20px 24px", flex: 1, minHeight: 260 }}>
  {previewLoading ? (
-                <div style={{ textAlign: "center", padding: "40px 0", color: "#64748b" }}>
+                <div style={{ textAlign: "center", padding: "40px 0", color: "var(--ip-muted)" }}>
                   <div style={{ marginBottom: 8 }}><UiIcon name="spark" size={24} /></div>
  Generating personalized dynamic copy for {currentPreviewTarget?.legal_name}...
                 </div>
@@ -1596,7 +1596,7 @@ export default function SignalRadarPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: "#4f46e5", background: "#eef2ff", padding: "4px 10px", borderRadius: 6 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-primary)", background: "var(--ip-primary-soft)", padding: "4px 10px", borderRadius: 6 }}>
  Sarvam Indic Voice Agent (sarvam-2b)
                           </span>
                           <span style={{ fontSize: 12, fontWeight: 700, color: "#c2410c", background: "#ffedd5", padding: "4px 10px", borderRadius: 6 }}>
@@ -1604,8 +1604,8 @@ export default function SignalRadarPage() {
                           </span>
                         </div>
  {/* Audio Waveform Simulation */}
-                        <div style={{ display: "flex", alignItems: "center", gap: 4, background: "#f1f5f9", padding: "4px 10px", borderRadius: 20 }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>Synthetic Audio</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, background: "var(--ip-surface-2)", padding: "4px 10px", borderRadius: 20 }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)" }}>Synthetic Audio</span>
                           <div style={{ display: "flex", alignItems: "center", gap: 2, height: 14 }}>
                             <span style={{ width: 3, height: 8, background: "#4f46e5", borderRadius: 2 }} />
                             <span style={{ width: 3, height: 14, background: "#4f46e5", borderRadius: 2 }} />
@@ -1613,7 +1613,7 @@ export default function SignalRadarPage() {
                             <span style={{ width: 3, height: 6, background: "#4f46e5", borderRadius: 2 }} />
                             <span style={{ width: 3, height: 12, background: "#4f46e5", borderRadius: 2 }} />
                           </div>
-                          <span style={{ fontSize: 11, color: "#475569", fontFamily: "monospace" }}>~42s</span>
+                          <span style={{ fontSize: 11, color: "var(--ip-muted)", fontFamily: "monospace" }}>~42s</span>
                         </div>
                       </div>
 
@@ -1634,9 +1634,9 @@ export default function SignalRadarPage() {
  {previewData.voice_script}
                       </div>
 
-                      <div style={{ fontSize: 12, color: "#64748b", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ fontSize: 12, color: "var(--ip-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <span> Powered by Sarvam AI Indic Voice Engine. Real-time regional dialect synthesis and telephony streaming.</span>
-                        <span style={{ fontFamily: "monospace", color: "#4f46e5", fontWeight: 700 }}>To: {currentPreviewTarget?.phone || currentPreviewTarget?.contact_phone || "+91-XXXXXXXXXX"}</span>
+                        <span style={{ fontFamily: "monospace", color: "var(--ip-primary)", fontWeight: 700 }}>To: {currentPreviewTarget?.phone || currentPreviewTarget?.contact_phone || "+91-XXXXXXXXXX"}</span>
                       </div>
                     </div>
  )}
@@ -1645,10 +1645,10 @@ export default function SignalRadarPage() {
  {activePreviewChannelTab === "whatsapp" && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: "#166534", background: "#dcfce7", padding: "4px 10px", borderRadius: 6 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-success)", background: "var(--ip-success-soft)", padding: "4px 10px", borderRadius: 6 }}>
  Meta Cloud WhatsApp Interactive Template
                         </span>
-                        <span style={{ fontSize: 12, color: "#64748b", fontFamily: "monospace" }}>
+                        <span style={{ fontSize: 12, color: "var(--ip-muted)", fontFamily: "monospace" }}>
  Recipient: {currentPreviewTarget?.phone || currentPreviewTarget?.contact_phone || "+91-XXXXXXXXXX"}
                         </span>
                       </div>
@@ -1703,7 +1703,7 @@ export default function SignalRadarPage() {
                         <div style={{ padding: "18px 20px" }}>
                           <div
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 10,
  padding: "16px 18px",
  maxWidth: 540,
@@ -1773,34 +1773,34 @@ export default function SignalRadarPage() {
  {/* TAB 3: EMAIL */}
  {activePreviewChannelTab === "email" && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                      <div style={{ background: "#f8fafc", borderRadius: 10, padding: "12px 16px", border: "1px solid #e2e8f0", fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div style={{ background: "var(--ip-paper)", borderRadius: 10, padding: "12px 16px", border: "1px solid var(--ip-line)", fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
                         <div style={{ display: "flex", justifyContent: "space-between" }}>
                           <div>
-                            <strong style={{ color: "#475569" }}>From: </strong>
-                            <span style={{ color: "#0f172a", fontWeight: 600 }}>Enterprise &lt;enterprise@insightpilots.in&gt;</span>
+                            <strong style={{ color: "var(--ip-muted)" }}>From: </strong>
+                            <span style={{ color: "var(--ip-ink)", fontWeight: 600 }}>Enterprise &lt;enterprise@insightpilots.in&gt;</span>
                           </div>
-                          <span style={{ fontSize: 11, background: "#ecfdf5", color: "#065f46", padding: "2px 6px", borderRadius: 4, fontWeight: 700 }}>Sample email</span>
+                          <span style={{ fontSize: 11, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 6px", borderRadius: 4, fontWeight: 700 }}>Sample email</span>
                         </div>
                         <div>
-                          <strong style={{ color: "#475569" }}>To: </strong>
-                          <span style={{ fontFamily: "monospace", color: "#4f46e5" }}>
+                          <strong style={{ color: "var(--ip-muted)" }}>To: </strong>
+                          <span style={{ fontFamily: "monospace", color: "var(--ip-primary)" }}>
  {currentPreviewTarget?.contact_email || currentPreviewTarget?.email || "director@company.in"}
                           </span>
                         </div>
                         <div>
-                          <strong style={{ color: "#475569" }}>Subject: </strong>
-                          <span style={{ fontWeight: 800, color: "#0f172a" }}>{previewData.email_subject}</span>
+                          <strong style={{ color: "var(--ip-muted)" }}>Subject: </strong>
+                          <span style={{ fontWeight: 800, color: "var(--ip-ink)" }}>{previewData.email_subject}</span>
                         </div>
                       </div>
                       <div
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 10,
  padding: "18px 22px",
  fontSize: 13.5,
  lineHeight: 1.65,
- color: "#334155",
+ color: "var(--ip-ink)",
  whiteSpace: "pre-wrap",
  boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
  }}
@@ -1811,7 +1811,7 @@ export default function SignalRadarPage() {
  )}
                 </div>
  ) : (
-                <div style={{ textAlign: "center", padding: "40px 0", color: "#94a3b8" }}>
+                <div style={{ textAlign: "center", padding: "40px 0", color: "var(--ip-faint)" }}>
  Unable to load preview copy.
                 </div>
  )}
@@ -1821,18 +1821,18 @@ export default function SignalRadarPage() {
             <div
  style={{
  padding: "16px 24px",
- borderTop: "1px solid #e2e8f0",
+ borderTop: "1px solid var(--ip-line)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  borderBottomLeftRadius: 18,
  borderBottomRightRadius: 18,
  flexWrap: "wrap",
  gap: 12,
  }}
  >
-              <div style={{ fontSize: 12, color: "#64748b" }}>
+              <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  Ready to dispatch with <strong>{selectedTone.toUpperCase()}</strong> tone.
               </div>
 
@@ -1843,9 +1843,9 @@ export default function SignalRadarPage() {
  style={{
  padding: "8px 16px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#475569",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-muted)",
  fontSize: 13,
  fontWeight: 650,
  cursor: "pointer",
@@ -1864,8 +1864,8 @@ export default function SignalRadarPage() {
  padding: "8px 18px",
  borderRadius: 8,
  border: "none",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  fontSize: 13,
  fontWeight: 700,
  cursor: "pointer",
@@ -1902,7 +1902,7 @@ export default function SignalRadarPage() {
  >
           <div
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 18,
  width: "100%",
  maxWidth: 620,
@@ -1914,19 +1914,19 @@ export default function SignalRadarPage() {
             <div
  style={{
  padding: "20px 24px",
- borderBottom: "1px solid #e2e8f0",
+ borderBottom: "1px solid var(--ip-line)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
  }}
  >
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  Autonomous GSTIN Radar Auto-Reach Rules
               </h3>
               <button
  type="button"
  onClick={() => setConfigModalOpen(false)}
- style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  ✕
               </button>
@@ -1936,8 +1936,8 @@ export default function SignalRadarPage() {
  {/* Toggle Autonomous */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
-                  <strong style={{ fontSize: 14, color: "#0f172a" }}>Enable Autonomous Ingestion &amp; Dispatch</strong>
-                  <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
+                  <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>Enable Autonomous Ingestion &amp; Dispatch</strong>
+                  <p style={{ margin: 0, fontSize: 12, color: "var(--ip-muted)" }}>
  When enabled, entities crossing the ICP fit threshold are automatically converted to leads and reached.
                   </p>
                 </div>
@@ -1951,13 +1951,13 @@ export default function SignalRadarPage() {
 
  {/* Default Tone */}
               <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 6 }}>
  Default Autonomous Persona Tone:
                 </label>
                 <select
  value={radarConfig.default_tone}
  onChange={(e) => setRadarConfig({ ...radarConfig, default_tone: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
  >
                   <option value="executive"> Executive &amp; Authoritative</option>
                   <option value="consultative"> Warm &amp; Consultative</option>
@@ -1969,7 +1969,7 @@ export default function SignalRadarPage() {
 
  {/* Target Industrial State Corridors */}
               <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 6 }}>
  Surveillance Corridors &amp; States:
                 </label>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -2013,13 +2013,13 @@ export default function SignalRadarPage() {
 
  {/* Default Channel */}
               <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 6 }}>
  Default Dispatch Channel:
                 </label>
                 <select
  value={radarConfig.default_channel}
  onChange={(e) => setRadarConfig({ ...radarConfig, default_channel: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
  >
                   <option value="all"> All Channels (Sarvam Voice + WhatsApp + Email)</option>
                   <option value="sarvam_voice"> Sarvam AI Voice Calling Only</option>
@@ -2031,10 +2031,10 @@ export default function SignalRadarPage() {
  {/* Min Fit Score */}
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: "#334155" }}>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>
  Minimum ICP Match Threshold:
                   </label>
-                  <span style={{ fontWeight: 800, color: "#4f46e5", fontSize: 13 }}>{radarConfig.min_fit_score}%</span>
+                  <span style={{ fontWeight: 800, color: "var(--ip-primary)", fontSize: 13 }}>{radarConfig.min_fit_score}%</span>
                 </div>
                 <input
  type="range"
@@ -2050,11 +2050,11 @@ export default function SignalRadarPage() {
             <div
  style={{
  padding: "16px 24px",
- borderTop: "1px solid #e2e8f0",
+ borderTop: "1px solid var(--ip-line)",
  display: "flex",
  justifyContent: "flex-end",
  gap: 10,
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  borderBottomLeftRadius: 18,
  borderBottomRightRadius: 18,
  }}
@@ -2062,7 +2062,7 @@ export default function SignalRadarPage() {
               <button
  type="button"
  onClick={() => setConfigModalOpen(false)}
- style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
               </button>
@@ -2070,7 +2070,7 @@ export default function SignalRadarPage() {
  type="button"
  disabled={configSaving}
  onClick={handleSaveConfig}
- style={{ padding: "8px 18px", borderRadius: 8, border: "none", background: "#4f46e5", color: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 18px", borderRadius: 8, border: "none", background: "var(--ip-primary)", color: "var(--ip-on-primary)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  {configSaving ? "Saving..." : "Save Configuration"}
               </button>
@@ -2081,7 +2081,7 @@ export default function SignalRadarPage() {
 
       {/* Multi-Source 12-Signal Taxonomy & Configurable Alert Rules */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginTop: 24 }}>
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 18 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>12-Signal Intelligence Taxonomy</h3>
             <button
@@ -2090,18 +2090,18 @@ export default function SignalRadarPage() {
                 const res = await fetchWithAuth(`${getApiBase()}/signals/taxonomy`);
                 if (res.ok) setTaxonomy((await res.json()).signals || []);
               }}
-              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", cursor: "pointer" }}
             >
               Load
             </button>
           </div>
-          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 12.5, color: "#475569" }}>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 12.5, color: "var(--ip-muted)" }}>
             {taxonomy.map((t) => <li key={t.signal_type}><strong>{t.signal_type}</strong>: {t.opportunity}</li>)}
-            {taxonomy.length === 0 && <li style={{ color: "#94a3b8" }}>Click Load to inspect all 12 supported buying signals.</li>}
+            {taxonomy.length === 0 && <li style={{ color: "var(--ip-faint)" }}>Click Load to inspect all 12 supported buying signals.</li>}
           </ul>
         </div>
 
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 18 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Signal Alert Rules</h3>
             <button
@@ -2110,7 +2110,7 @@ export default function SignalRadarPage() {
                 const res = await fetchWithAuth(`${getApiBase()}/signals/alert-rules`);
                 if (res.ok) setAlertRules(await res.json());
               }}
-              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", cursor: "pointer" }}
             >
               Load
             </button>
@@ -2121,7 +2121,7 @@ export default function SignalRadarPage() {
               value={newRuleName}
               onChange={(e) => setNewRuleName(e.target.value)}
               placeholder="Alert rule name..."
-              style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+              style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
             />
             <button
               type="button"
@@ -2138,14 +2138,14 @@ export default function SignalRadarPage() {
                   setNewRuleName("");
                 }
               }}
-              style={{ padding: "6px 12px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+              style={{ padding: "6px 12px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
             >
               Add Rule
             </button>
           </div>
-          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "var(--ip-muted)" }}>
             {alertRules.map((r) => <li key={r.id}>{r.name} (min conf {r.min_confidence})</li>)}
-            {alertRules.length === 0 && <li style={{ color: "#94a3b8" }}>No alert rules configured yet.</li>}
+            {alertRules.length === 0 && <li style={{ color: "var(--ip-faint)" }}>No alert rules configured yet.</li>}
           </ul>
         </div>
       </div>

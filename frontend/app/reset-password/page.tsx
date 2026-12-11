@@ -67,23 +67,23 @@ function ResetPasswordForm() {
       <div style={{
  width: "100%",
  maxWidth: 440,
- background: "var(--card-bg, #ffffff)",
- border: "1px solid var(--border-color, #e2e8f0)",
+ background: "var(--card-bg, var(--ip-surface))",
+ border: "1px solid var(--border-color, var(--ip-line))",
  borderRadius: 16,
  padding: "36px 32px",
  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
  }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
  Set New Password
           </h1>
-          <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>
  Enter your new secure password below
           </p>
         </div>
 
  {error && (
-          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+          <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
  {error}
           </div>
  )}
@@ -91,12 +91,12 @@ function ResetPasswordForm() {
  {success ? (
           <div style={{ textAlign: "center", padding: "16px 0" }}>
             
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: "#166534", margin: "0 0 6px 0" }}>Password Updated!</h3>
-            <p style={{ fontSize: 13, color: "#475569" }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-success)", margin: "0 0 6px 0" }}>Password Updated!</h3>
+            <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>
  Your password has been reset successfully. Redirecting you to login...
             </p>
             <div style={{ marginTop: 16 }}>
-              <Link href="/login" style={{ fontSize: 13, color: "#4f46e5", fontWeight: 600 }}>
+              <Link href="/login" style={{ fontSize: 13, color: "var(--ip-primary)", fontWeight: 600 }}>
  Click here to sign in now
               </Link>
             </div>
@@ -104,7 +104,7 @@ function ResetPasswordForm() {
  ) : (
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  New Password
               </label>
               <input
@@ -116,17 +116,17 @@ function ResetPasswordForm() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Confirm New Password
               </label>
               <input
@@ -138,11 +138,11 @@ function ResetPasswordForm() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
               />
@@ -153,8 +153,8 @@ function ResetPasswordForm() {
  style={{
  width: "100%",
  padding: "11px 16px",
- background: isLoading ? "#94a3b8" : "#4f46e5",
- color: "#ffffff",
+ background: isLoading ? "var(--ip-muted)" : "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 14,
@@ -173,7 +173,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
  return (
-    <Suspense fallback={<div style={{ textAlign: "center", padding: 60, color: "#64748b" }}>Loading reset form...</div>}>
+    <Suspense fallback={<div style={{ textAlign: "center", padding: 60, color: "var(--ip-muted)" }}>Loading reset form...</div>}>
       <ResetPasswordForm />
     </Suspense>
  );

@@ -1,13 +1,13 @@
 """Scoped tenant developer API keys (module 24)
 
 Revision ID: 0044_developer_api_keys
-Revises: 0043_market_webhook_subscription_tenant_scope
+Revises: 0043
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "0044_developer_api_keys"
-down_revision = "0043_market_webhook_subscription_tenant_scope"
+down_revision = "0043"
 branch_labels = None
 depends_on = None
 

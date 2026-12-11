@@ -332,8 +332,8 @@ export default function PublicBookingPage({
   // Profile error / not found state
  if (profileError || !profile) {
  return (
-      <div style={{ maxWidth: 640, margin: "60px auto", padding: 32, background: "#fff", borderRadius: 12, border: "1px solid var(--border)", textAlign: "center" }}>
-        <h2 style={{ color: "var(--red)", marginTop: 0 }}>Booking Page Unavailable</h2>
+      <div style={{ maxWidth: 640, margin: "60px auto", padding: 32, background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--border)", textAlign: "center" }}>
+        <h2 style={{ color: "var(--ip-error)", marginTop: 0 }}>Booking Page Unavailable</h2>
         <p style={{ color: "var(--muted)" }}>{profileError || "This booking link does not exist or has been deactivated."}</p>
         <Link href="/" className="button-link secondary" style={{ marginTop: 16 }}>
  Return to DENSO Prospecting
@@ -345,26 +345,26 @@ export default function PublicBookingPage({
   // Success Confirmation Screen
  if (confirmedBooking) {
  return (
-      <div style={{ maxWidth: 680, margin: "40px auto", padding: 36, background: "#fff", borderRadius: 16, border: "1px solid #cbd5e1", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.05)" }}>
+      <div style={{ maxWidth: 680, margin: "40px auto", padding: 36, background: "var(--ip-surface)", borderRadius: 16, border: "1px solid var(--ip-line-strong)", boxShadow: "0 10px 25px -5px rgba(0,0,0,0.05)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-          <div style={{ width: 44, height: 44, borderRadius: "50%", background: "#ecfdf5", border: "2px solid #10b981", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669", fontSize: 22, fontWeight: "bold" }}>
+          <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--ip-success-soft)", border: "2px solid #10b981", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669", fontSize: 22, fontWeight: "bold" }}>
  ✓
           </div>
           <div>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--red)", letterSpacing: "1px", textTransform: "uppercase" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-error)", letterSpacing: "1px", textTransform: "uppercase" }}>
  {profile.company_name} · Confirmed
             </span>
-            <h1 style={{ margin: "2px 0 0", fontSize: 24, color: "#0f172a" }}>Meeting Confirmed</h1>
+            <h1 style={{ margin: "2px 0 0", fontSize: 24, color: "var(--ip-ink)" }}>Meeting Confirmed</h1>
           </div>
         </div>
 
-        <p style={{ color: "#475569", fontSize: 15, margin: "0 0 24px" }}>
+        <p style={{ color: "var(--ip-muted)", fontSize: 15, margin: "0 0 24px" }}>
  We have scheduled your appointment and dispatched a calendar invitation with the Google Meet link to{" "}
           <strong>{confirmedBooking.customer_email}</strong>.
         </p>
 
-        <div style={{ background: "#f8fafc", borderRadius: 12, padding: 20, border: "1px solid #e2e8f0", marginBottom: 24 }}>
-          <h3 style={{ margin: "0 0 12px", fontSize: 17, color: "#1e293b" }}>{confirmedBooking.meeting_title}</h3>
+        <div style={{ background: "var(--ip-paper)", borderRadius: 12, padding: 20, border: "1px solid var(--ip-line)", marginBottom: 24 }}>
+          <h3 style={{ margin: "0 0 12px", fontSize: 17, color: "var(--ip-ink)" }}>{confirmedBooking.meeting_title}</h3>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, fontSize: 14 }}>
             <div>
@@ -380,7 +380,7 @@ export default function PublicBookingPage({
           </div>
 
  {confirmedBooking.google_meet_uri && (
-            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid #e2e8f0" }}>
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--ip-line)" }}>
               <span style={{ fontSize: 12, color: "var(--muted)", display: "block", marginBottom: 6 }}>
  Video Conference
               </span>
@@ -438,16 +438,16 @@ export default function PublicBookingPage({
  {/* Brand Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
         <div>
-          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--red)", letterSpacing: "1.5px", textTransform: "uppercase" }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-error)", letterSpacing: "1.5px", textTransform: "uppercase" }}>
  {profile.company_name} Solutions
           </span>
-          <h1 style={{ margin: "2px 0 0", fontSize: 26, color: "#0f172a" }}>{profile.meeting_title}</h1>
+          <h1 style={{ margin: "2px 0 0", fontSize: 26, color: "var(--ip-ink)" }}>{profile.meeting_title}</h1>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span className="badge" style={{ background: "#f1f5f9", color: "#334155", border: "1px solid #cbd5e1" }}>
+          <span className="badge" style={{ background: "var(--ip-surface-2)", color: "var(--ip-ink)", border: "1px solid var(--ip-line-strong)" }}>
  <UiIcon name="timer" size={12} /> {selectedDuration === 60 ? "1 hour" : `${selectedDuration} mins`}
           </span>
-          <span className="badge" style={{ background: "#ecfdf5", color: "#059669", border: "1px solid #a7f3d0" }}>
+          <span className="badge" style={{ background: "var(--ip-success-soft)", color: "#059669", border: "1px solid var(--ip-success-soft)" }}>
  Google Meet
           </span>
         </div>
@@ -455,9 +455,9 @@ export default function PublicBookingPage({
 
       <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: 24, alignItems: "start" }}>
  {/* Left Column: Profile Card & Date Picker */}
-        <div style={{ background: "#fff", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
+        <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-            <div style={{ width: 44, height: 44, borderRadius: "50%", background: "#fee2e2", color: "var(--red)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", fontSize: 18 }}>
+            <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--ip-error-soft)", color: "var(--ip-error)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", fontSize: 18 }}>
  D
             </div>
             <div>
@@ -467,7 +467,7 @@ export default function PublicBookingPage({
           </div>
 
  {profile.description && (
-            <p style={{ fontSize: 13, color: "#475569", margin: "0 0 20px", lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: "0 0 20px", lineHeight: 1.5 }}>
  {profile.description}
             </p>
  )}
@@ -475,7 +475,7 @@ export default function PublicBookingPage({
           <hr style={{ border: 0, borderTop: "1px solid #f1f5f9", margin: "16px 0" }} />
 
  {/* Date Picker */}
-          <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+          <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Select Date
             <input
  type="date"
@@ -486,7 +486,7 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  }}
@@ -494,7 +494,7 @@ export default function PublicBookingPage({
           </label>
 
  {/* Timezone Selector */}
-          <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginTop: 14 }}>
+          <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginTop: 14 }}>
  Timezone
             <select
  value={timezone}
@@ -503,10 +503,10 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 13,
- background: "#fff",
+ background: "var(--ip-surface)",
  }}
  >
  {COMMON_TIMEZONES.map((tz) => (
@@ -519,13 +519,13 @@ export default function PublicBookingPage({
         </div>
 
  {/* Right Column: Time Slots & Reservation / Booking Form */}
-        <div style={{ background: "#fff", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
+        <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
  {/* Step 1: Slot Selection (if no active reservation) */}
  {!reservationToken ? (
             <div>
  {/* Meeting Length Selector */}
-              <div style={{ marginBottom: 16, padding: "12px 14px", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: 8 }}>
+              <div style={{ marginBottom: 16, padding: "12px 14px", background: "var(--ip-paper)", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: 8 }}>
  Meeting Length:
                 </span>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -546,7 +546,7 @@ export default function PublicBookingPage({
  fontWeight: 700,
  border: isSelected ? "2px solid var(--red)" : "1px solid #cbd5e1",
  background: isSelected ? "#fee2e2" : "#ffffff",
- color: isSelected ? "var(--red)" : "#334155",
+ color: isSelected ? "var(--ip-primary)" : "var(--ip-ink)",
  cursor: "pointer",
  transition: "all 0.15s ease",
  }}
@@ -559,7 +559,7 @@ export default function PublicBookingPage({
               </div>
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <h3 style={{ margin: 0, fontSize: 17, color: "#1e293b" }}>
+                <h3 style={{ margin: 0, fontSize: 17, color: "var(--ip-ink)" }}>
  Available Times for {selectedDate ? new Date(selectedDate).toLocaleDateString([], { month: "short", day: "numeric", weekday: "short" }) : "Selected Date"}
                 </h3>
                 <span style={{ fontSize: 12, color: "var(--muted)" }}>
@@ -582,7 +582,7 @@ export default function PublicBookingPage({
  )}
 
  {!loadingSlots && !slotsError && slots.length === 0 && (
-                <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--muted)", background: "#f8fafc", borderRadius: 10 }}>
+                <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--muted)", background: "var(--ip-paper)", borderRadius: 10 }}>
                   <p style={{ margin: 0, fontSize: 14 }}>No free slots available on this date.</p>
                   <small style={{ display: "block", marginTop: 4 }}>Try selecting another date on the left.</small>
                 </div>
@@ -603,8 +603,8 @@ export default function PublicBookingPage({
  fontWeight: 600,
  borderRadius: 8,
  border: isSelected ? "2px solid var(--red)" : "1px solid #cbd5e1",
- background: isSelected ? "var(--red-subtle)" : "#ffffff",
- color: isSelected ? "var(--red)" : "#1e293b",
+ background: isSelected ? "var(--ip-primary-soft)" : "var(--ip-surface)",
+ color: isSelected ? "var(--ip-primary)" : "var(--ip-ink)",
  cursor: "pointer",
  display: "flex",
  justifyContent: "center",
@@ -633,7 +633,7 @@ export default function PublicBookingPage({
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
- background: "#eff6ff",
+ background: "var(--ip-primary-soft)",
  border: "1px solid #bfdbfe",
  borderRadius: 10,
  padding: "10px 16px",
@@ -666,7 +666,7 @@ export default function PublicBookingPage({
 
               <form onSubmit={handleConfirmBooking}>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
  Full Name *
                     <input
  type="text"
@@ -678,13 +678,13 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  }}
                     />
                   </label>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
  Email Address *
                     <input
  type="email"
@@ -696,7 +696,7 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  }}
@@ -705,7 +705,7 @@ export default function PublicBookingPage({
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
  Company Name
                     <input
  type="text"
@@ -716,13 +716,13 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  }}
                     />
                   </label>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
  Phone Number
                     <input
  type="tel"
@@ -733,7 +733,7 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  }}
@@ -741,7 +741,7 @@ export default function PublicBookingPage({
                   </label>
                 </div>
 
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 20 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 20 }}>
  What would you like to discuss? (Optional)
                   <textarea
  rows={3}
@@ -752,7 +752,7 @@ export default function PublicBookingPage({
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  marginTop: 4,
  fontSize: 14,
  fontFamily: "inherit",

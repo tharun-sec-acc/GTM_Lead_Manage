@@ -252,7 +252,7 @@ def _generate_report_narratives(company_name: str, profile_arn: str | None,
     if not profile_arn or not facts_by_category:
         return "", {}
     instruction = (
-        "You are an executive research synthesis analyst for Solwer enterprise sales and GTM intelligence. "
+        "You are an executive research synthesis analyst for InsightPilots enterprise sales and GTM intelligence. "
         "Based ONLY on the provided verified company facts, generate an executive company brief. "
         "Return JSON with: "
         "- 'summary': A comprehensive 2-3 paragraph executive summary of the company, covering what they do, their industry presence, operational scale/infrastructure/fleet, key leadership, and strategic direction. "

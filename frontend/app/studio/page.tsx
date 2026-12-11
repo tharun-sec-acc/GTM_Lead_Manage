@@ -109,7 +109,7 @@ function NodeSettings({ node, nodes, update }: { node: BotNode; nodes: BotNode[]
        <>
          <label>Variable to check<input placeholder="Customer message if blank" value={node.data.field || ""} onChange={event => setField("field", event.target.value)} /></label>
          {branches.map((branch, index) => (
-           <fieldset key={index} style={{ border: "1px solid #cbd5e1", margin: "12px 0", borderRadius: 8 }}>
+           <fieldset key={index} style={{ border: "1px solid var(--ip-line-strong)", margin: "12px 0", borderRadius: 8 }}>
              <legend>Branch {index + 1}</legend>
              <label>Match
                <select value={branch.operator || "contains"} onChange={event => changeBranch(index, { operator: event.target.value })}>
@@ -199,9 +199,9 @@ function InboxReplyDraft({ botId }: { botId: string }) {
  }
 
  return (
-   <form onSubmit={addDraft} style={{ marginTop: 20, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+   <form onSubmit={addDraft} style={{ marginTop: 20, background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 14 }}>
      <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>Prepare an inbox reply</h3>
-     <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>Save the bot’s draft as an internal note for your team to review.</p>
+     <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)" }}>Save the bot’s draft as an internal note for your team to review.</p>
      <label>WhatsApp conversation
        <select required value={conversationId} onChange={event => setConversationId(event.target.value)}>
          <option value="">Choose a conversation</option>
@@ -326,7 +326,7 @@ function StudioContent() {
  setChatMessages([
  {
  sender: "bot",
- text: ` PulseFlow Bot [${bot.name}] is Active.\nType "${bot.trigger_keyword}" or tap a quick reply below to test the conversation!`,
+ text: `Previewing ${bot.name}.\nType "${bot.trigger_keyword}" or tap a quick reply below to test the conversation!`,
  time: "Just now",
  },
  ]);
@@ -688,28 +688,25 @@ function StudioContent() {
  alignItems: "center",
  flexWrap: "wrap",
  gap: 16,
- background: "linear-gradient(135deg, #090d16 0%, #151b2e 50%, #1e1b4b 100%)",
- color: "#ffffff",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
+ color: "var(--ip-ink)",
  padding: "22px 28px",
  borderRadius: 16,
  marginBottom: 24,
- boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.35)",
  }}
  >
         <div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
             <span style={{ fontSize: 18 }}><UiIcon name="bolt" size={16} /></span>
-            <span style={{ fontSize: 11, fontWeight: 800, color: "#38bdf8", letterSpacing: "0.06em", textTransform: "uppercase" }}>
- CONVERSATIONAL AI &amp; MARKETING AUTOMATION OS
-            </span>
-            <span style={{ background: "rgba(16, 185, 129, 0.2)", color: "#34d399", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 700 }}>
- PULSEFLOW STUDIO ONLINE
+            <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+ Templates &amp; automation
             </span>
           </div>
-          <h1 style={{ fontSize: 26, fontWeight: 800, color: "#ffffff", margin: "2px 0 6px 0", letterSpacing: "-0.02em" }}>
- OmniFlow Studio: Email Custom Builder, WhatsApp Meta Templates &amp; PulseFlow Bot OS
+          <h1 className="workspace-title" style={{ fontSize: 30, color: "var(--ip-ink)", margin: "2px 0 6px 0", letterSpacing: "-0.02em" }}>
+ OmniFlow Studio
           </h1>
-          <p style={{ color: "#94a3b8", fontSize: 13.5, margin: 0, lineHeight: 1.5 }}>
+          <p style={{ color: "var(--ip-muted)", fontSize: 13.5, margin: 0, lineHeight: 1.5 }}>
  Create email and WhatsApp templates, submit WhatsApp drafts to Meta, and preview bot conversations.
           </p>
         </div>
@@ -720,8 +717,8 @@ function StudioContent() {
  onClick={() => setShowAiModal(true)}
  style={{
  padding: "10px 18px",
- background: "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 13.5,
@@ -730,7 +727,7 @@ function StudioContent() {
  display: "inline-flex",
  alignItems: "center",
  gap: 8,
- boxShadow: "0 4px 14px rgba(99, 102, 241, 0.35)",
+ boxShadow: "var(--ip-shadow-sm)",
  }}
  >
             <span><UiIcon name="spark" size={16} /></span>
@@ -742,9 +739,9 @@ function StudioContent() {
  {notice && (
         <div
  style={{
- background: "#f0fdf4",
- border: "1px solid #bbf7d0",
- color: "#166534",
+ background: "var(--ip-success-soft)",
+ border: "1px solid var(--ip-success-soft)",
+ color: "var(--ip-success)",
  padding: "12px 18px",
  borderRadius: 8,
  marginBottom: 20,
@@ -756,12 +753,12 @@ function StudioContent() {
  }}
  >
           <span>{notice}</span>
-          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", fontSize: 16 }}>✕</button>
+          <button onClick={() => setNotice(null)} style={{ background: "none", border: "none", color: "var(--ip-success)", cursor: "pointer", fontSize: 16 }}>✕</button>
         </div>
  )}
 
  {/* 2. MODE NAVIGATION TABS */}
-      <div style={{ display: "flex", gap: 10, borderBottom: "2px solid #e2e8f0", marginBottom: 26, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 10, borderBottom: "2px solid var(--ip-line)", marginBottom: 26, flexWrap: "wrap" }}>
         <button
  type="button"
  onClick={() => setActiveTab("whatsapp")}
@@ -769,8 +766,8 @@ function StudioContent() {
  padding: "12px 22px",
  background: "none",
  border: "none",
- borderBottom: activeTab === "whatsapp" ? "3px solid #25d366" : "3px solid transparent",
- color: activeTab === "whatsapp" ? "#0f172a" : "#64748b",
+ borderBottom: activeTab === "whatsapp" ? "3px solid var(--ip-primary)" : "3px solid transparent",
+ color: activeTab === "whatsapp" ? "var(--ip-ink)" : "var(--ip-muted)",
  fontWeight: 700,
  fontSize: 14,
  cursor: "pointer",
@@ -781,7 +778,7 @@ function StudioContent() {
  >
           <span><UiIcon name="chat" size={16} /></span>
           <span>Meta WhatsApp Template Studio</span>
-          <span style={{ fontSize: 11, background: "#f1f5f9", padding: "2px 8px", borderRadius: 10, color: "#475569", fontWeight: 800 }}>
+          <span style={{ fontSize: 11, background: "var(--ip-surface-2)", padding: "2px 8px", borderRadius: 10, color: "var(--ip-muted)", fontWeight: 800 }}>
  {waTemplates.length}
           </span>
         </button>
@@ -793,8 +790,8 @@ function StudioContent() {
  padding: "12px 22px",
  background: "none",
  border: "none",
- borderBottom: activeTab === "email" ? "3px solid #4f46e5" : "3px solid transparent",
- color: activeTab === "email" ? "#0f172a" : "#64748b",
+ borderBottom: activeTab === "email" ? "3px solid var(--ip-primary)" : "3px solid transparent",
+ color: activeTab === "email" ? "var(--ip-ink)" : "var(--ip-muted)",
  fontWeight: 700,
  fontSize: 14,
  cursor: "pointer",
@@ -805,7 +802,7 @@ function StudioContent() {
  >
           <span><UiIcon name="mail" size={16} /></span>
           <span>Custom Drag &amp; Drop Email Designer</span>
-          <span style={{ fontSize: 11, background: "#f1f5f9", padding: "2px 8px", borderRadius: 10, color: "#475569", fontWeight: 800 }}>
+          <span style={{ fontSize: 11, background: "var(--ip-surface-2)", padding: "2px 8px", borderRadius: 10, color: "var(--ip-muted)", fontWeight: 800 }}>
  {emailTemplates.length}
           </span>
         </button>
@@ -817,8 +814,8 @@ function StudioContent() {
  padding: "12px 22px",
  background: "none",
  border: "none",
- borderBottom: activeTab === "bots" ? "3px solid #0284c7" : "3px solid transparent",
- color: activeTab === "bots" ? "#0f172a" : "#64748b",
+ borderBottom: activeTab === "bots" ? "3px solid var(--ip-primary)" : "3px solid transparent",
+ color: activeTab === "bots" ? "var(--ip-ink)" : "var(--ip-muted)",
  fontWeight: 700,
  fontSize: 14,
  cursor: "pointer",
@@ -829,8 +826,8 @@ function StudioContent() {
  >
           <span><UiIcon name="cpu" size={16} /></span>
           <span>PulseFlow Conversational Bot Builder</span>
-          <span style={{ fontSize: 11, background: "#e0f2fe", padding: "2px 8px", borderRadius: 10, color: "#0369a1", fontWeight: 800 }}>
- {bots.length} Active
+          <span style={{ fontSize: 11, background: "var(--ip-secondary-soft)", padding: "2px 8px", borderRadius: 10, color: "var(--ip-info)", fontWeight: 800 }}>
+ {bots.length}
           </span>
         </button>
 
@@ -841,8 +838,8 @@ function StudioContent() {
  padding: "12px 22px",
  background: "none",
  border: "none",
- borderBottom: activeTab === "broadcast" ? "3px solid #e11d48" : "3px solid transparent",
- color: activeTab === "broadcast" ? "#0f172a" : "#64748b",
+ borderBottom: activeTab === "broadcast" ? "3px solid var(--ip-primary)" : "3px solid transparent",
+ color: activeTab === "broadcast" ? "var(--ip-ink)" : "var(--ip-muted)",
  fontWeight: 700,
  fontSize: 14,
  cursor: "pointer",
@@ -862,9 +859,9 @@ function StudioContent() {
  {activeTab === "whatsapp" && (
         <div className={workspace.threeColumns}>
  {/* List of Templates */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <span style={{ fontWeight: 800, fontSize: 14, color: "#0f172a" }}>Official Templates ({waTemplates.length})</span>
+              <span style={{ fontWeight: 800, fontSize: 14, color: "var(--ip-ink)" }}>Official Templates ({waTemplates.length})</span>
               <button
  type="button"
  onClick={() => {
@@ -888,8 +885,8 @@ function StudioContent() {
  }}
  style={{
  padding: "5px 12px",
- background: "#25d366",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 6,
  fontSize: 12,
@@ -909,29 +906,29 @@ function StudioContent() {
  style={{
  padding: 12,
  borderRadius: 10,
- border: selectedWa?.id === t.id ? "2px solid #25d366" : "1px solid #e2e8f0",
- background: selectedWa?.id === t.id ? "#f0fdf4" : "#faf8f5",
+ border: selectedWa?.id === t.id ? "2px solid var(--ip-primary)" : "1px solid var(--ip-line)",
+ background: selectedWa?.id === t.id ? "var(--ip-success-soft)" : "var(--ip-paper)",
  cursor: "pointer",
  transition: "all 0.15s ease",
  }}
  >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-                    <span style={{ fontWeight: 700, fontSize: 13, color: "#0f172a" }}>{t.name}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: "var(--ip-ink)" }}>{t.name}</span>
                     <span
  style={{
  fontSize: 10,
  fontWeight: 800,
  padding: "2px 6px",
  borderRadius: 4,
- background: t.meta_status === "approved" ? "#dcfce7" : "#fef3c7",
- color: t.meta_status === "approved" ? "#166534" : "#92400e",
+ background: t.meta_status === "approved" ? "var(--ip-success-soft)" : "var(--ip-warning-soft)",
+ color: t.meta_status === "approved" ? "var(--ip-success)" : "var(--ip-warning)",
  textTransform: "uppercase",
  }}
  >
  {t.meta_status === "in_review" ? "In review" : t.meta_status.replaceAll("_", " ")}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11.5, color: "#64748b" }}>
+                  <div style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  {t.category} • {t.language}
                   </div>
                 </div>
@@ -941,13 +938,13 @@ function StudioContent() {
 
  {/* Editor Form */}
  {selectedWa && (
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  WhatsApp template editor
                   </h3>
-                  <span style={{ fontSize: 12.5, color: "#64748b" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>
  Draft a message and check its review status with Meta.
                   </span>
                 </div>
@@ -958,8 +955,8 @@ function StudioContent() {
  onClick={handleSaveWaTemplate}
  style={{
  padding: "8px 14px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 12.5,
@@ -978,7 +975,7 @@ function StudioContent() {
                   </button>}
                 </div>
               </div>
-              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 14, marginBottom: 20, fontSize: 13 }}>
+              <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 14, marginBottom: 20, fontSize: 13 }}>
                 <strong>{waLinked ? "Meta review status" : "Local draft"}</strong>
                 {waLinked ? (
                   <p style={{ marginBottom: 0 }}>
@@ -1006,7 +1003,7 @@ function StudioContent() {
               <fieldset disabled={waLinked || metaBusy} style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
               <div className={workspace.templateFields}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  Template Key (snake_case)
                   </label>
                   <input
@@ -1014,17 +1011,17 @@ function StudioContent() {
  value={selectedWa.name}
  disabled={!selectedWa.id.startsWith("draft_")}
  onChange={(e) => setSelectedWa({ ...selectedWa, name: e.target.value.toLowerCase().replace(/\s+/g, "_") })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  Meta Category
                   </label>
                   <select
  value={selectedWa.category}
  onChange={(e) => setSelectedWa({ ...selectedWa, category: e.target.value as any })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
  >
                     <option value="MARKETING">MARKETING (Offers, Catalogs, Product Announcements)</option>
                     <option value="UTILITY">UTILITY (Order Confirmations, SLA Updates, Account Invoices)</option>
@@ -1035,14 +1032,14 @@ function StudioContent() {
 
  {/* Header Configuration */}
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  Header Media Format (Optional)
                 </label>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12 }}>
                   <select
  value={selectedWa.header_type}
  onChange={(e) => setSelectedWa({ ...selectedWa, header_type: e.target.value as any })}
- style={{ padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
  >
                     <option value="NONE">None (Plain Body)</option>
                     <option value="TEXT">Text Heading</option>
@@ -1056,7 +1053,7 @@ function StudioContent() {
  placeholder="Header headline text or media asset URL..."
  value={selectedWa.header_content || ""}
  onChange={(e) => setSelectedWa({ ...selectedWa, header_content: e.target.value })}
- style={{ padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
                     />
  )}
                 </div>
@@ -1065,28 +1062,28 @@ function StudioContent() {
  {/* Body Text Area */}
               <div style={{ marginBottom: 16 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)" }}>
  Message Body (Supports liquid merge tags: &#123;&#123;1&#125;&#125;, &#123;&#123;2&#125;&#125;)
                   </label>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
  type="button"
  onClick={() => setSelectedWa({ ...selectedWa, body_text: selectedWa.body_text + " {{1}}" })}
- style={{ padding: "3px 8px", fontSize: 11, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
+ style={{ padding: "3px 8px", fontSize: 11, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
  >
  + &#123;&#123;1&#125;&#125; Name
                     </button>
                     <button
  type="button"
  onClick={() => setSelectedWa({ ...selectedWa, body_text: selectedWa.body_text + " {{2}}" })}
- style={{ padding: "3px 8px", fontSize: 11, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
+ style={{ padding: "3px 8px", fontSize: 11, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
  >
  + &#123;&#123;2&#125;&#125; Company
                     </button>
                     <button
  type="button"
  onClick={() => setSelectedWa({ ...selectedWa, body_text: selectedWa.body_text + " {{3}}" })}
- style={{ padding: "3px 8px", fontSize: 11, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
+ style={{ padding: "3px 8px", fontSize: 11, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}
  >
  + &#123;&#123;3&#125;&#125; Product / Amount
                     </button>
@@ -1096,27 +1093,27 @@ function StudioContent() {
  rows={6}
  value={selectedWa.body_text}
  onChange={(e) => setSelectedWa({ ...selectedWa, body_text: e.target.value })}
- style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13.5, color: "#0f172a", lineHeight: 1.5 }}
+ style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13.5, color: "var(--ip-ink)", lineHeight: 1.5 }}
                 />
               </div>
 
  {/* Footer text */}
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  Footer Text (Opt-out or company disclaimer)
                 </label>
                 <input
  type="text"
  value={selectedWa.footer_text || ""}
  onChange={(e) => setSelectedWa({ ...selectedWa, footer_text: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
  placeholder="e.g. Reply STOP to unsubscribe • InsightPilots"
                 />
               </div>
 
  {/* Interactive Buttons */}
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  Interactive Action Buttons (Up to 3 Quick Replies or Call-to-Actions)
                 </label>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1129,7 +1126,7 @@ function StudioContent() {
  updated[idx].type = e.target.value as WhatsAppButton["type"];
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
- style={{ width: 130, padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: 130, padding: "6px 8px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
  >
                         <option value="QUICK_REPLY">Quick Reply</option>
                         <option value="URL">Website URL</option>
@@ -1144,7 +1141,7 @@ function StudioContent() {
  updated[idx].text = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
- style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+ style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12.5 }}
                       />
  {b.type === "URL" && (
                         <input
@@ -1156,7 +1153,7 @@ function StudioContent() {
  updated[idx].url = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
- style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+ style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12.5 }}
                         />
  )}
  {b.type === "PHONE_NUMBER" && (
@@ -1169,7 +1166,7 @@ function StudioContent() {
  updated[idx].phone_number = e.target.value;
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
- style={{ width: 140, padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+ style={{ width: 140, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12.5 }}
                         />
  )}
                       <button
@@ -1178,7 +1175,7 @@ function StudioContent() {
  const updated = selectedWa.buttons.filter((_, i) => i !== idx);
  setSelectedWa({ ...selectedWa, buttons: updated });
  }}
- style={{ background: "#fee2e2", border: "1px solid #fecaca", color: "#991b1b", padding: "6px 10px", borderRadius: 6, cursor: "pointer" }}
+ style={{ background: "var(--ip-error-soft)", border: "1px solid var(--ip-error-soft)", color: "var(--ip-error)", padding: "6px 10px", borderRadius: 6, cursor: "pointer" }}
  >
  ✕
                       </button>
@@ -1193,7 +1190,7 @@ function StudioContent() {
  buttons: [...selectedWa.buttons, { type: "QUICK_REPLY", text: "Schedule 15m Demo" }],
  });
  }}
- style={{ padding: "8px 12px", background: "#f1f5f9", border: "1px dashed #cbd5e1", borderRadius: 6, fontSize: 12, fontWeight: 700, color: "#475569", cursor: "pointer" }}
+ style={{ padding: "8px 12px", background: "var(--ip-surface-2)", border: "1px dashed var(--ip-line-strong)", borderRadius: 6, fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", cursor: "pointer" }}
  >
  + Add Action Button
                     </button>
@@ -1667,15 +1664,15 @@ function StudioContent() {
  {activeTab === "bots" && selectedBot && (
         <div className={workspace.threeColumns}>
  {/* Bot Selector */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <span style={{ fontWeight: 800, fontSize: 14, color: "#0f172a" }}>
- Active Bots ({bots.length})
+              <span style={{ fontWeight: 800, fontSize: 14, color: "var(--ip-ink)" }}>
+ Bot flows ({bots.length})
               </span>
               <button
  type="button"
  onClick={() => setShowCreateBotModal(true)}
- style={{ padding: "4px 10px", background: "#0284c7", color: "#ffffff", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "4px 10px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
  >
  + Create Bot
               </button>
@@ -1683,42 +1680,47 @@ function StudioContent() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
  {bots.map((b) => (
-                <div
+                <button
+ type="button"
+ aria-pressed={selectedBot.id === b.id}
  key={b.id}
  onClick={() => {
  setSelectedBot(b);
  initBotChat(b);
  }}
  style={{
+ display: "block",
+ width: "100%",
+ textAlign: "start",
  padding: 12,
  borderRadius: 10,
- border: selectedBot.id === b.id ? "2px solid #0284c7" : "1px solid #e2e8f0",
- background: selectedBot.id === b.id ? "#f0f9ff" : "#faf8f5",
+ border: selectedBot.id === b.id ? "2px solid var(--ip-primary)" : "1px solid var(--ip-line)",
+ background: selectedBot.id === b.id ? "var(--ip-primary-soft)" : "var(--ip-paper)",
  cursor: "pointer",
  }}
  >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontWeight: 700, fontSize: 13, color: "#0f172a" }}>{b.name}</span>
-                    <span style={{ fontSize: 10, background: "#dcfce7", color: "#166534", padding: "2px 6px", borderRadius: 4, fontWeight: 800 }}>
+                  <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: "var(--ip-ink)" }}>{b.name}</span>
+                    <span style={{ fontSize: 10, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 6px", borderRadius: 4, fontWeight: 800 }}>
  KEY: {b.trigger_keyword}
                     </span>
-                  </div>
-                  <div style={{ fontSize: 11.5, color: "#64748b" }}>
+                  </span>
+                  <span style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  {b.total_conversations} sessions • {b.resolved_by_bot} resolved
-                  </div>
-                </div>
+                  </span>
+                </button>
  ))}
             </div>
           </div>
 
  {/* Node Flow Canvas */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 24, boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  PulseFlow Node Logic Tree: {selectedBot.name}
                 </h3>
-                <span style={{ fontSize: 12.5, color: "#64748b" }}>
+                <span style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>
  Autonomous state machine triggered on inbound keyword: <strong>{selectedBot.trigger_keyword}</strong>
                 </span>
               </div>
@@ -1726,7 +1728,7 @@ function StudioContent() {
                 <button
  type="button"
  onClick={() => setShowAddNodeModal(true)}
- style={{ padding: "6px 14px", background: "#f0f9ff", border: "1px solid #bae6fd", color: "#0369a1", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "6px 14px", background: "var(--ip-primary-soft)", border: "1px solid var(--ip-line-strong)", color: "var(--ip-primary)", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
  >
  + Add Logic Node
                 </button>
@@ -1734,7 +1736,7 @@ function StudioContent() {
  type="button"
  disabled={saving}
  onClick={handleSaveBot}
- style={{ padding: "6px 14px", background: "#0284c7", color: "#ffffff", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "6px 14px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
  >
  {saving ? "Saving..." : "Save Flow"}
                 </button>
@@ -1742,43 +1744,38 @@ function StudioContent() {
             </div>
 
  {/* Node Tree */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="explorer-workflow-canvas">
  {selectedBot.nodes.map((node, idx) => (
                 <div
  key={node.id}
- style={{
- background: "#f8fafc",
- border: "1px solid #cbd5e1",
- borderRadius: 10,
- padding: 16,
- position: "relative",
- }}
+ className="explorer-workflow-node"
+ data-node-type={node.type}
  >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 22, height: 22, borderRadius: "50%", background: "#0284c7", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800 }}>
+                      <span className="explorer-node-index">
  {idx + 1}
                       </span>
-                      <strong style={{ fontSize: 14, color: "#0f172a" }}>{node.title}</strong>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>{node.title}</strong>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 800, background: "#e2e8f0", color: "#334155", padding: "2px 8px", borderRadius: 4, textTransform: "uppercase" }}>
+                    <span style={{ fontSize: 11, fontWeight: 800, background: "var(--ip-line)", color: "var(--ip-ink)", padding: "2px 8px", borderRadius: 4, textTransform: "uppercase" }}>
  {node.type}
                     </span>
                   </div>
 
  {node.type === "message" && (
-                    <div style={{ fontSize: 13, color: "#334155", background: "#ffffff", padding: 10, borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: 13, color: "var(--ip-ink)", background: "var(--ip-surface)", padding: 10, borderRadius: 6, border: "1px solid var(--ip-line)" }}>
  {node.data.message}
                     </div>
  )}
 
  {node.type === "question" && (
-                    <div style={{ fontSize: 13, color: "#334155", background: "#ffffff", padding: 10, borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: 13, color: "var(--ip-ink)", background: "var(--ip-surface)", padding: 10, borderRadius: 6, border: "1px solid var(--ip-line)" }}>
                       <div><strong>Question:</strong> {node.data.question}</div>
  {node.data.options && (
                         <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
  {node.data.options.map((opt: string, oi: number) => (
-                            <span key={oi} style={{ fontSize: 11, background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "2px 8px", borderRadius: 4 }}>
+                            <span key={oi} style={{ fontSize: 11, background: "#f0fdf4", color: "var(--ip-success)", border: "1px solid #bbf7d0", padding: "2px 8px", borderRadius: 4 }}>
  {opt}
                             </span>
  ))}
@@ -1800,7 +1797,7 @@ function StudioContent() {
  )}
 
  {node.type === "booking" && (
-                    <div style={{ fontSize: 12.5, color: "#166534", background: "#f0fdf4", padding: 10, borderRadius: 6, border: "1px solid #bbf7d0" }}>
+                    <div style={{ fontSize: 12.5, color: "var(--ip-success)", background: "#f0fdf4", padding: 10, borderRadius: 6, border: "1px solid #bbf7d0" }}>
                        <strong>Booking preview:</strong> Shows the booking link included in the draft.
                     </div>
  )}
@@ -1880,7 +1877,7 @@ function StudioContent() {
  ))}
                       </div>
  )}
-                    <div style={{ textAlign: "right", fontSize: 9.5, color: "#94a3b8", marginTop: 4 }}>
+                    <div style={{ textAlign: "right", fontSize: 9.5, color: "#526A70", marginTop: 4 }}>
  {msg.time}
                     </div>
                   </div>
@@ -1930,6 +1927,7 @@ function StudioContent() {
                 />
                 <button
  type="button"
+ aria-label="Send simulated message"
  onClick={() => handleSendSimulatedMessage()}
  style={{ width: 34, height: 34, borderRadius: "50%", background: "#00a884", color: "#ffffff", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}
  >
@@ -1937,7 +1935,7 @@ function StudioContent() {
                 </button>
               </div>
             </div>
-            <details open style={{ marginTop: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+            <details open style={{ marginTop: 16, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 14 }}>
               <summary>Preview debugger</summary>
               <label><input type="checkbox" checked={singleStep} onChange={event => setSingleStep(event.target.checked)} /> Run one step at a time</label>
               {previewOutcome === "paused" && <button type="button" className="secondary" disabled={isSimulating} onClick={() => void handleSendSimulatedMessage("")}>Continue preview</button>}
@@ -1961,9 +1959,9 @@ function StudioContent() {
  TAB 4: BROADCAST & CAMPAIGN DISPATCHER
  ===================================================================== */}
  {activeTab === "broadcast" && (
-        <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24 }}>
+        <section style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 24 }}>
           <h2 style={{ marginTop: 0 }}>Send from your workspace</h2>
-          <p style={{ color: "#475569" }}>Use your connected mailbox for email campaigns or open a customer conversation to reply on WhatsApp.</p>
+          <p style={{ color: "var(--ip-muted)" }}>Use your connected mailbox for email campaigns or open a customer conversation to reply on WhatsApp.</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link href="/followups" className="button-link">Open email campaigns</Link>
             <Link href="/omnichannel" className="button-link secondary">Open conversations</Link>
@@ -1974,45 +1972,45 @@ function StudioContent() {
  {/* CREATE NEW BOT MODAL */}
  {showCreateBotModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.6)", backdropFilter: "blur(4px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, width: "100%", maxWidth: 520, padding: 24, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, width: "100%", maxWidth: 520, padding: 24, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
+            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  Create New PulseFlow Conversational Bot
             </h3>
-            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "#64748b" }}>
+            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Define the bot name and inbound keyword to launch autonomous conversations.
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Bot Name</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Bot Name</label>
                 <input
  type="text"
  placeholder="e.g. Inbound Fleet Sales Assistant"
  value={newBotName}
  onChange={(e) => setNewBotName(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Inbound Trigger Keyword</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Inbound Trigger Keyword</label>
                 <input
  type="text"
  placeholder="e.g. DEMO, QUOTE, START, FLEET, GST"
  value={newBotKeyword}
  onChange={(e) => setNewBotKeyword(e.target.value.toUpperCase())}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 800 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 800 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Description</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Description</label>
                 <textarea
  rows={3}
  placeholder="Purpose of this bot flow..."
  value={newBotDesc}
  onChange={(e) => setNewBotDesc(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
             </div>
@@ -2021,14 +2019,14 @@ function StudioContent() {
               <button
  type="button"
  onClick={() => setShowCreateBotModal(false)}
- style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
               </button>
               <button
  type="button"
  onClick={handleCreateNewBot}
- style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "#0284c7", color: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "var(--ip-info)", color: "var(--ip-on-primary)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  Create Bot Flow 
               </button>
@@ -2040,21 +2038,21 @@ function StudioContent() {
  {/* ADD LOGIC NODE MODAL */}
  {showAddNodeModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.6)", backdropFilter: "blur(4px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, width: "100%", maxWidth: 500, padding: 24, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, width: "100%", maxWidth: 500, padding: 24, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
+            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  + Append Logic Node to Flow
             </h3>
-            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "#64748b" }}>
+            <p style={{ margin: "0 0 16px 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Add an action, qualification question, or AI agent response.
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Node Type</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Node Type</label>
                 <select
  value={newNodeType}
  onChange={(e) => setNewNodeType(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
  >
                   <option value="message"> Text Message</option>
                   <option value="question"> Qualification Question</option>
@@ -2067,23 +2065,23 @@ function StudioContent() {
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Node Title</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Node Title</label>
                 <input
  type="text"
  placeholder="e.g. Pricing Query or Booking Prompt"
  value={newNodeTitle}
  onChange={(e) => setNewNodeTitle(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Prompt or Message Content</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Prompt or Message Content</label>
                 <textarea
  rows={3}
  value={newNodeContent}
  onChange={(e) => setNewNodeContent(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
             </div>
@@ -2092,14 +2090,14 @@ function StudioContent() {
               <button
  type="button"
  onClick={() => setShowAddNodeModal(false)}
- style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#ffffff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
               </button>
               <button
  type="button"
  onClick={handleAddNodeToBot}
- style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "#0284c7", color: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 18px", borderRadius: 6, border: "none", background: "var(--ip-info)", color: "var(--ip-on-primary)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  Append Node
               </button>
@@ -2130,7 +2128,7 @@ function StudioContent() {
 
 export default function StudioPage() {
  return (
-    <Suspense fallback={<div style={{ padding: "40px", color: "#64748b" }}>Loading OmniFlow Studio...</div>}>
+    <Suspense fallback={<div style={{ padding: "40px", color: "var(--ip-muted)" }}>Loading OmniFlow Studio...</div>}>
       <StudioContent />
     </Suspense>
  );

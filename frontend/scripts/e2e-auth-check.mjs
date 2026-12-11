@@ -115,7 +115,7 @@ try {
   check("resend action offered", pendingText.includes("Resend verification email"));
 
   const brandText = (await page.textContent("body")) || "";
-  check("no legacy brand names in UI", !/Solwer|RevOS/i.test(brandText));
+  check("no legacy brand names in UI", !/Solwer|RevOS|GTMProspecting/i.test(brandText));
 } catch (err) {
   check("script completed without exceptions", false, err.message);
 } finally {

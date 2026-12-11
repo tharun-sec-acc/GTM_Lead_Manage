@@ -124,19 +124,19 @@ function when(value: string | null): string {
 }
 
 const panel: React.CSSProperties = {
- background: "#fff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 12,
  padding: 20,
  marginBottom: 20,
 };
 
-const subtle: React.CSSProperties = { fontSize: 13, color: "#64748b", margin: 0 };
+const subtle: React.CSSProperties = { fontSize: 13, color: "var(--ip-muted)", margin: 0 };
 
 const input: React.CSSProperties = {
  padding: "8px 10px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13,
  width: "100%",
 };
@@ -146,16 +146,16 @@ const th: React.CSSProperties = {
  fontSize: 11,
  textTransform: "uppercase",
  letterSpacing: "0.04em",
- color: "#64748b",
+ color: "var(--ip-muted)",
  padding: "8px 10px",
- borderBottom: "1px solid #e2e8f0",
+ borderBottom: "1px solid var(--ip-line)",
  whiteSpace: "nowrap",
 };
 
 const td: React.CSSProperties = {
  padding: "10px",
  fontSize: 13,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  borderBottom: "1px solid #f1f5f9",
  whiteSpace: "nowrap",
 };
@@ -425,7 +425,7 @@ export default function AdvertisingPage() {
     <div style={{ maxWidth: 1240, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
  Advertising &amp; lead capture
           </h1>
           <p style={subtle}>
@@ -459,11 +459,11 @@ export default function AdvertisingPage() {
 
  {/* AI Ad Strategy Card */}
  {aiAdStrategy && (
-        <div style={{ background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)", border: "1px solid #fde68a", borderRadius: 14, padding: "20px 24px", marginBottom: 20 }}>
+        <div style={{ background: "linear-gradient(135deg, var(--ip-warning-soft) 0%, var(--ip-warning-soft) 100%)", border: "1px solid var(--ip-warning-soft)", borderRadius: 14, padding: "20px 24px", marginBottom: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ fontSize: 18 }}><UiIcon name="target" size={16} /></span>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#92400e" }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--ip-warning)" }}>
  AI Ad Campaign Strategy: {aiAdStrategy.campaign_name}
               </h3>
             </div>
@@ -476,28 +476,28 @@ export default function AdvertisingPage() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-            <div style={{ background: "#ffffff", padding: 14, borderRadius: 10, border: "1px solid #fef08a" }}>
+            <div style={{ background: "var(--ip-surface)", padding: 14, borderRadius: 10, border: "1px solid #fef08a" }}>
               <strong style={{ fontSize: 12.5, color: "#b45309", display: "block", marginBottom: 6 }}>
  Google Search ad headlines
               </strong>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#1e293b", lineHeight: 1.6 }}>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--ip-ink)", lineHeight: 1.6 }}>
  {aiAdStrategy.google_ads?.headlines?.map((h: string, idx: number) => (
                   <li key={idx}>{h}</li>
  ))}
               </ul>
-              <div style={{ marginTop: 8, fontSize: 11.5, color: "#475569" }}>
+              <div style={{ marginTop: 8, fontSize: 11.5, color: "var(--ip-muted)" }}>
                 <strong>Description:</strong> {aiAdStrategy.google_ads?.descriptions?.[0]}
               </div>
             </div>
 
-            <div style={{ background: "#ffffff", padding: 14, borderRadius: 10, border: "1px solid #fef08a" }}>
+            <div style={{ background: "var(--ip-surface)", padding: 14, borderRadius: 10, border: "1px solid #fef08a" }}>
               <strong style={{ fontSize: 12.5, color: "#b45309", display: "block", marginBottom: 6 }}>
  Meta Sponsored Feed Copy:
               </strong>
-              <p style={{ margin: 0, fontSize: 12, color: "#1e293b", fontStyle: "italic", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--ip-ink)", fontStyle: "italic", lineHeight: 1.5 }}>
                 "{aiAdStrategy.meta_ads?.primary_texts?.[0]}"
               </p>
-              <div style={{ marginTop: 8, fontSize: 11.5, color: "#475569" }}>
+              <div style={{ marginTop: 8, fontSize: 11.5, color: "var(--ip-muted)" }}>
                 <strong>Headline:</strong> {aiAdStrategy.meta_ads?.headline} | <strong>CTA:</strong> {aiAdStrategy.meta_ads?.call_to_action}
               </div>
             </div>
@@ -507,17 +507,17 @@ export default function AdvertisingPage() {
  )}
 
  {error && (
-        <div role="alert" style={{ background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", padding: "12px 16px", borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+        <div role="alert" style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid var(--ip-error-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
  {error}
         </div>
  )}
  {status && (
-        <div role="status" style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "12px 16px", borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+        <div role="status" style={{ background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
  ✓ {status}
         </div>
  )}
 
-      <section style={{ ...panel, background: "linear-gradient(135deg, #fff, #f4f7ff)" }} aria-label="Advertising revenue funnel">
+      <section style={{ ...panel, background: "linear-gradient(135deg, var(--ip-surface), #f4f7ff)" }} aria-label="Advertising revenue funnel">
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
           <div>
             <h2 style={{ margin: "0 0 6px", fontSize: 21 }}>Advertising revenue funnel</h2>
@@ -541,8 +541,8 @@ export default function AdvertisingPage() {
               ["Captured CRM leads", totals.crm_leads], ["Qualified leads", totals.qualified_leads],
               ["Opportunities", totals.opportunities], ["Won customers", totals.won_customers],
             ].map(([label, value]) => (
-              <div key={label} style={{ background: "#fff", border: "1px solid #dce5f7", borderRadius: 12, padding: 14 }}>
-                <dt style={{ fontSize: 12, color: "#475569" }}>{label}</dt>
+              <div key={label} style={{ background: "var(--ip-surface)", border: "1px solid #dce5f7", borderRadius: 12, padding: 14 }}>
+                <dt style={{ fontSize: 12, color: "var(--ip-muted)" }}>{label}</dt>
                 <dd style={{ margin: "4px 0 0", fontSize: 24, color: "#122440", fontWeight: 700 }}>{Number(value || 0).toLocaleString()}</dd>
               </div>
             ))}
@@ -551,7 +551,7 @@ export default function AdvertisingPage() {
         {(report?.currencies || []).length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 255px), 1fr))", gap: 12 }}>
             {report?.currencies.map(currency => (
-              <div key={currency.currency} style={{ padding: 14, border: "1px solid #dce5f7", background: "#fff", borderRadius: 12 }}>
+              <div key={currency.currency} style={{ padding: 14, border: "1px solid #dce5f7", background: "var(--ip-surface)", borderRadius: 12 }}>
                 <h3 style={{ marginTop: 0, fontSize: 15 }}>{currency.currency} performance</h3>
                 <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 7, fontSize: 13 }}>
                   {[
@@ -574,7 +574,7 @@ export default function AdvertisingPage() {
       </section>
 
       <div style={panel}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>Connected accounts</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>Connected accounts</h2>
         <p style={{ ...subtle, marginBottom: 14 }}>
  Read-only access. GTMProspecting never changes a budget, pauses a campaign or spends money.
         </p>
@@ -583,13 +583,13 @@ export default function AdvertisingPage() {
  ) : (
           <div style={{ display: "grid", gap: 10 }}>
  {connections.map((connection) => (
-              <div key={connection.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: "1px solid #e2e8f0", borderRadius: 10, padding: "12px 14px" }}>
+              <div key={connection.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: "1px solid var(--ip-line)", borderRadius: 10, padding: "12px 14px" }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "#0f172a" }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ip-ink)" }}>
  {connection.account_name || connection.external_account_id}{" "}
-                    <span style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase" }}>{connection.provider}</span>
+                    <span style={{ fontSize: 11, color: "var(--ip-muted)", textTransform: "uppercase" }}>{connection.provider}</span>
                   </div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {connection.status.replace("_", " ")} · last sync {when(connection.last_synced_at)}
  {connection.last_error ? ` · ${connection.last_error}` : ""}
                   </div>
@@ -608,7 +608,7 @@ export default function AdvertisingPage() {
  type="button"
  onClick={() => disconnect(connection)}
  disabled={busy === connection.id}
- style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", color: "#334155", fontSize: 13, cursor: "pointer" }}
+ style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontSize: 13, cursor: "pointer" }}
  >
  Disconnect
                     </button>
@@ -621,7 +621,7 @@ export default function AdvertisingPage() {
 
  {canManage && (
           <form onSubmit={saveConnection} style={{ marginTop: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Provider
               <select
  value={connect.provider}
@@ -635,7 +635,7 @@ export default function AdvertisingPage() {
  ))}
               </select>
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Account id
               <input
  required
@@ -645,7 +645,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Account label
               <input
  value={connect.account_name}
@@ -654,7 +654,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Access token
               <input
  type="password"
@@ -665,7 +665,7 @@ export default function AdvertisingPage() {
               />
             </label>
  {connect.provider === "google" && (
-              <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+              <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  MCC / Manager ID (Optional)
                 <input
  value={connect.login_customer_id}
@@ -679,7 +679,7 @@ export default function AdvertisingPage() {
               <button
  type="submit"
  disabled={busy === "connect"}
- style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "#4f46e5", color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "var(--ip-primary)", color: "var(--ip-on-primary)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Save account
               </button>
@@ -705,10 +705,10 @@ export default function AdvertisingPage() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ fontSize: 18 }}><UiIcon name="bolt" size={16} /></span>
-              <h2 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: 0 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: 0 }}>
  Live Ad Webhook Ingestion &amp; Lead Form Simulator
               </h2>
-              <span style={{ fontSize: 11, background: "#dcfce7", color: "#15803d", fontWeight: 700, padding: "2px 8px", borderRadius: 12 }}>
+              <span style={{ fontSize: 11, background: "var(--ip-success-soft)", color: "var(--ip-success)", fontWeight: 700, padding: "2px 8px", borderRadius: 12 }}>
  Active &amp; Multi-Tenant Ready
               </span>
             </div>
@@ -720,7 +720,7 @@ export default function AdvertisingPage() {
           <div style={{ display: "flex", gap: 8 }}>
             <a
  href="/settings/integrations"
- style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", fontSize: 12, textDecoration: "none", fontWeight: 600 }}
+ style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", color: "var(--ip-ink)", fontSize: 12, textDecoration: "none", fontWeight: 600 }}
  >
  Configure tenant BYO keys <UiIcon name="arrowUpRight" size={12} />
             </a>
@@ -729,35 +729,35 @@ export default function AdvertisingPage() {
 
  {/* Webhook Endpoints Quick Reference */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14, marginBottom: 20 }}>
-          <div style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: "14px 16px", background: "#f8fafc" }}>
+          <div style={{ border: "1px solid var(--ip-line)", borderRadius: 10, padding: "14px 16px", background: "var(--ip-paper)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>Google Ads Lead Extension</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>Google Ads Lead Extension</div>
               <span style={{ fontSize: 11, background: "#e0f2fe", color: "#0369a1", fontWeight: 600, padding: "2px 6px", borderRadius: 4 }}>POST / JSON</span>
             </div>
-            <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
+            <div style={{ fontSize: 11, color: "var(--ip-muted)", marginBottom: 6 }}>
  Paste into Google Ads Lead Form webhook configuration:
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, padding: "6px 10px", fontFamily: "monospace", fontSize: 12, color: "#1e293b", overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, padding: "6px 10px", fontFamily: "monospace", fontSize: 12, color: "var(--ip-ink)", overflowX: "auto" }}>
               <span>{origin}/api/public/webhooks/google</span>
             </div>
-            <div style={{ fontSize: 11, color: "#475569", marginTop: 6 }}>
+            <div style={{ fontSize: 11, color: "var(--ip-muted)", marginTop: 6 }}>
  • Authenticated with shared Google Lead Form Key.<br/>
  • Auto-parses B2B questions (WORK_EMAIL, WORK_PHONE, COMPANY_NAME, CITY).
             </div>
           </div>
 
-          <div style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: "14px 16px", background: "#f8fafc" }}>
+          <div style={{ border: "1px solid var(--ip-line)", borderRadius: 10, padding: "14px 16px", background: "var(--ip-paper)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>Meta Lead Ads (Facebook &amp; Instagram)</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>Meta Lead Ads (Facebook &amp; Instagram)</div>
               <span style={{ fontSize: 11, background: "#f3e8ff", color: "#7e22ce", fontWeight: 600, padding: "2px 6px", borderRadius: 4 }}>GET/POST Webhook</span>
             </div>
-            <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
+            <div style={{ fontSize: 11, color: "var(--ip-muted)", marginBottom: 6 }}>
  Subscribe page to <code>leadgen</code> in Meta App Webhooks:
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, padding: "6px 10px", fontFamily: "monospace", fontSize: 12, color: "#1e293b", overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, padding: "6px 10px", fontFamily: "monospace", fontSize: 12, color: "var(--ip-ink)", overflowX: "auto" }}>
               <span>{origin}/api/public/webhooks/meta</span>
             </div>
-            <div style={{ fontSize: 11, color: "#475569", marginTop: 6 }}>
+            <div style={{ fontSize: 11, color: "var(--ip-muted)", marginTop: 6 }}>
  • Verified with HMAC SHA-256 using tenant Meta App Secret.<br/>
  • Automatic form discovery &amp; CRM lead creation.
             </div>
@@ -765,16 +765,16 @@ export default function AdvertisingPage() {
         </div>
 
  {providers.some(provider => provider.simulation_enabled) && canManage && (
-        <div style={{ border: "1px dashed #94a3b8", borderRadius: 10, padding: "16px 18px", background: "#fff" }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
+        <div style={{ border: "1px dashed #94a3b8", borderRadius: 10, padding: "16px 18px", background: "var(--ip-surface)" }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>
  Sample lead capture
           </div>
-          <p style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>
+          <p style={{ fontSize: 12, color: "var(--ip-muted)", marginBottom: 12 }}>
  Create a sample lead in this development workspace to check capture and routing.
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 12 }}>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Ad Provider
               <select
  value={simProvider}
@@ -785,7 +785,7 @@ export default function AdvertisingPage() {
                 <option value="meta">Meta Ads (FB/IG Lead Ads)</option>
               </select>
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Prospect Name
               <input
  value={simLead.lead_name}
@@ -793,7 +793,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Work Email
               <input
  value={simLead.lead_email}
@@ -801,7 +801,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Work Phone
               <input
  value={simLead.lead_phone}
@@ -809,7 +809,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Company Name
               <input
  value={simLead.company_name}
@@ -840,11 +840,11 @@ export default function AdvertisingPage() {
           </div>
 
  {simResult && (
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "12px 14px", marginTop: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#166534" }}>
+            <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 8, padding: "12px 14px", marginTop: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-success)" }}>
  ✓ {simResult.message}
               </div>
-              <div style={{ fontSize: 12, color: "#15803d", marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: "var(--ip-success)", marginTop: 4 }}>
  Lead ID: <code style={{ fontWeight: 600 }}>{simResult.lead_id}</code> | Form: {simResult.form_name || "Auto-Created"}
  {" · "}
                 <a href={`/leads/${simResult.lead_id}`} style={{ color: "#0369a1", textDecoration: "underline", fontWeight: 600 }}>
@@ -858,7 +858,7 @@ export default function AdvertisingPage() {
       </div>
 
       <div style={panel}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>Campaign performance</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>Campaign performance</h2>
         <p style={{ ...subtle, marginBottom: 12 }}>{report?.caveat || "Attribution is shown once data is synced."}</p>
  {!report || report.campaigns.length === 0 ? (
           <p style={subtle}>{loading ? "Loading campaigns…" : "No campaign data yet. Sync a connected account."}</p>
@@ -884,7 +884,7 @@ export default function AdvertisingPage() {
                   <tr key={campaign.id}>
                     <td style={td}>
  {campaign.name}
-                      <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                      <div style={{ fontSize: 11, color: "var(--ip-faint)" }}>
  {campaign.provider} · {campaign.external_id}
                       </div>
                     </td>
@@ -906,7 +906,7 @@ export default function AdvertisingPage() {
       </div>
 
       <div id="lead-forms" style={panel}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>Capture forms</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>Capture forms</h2>
         <p style={{ ...subtle, marginBottom: 12 }}>
  Website forms post straight into the CRM with UTM, campaign and landing-page attribution.
         </p>
@@ -915,10 +915,10 @@ export default function AdvertisingPage() {
  ) : (
           <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
  {forms.map((form) => (
-              <div key={form.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: "1px solid #e2e8f0", borderRadius: 10, padding: "12px 14px" }}>
+              <div key={form.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: "1px solid var(--ip-line)", borderRadius: 10, padding: "12px 14px" }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "#0f172a" }}>{form.name}</div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ip-ink)" }}>{form.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {form.provider} · /{form.slug} · {form.submission_count} submission(s)
  {form.provider_form_id ? ` · form ${form.provider_form_id}` : ""}
                   </div>
@@ -927,7 +927,7 @@ export default function AdvertisingPage() {
  type="button"
  onClick={() => showEmbed(form)}
  disabled={busy === form.id}
- style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", color: "#334155", fontSize: 13, cursor: "pointer" }}
+ style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontSize: 13, cursor: "pointer" }}
  >
  Embed snippet
                 </button>}
@@ -956,7 +956,7 @@ export default function AdvertisingPage() {
 
  {canManage && (
           <form onSubmit={createForm} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Form name
               <input
  required
@@ -966,7 +966,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Slug
               <input
  required
@@ -979,7 +979,7 @@ export default function AdvertisingPage() {
  style={input}
               />
             </label>
-            <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+            <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
  Source
               <select
  value={formDraft.provider}
@@ -992,7 +992,7 @@ export default function AdvertisingPage() {
               </select>
             </label>
             {formDraft.provider === "website" ? (
-              <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+              <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
                 Consent message
                 <textarea
                   value={formDraft.consent_text}
@@ -1003,7 +1003,7 @@ export default function AdvertisingPage() {
                 />
               </label>
             ) : (
-              <label style={{ fontSize: 12, color: "#475569", display: "grid", gap: 4 }}>
+              <label style={{ fontSize: 12, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
                 Provider form ID
                 <input
                   required
@@ -1018,7 +1018,7 @@ export default function AdvertisingPage() {
               <button
  type="submit"
  disabled={busy === "form" || !formDraft.name.trim() || (formDraft.provider !== "website" && !formDraft.provider_form_id.trim())}
- style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "#4f46e5", color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "var(--ip-primary)", color: "var(--ip-on-primary)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Create form
               </button>

@@ -34,16 +34,16 @@ def get_revenue_attribution(
     return service.calculate_revenue_attribution(db, tenant.organization_id, model=model)
 
 
-@router.post("/ask-solwer")
+@router.post("/ask-insightpilots")
 @router.post("/ask-insightpilots", include_in_schema=False)
-def post_ask_solwer(
+def post_ask_insightpilots(
     payload: dict,
     tenant: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db),
 ):
-    """Natural Language 'Ask Solwer' RevOps Analyst for pipeline queries, diagnostics, and QBR outlines."""
+    """Natural Language 'Ask InsightPilots' RevOps Analyst for pipeline queries, diagnostics, and QBR outlines."""
     prompt = payload.get("prompt", "")
-    return service.ask_solwer_revops_analyst(db, tenant.organization_id, prompt)
+    return service.ask_insightpilots_revops_analyst(db, tenant.organization_id, prompt)
 
 
 @router.get("/decision-intelligence")

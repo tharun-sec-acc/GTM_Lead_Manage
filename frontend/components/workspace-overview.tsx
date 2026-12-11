@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import ContactPanel from "./contact-panel";
+import ExplorerGeometry from "./explorer-geometry";
+import { fetchMeetings, type MeetingSummary } from "../lib/meetings";
+import { useAuth } from "../lib/auth-context";
 import ScrollReveals from "./scroll-reveals";
 import UiIcon, { type IconName } from "./ui-icon";
 import { displayDate, intelligenceRequest as request, label, statusTone, type JobSummary, type Page } from "../lib/intelligence";
@@ -97,14 +99,43 @@ export default function WorkspaceOverview({
   productName,
   productIndustries = [],
 }: WorkspaceOverviewProps) {
+  const { user, organization } = useAuth();
+  const showBriefing = Boolean(organization?.id) || showActivity;
+  const canReviewApprovals = ["owner", "admin", "manager"].includes(organization?.role ?? "");
+  const [approvalCount, setApprovalCount] = useState<number | null>();
+  const [meeting, setMeeting] = useState<MeetingSummary | null | undefined>();
+  const [meetingUnavailable, setMeetingUnavailable] = useState(false);
   const [research, setResearch] = useState<Page<JobSummary> | null>(null);
   const [campaigns, setCampaigns] = useState<{ status: string }[] | null>(null);
   const [researchError, setResearchError] = useState(false);
 
   useEffect(() => {
-    if (!showActivity) return;
+    if (!showBriefing) return;
 
     let active = true;
+    setResearch(null);
+    setResearchError(false);
+    setCampaigns(null);
+    setMeeting(undefined);
+    setMeetingUnavailable(false);
+    setApprovalCount(undefined);
+    if (organization?.id && canReviewApprovals) {
+      void request<unknown>("/api/automation/approvals")
+        .then(approvals => {
+          if (active) setApprovalCount(Array.isArray(approvals) ? approvals.length : null);
+        })
+        .catch(() => { if (active) setApprovalCount(null); });
+    }
+    if (organization?.id) {
+      void fetchMeetings({ status: "scheduled" })
+        .then(meetings => {
+          const next = meetings
+            .filter(item => item.scheduled_start && Date.parse(item.scheduled_start) >= Date.now())
+            .sort((a, b) => Date.parse(a.scheduled_start!) - Date.parse(b.scheduled_start!))[0];
+          if (active) setMeeting(next ?? null);
+        })
+        .catch(() => { if (active) setMeetingUnavailable(true); });
+    }
     void request<Page<JobSummary>>("/intelligence/research?limit=3")
       .then(result => { if (active) setResearch(result); })
       .catch(() => { if (active) setResearchError(true); });
@@ -114,7 +145,7 @@ export default function WorkspaceOverview({
       .catch(() => { if (active) setCampaigns(null); });
 
     return () => { active = false; };
-  }, [showActivity]);
+  }, [showBriefing, organization?.id, canReviewApprovals]);
 
   const activeCampaigns = campaigns?.filter(campaign => campaign.status === "active").length;
   const markets = productIndustries.slice(0, 3).join(", ");
@@ -133,13 +164,15 @@ export default function WorkspaceOverview({
     <div className={styles.overview} id="workspace-overview">
       <ScrollReveals rootId="workspace-overview" />
       <div className={styles.hero}>
+        <ExplorerGeometry className={styles.geometry} />
         <div className={styles.intro}>
           <div>
-            <h1>Global business command center</h1>
+            <p className={styles.edition}>{productName || organization?.name || "InsightPilots"}</p>
+            <h1>Daily briefing</h1>
             <p>
               {productName
                 ? <>Manage sales and follow-ups for <strong>{productName}</strong>{markets && <> in {markets}</>}.</>
-                : "Manage customer conversations, sales, invoices and projects from one place."}
+                : user?.full_name ? `Welcome back, ${user.full_name.trim().split(/\s+/)[0]}.` : "Review workspace activity and decide what to do next."}
             </p>
           </div>
           <a className={styles.importLink} href="#import"><UiIcon name="upload" size={16} /> Import companies</a>
@@ -149,20 +182,44 @@ export default function WorkspaceOverview({
           <span><strong>Search your workspace</strong><small>Find contacts, deals or invoices, or ask InsightPilots AI.</small></span>
           <UiIcon name="arrow" size={17} />
         </button>
-        {showActivity && (
-          <dl className={styles.metrics}>
-            {metrics.map(([title, value, icon]) => (
+      </div>
+
+      {showBriefing && (
+        <section className={styles.agenda} aria-labelledby="briefing-agenda">
+          <div>
+            <h2 id="briefing-agenda">Next on the calendar</h2>
+            <p>{meeting ? meeting.title : meetingUnavailable ? "Meetings are temporarily unavailable." : !organization?.id ? "Choose an organization to see its meetings." : meeting === undefined ? "Checking scheduled meetings…" : "No upcoming meetings are scheduled."}</p>
+            {meeting?.scheduled_start && <time dateTime={meeting.scheduled_start}>{displayDate(meeting.scheduled_start)}</time>}
+            <Link href="/meetings">Open calendar <UiIcon name="arrow" size={14} /></Link>
+          </div>
+          {organization?.id && canReviewApprovals && (
+            <div>
+              <h2>Approvals</h2>
+              <p>{approvalCount === undefined ? "Checking approval requests…" : approvalCount === null ? "Approvals are temporarily unavailable." : approvalCount === 0 ? "Nothing is waiting for approval." : `${approvalCount} waiting for review.`}</p>
+              <Link href="/automation?view=approvals">Review approvals <UiIcon name="arrow" size={14} /></Link>
+            </div>
+          )}
+          <div>
+            <h2>Recent research</h2>
+            {research?.items[0] ? (
+              <p><Link href={`/intelligence/jobs/${encodeURIComponent(research.items[0].id)}`}>{research.items[0].company_name}</Link> · {label(research.items[0].status)}</p>
+            ) : <p>{researchError ? "Recent research is temporarily unavailable." : research ? "No company research yet." : "Checking recent research…"}</p>}
+            <Link href="/intelligence">Open company research <UiIcon name="arrow" size={14} /></Link>
+          </div>
+        </section>
+      )}
+      {showActivity && (
+        <dl className={styles.metrics}>
+          {metrics.map(([title, value, icon]) => (
               <div key={title}>
                 <dt><UiIcon name={icon} size={15} /> {title}</dt>
                 <dd aria-label={value == null ? "Unavailable" : undefined}>{value ?? "—"}</dd>
               </div>
-            ))}
-          </dl>
-        )}
-      </div>
-
+          ))}
+        </dl>
+      )}
       <div className={styles.tools}>
-        <h2>Workspace tools</h2>
+        <h2>Workspace directory</h2>
         <div className={styles.cards}>
           {areas.map(area => (
             <article data-scroll-reveal="pending" key={area.title} className={styles.card} data-tone={area.tone}>
@@ -179,8 +236,6 @@ export default function WorkspaceOverview({
           ))}
         </div>
       </div>
-
-      <ContactPanel compact />
 
       {showActivity && (
         <details className={`workspace-recent ${styles.research}`}>

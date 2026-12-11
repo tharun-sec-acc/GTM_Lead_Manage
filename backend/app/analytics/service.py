@@ -175,7 +175,7 @@ def calculate_revenue_attribution(
     )
 
 
-def ask_solwer_revops_analyst(db: Session, org_id: str, prompt: str) -> dict:
+def ask_insightpilots_revops_analyst(db: Session, org_id: str, prompt: str) -> dict:
     """Natural Language RevOps Analyst that answers queries on pipeline, accounts, QBRs, and win rates."""
     from datetime import datetime, timezone
     p_lower = prompt.lower().strip()

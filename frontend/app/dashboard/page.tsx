@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import UiIcon from "../../components/ui-icon";
 import WorkspaceOverview from "../../components/workspace-overview";
-import { FloatingContact } from "../../components/contact-panel";
 import IntelligenceWorkspace from "../../components/intelligence-workspace";
 import BulkOutreachModal from "../../components/bulk-outreach-modal";
 import { getApiBase } from "../../lib/api-config";
@@ -121,10 +120,7 @@ function guessMapping(headers: string[]): Record<string, string> {
 
 export default function Home() {
  return (
-   <>
-     <Suspense fallback={<main><p>Loading your workspace…</p></main>}><CompanyWorkspace /></Suspense>
-     <FloatingContact />
-   </>
+   <Suspense fallback={<main><p>Loading your workspace…</p></main>}><CompanyWorkspace /></Suspense>
  );
 }
 
@@ -312,8 +308,8 @@ function CompanyWorkspace() {
       <section
  id="import"
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 14,
  padding: "26px 28px",
  marginBottom: 32,
@@ -322,16 +318,16 @@ function CompanyWorkspace() {
  >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 20 }}>
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
  {products[0] ? `Import accounts for ${products[0].name}` : "Import your accounts"}
             </h2>
-            <p style={{ fontSize: 13.5, color: "#475569", margin: 0, maxWidth: 680, lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13.5, color: "var(--ip-muted)", margin: 0, maxWidth: 680, lineHeight: 1.5 }}>
  Upload a spreadsheet of companies and review the details before you import them.
             </p>
           </div>
 
  {products[0] && <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b" }}>Product template</span>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)" }}>Product template</span>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
               <button
  type="button"
@@ -341,12 +337,12 @@ function CompanyWorkspace() {
  alignItems: "center",
  gap: 6,
  padding: "6px 12px",
- background: "#f8fafc",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-paper)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
  fontSize: 12,
  fontWeight: 650,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  }}
  >
@@ -366,21 +362,21 @@ function CompanyWorkspace() {
  upload(event.dataTransfer.files[0]);
  }}
  style={{
- border: "2px dashed #94a3b8",
+ border: "2px dashed var(--ip-muted)",
  borderRadius: 12,
  padding: "36px 20px",
- background: "linear-gradient(180deg, #f8fafc 0%, #faf8f5 100%)",
+ background: "linear-gradient(180deg, var(--ip-paper) 0%, var(--ip-paper) 100%)",
  textAlign: "center",
  cursor: "pointer",
  marginBottom: 20,
  }}
  onClick={() => fileInput.current?.click()}
  >
-          <div style={{ width: 48, height: 48, borderRadius: 12, background: "#e0e7ff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 24, marginBottom: 12 }}><UiIcon name="folder" size={16} /></div>
-          <strong style={{ display: "block", fontSize: 16, fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
+          <div style={{ width: 48, height: 48, borderRadius: 12, background: "var(--ip-primary-soft)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 24, marginBottom: 12 }}><UiIcon name="folder" size={16} /></div>
+          <strong style={{ display: "block", fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>
  Drop your spreadsheet here or choose a file
           </strong>
-          <p style={{ fontSize: 13, color: "#64748b", margin: "0 0 16px 0" }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: "0 0 16px 0" }}>
  Excel or CSV files up to 10 MB and 5,000 rows per sheet
           </p>
           <div style={{ display: "inline-flex", gap: 12, alignItems: "center" }}>
@@ -393,8 +389,8 @@ function CompanyWorkspace() {
  }}
  style={{
  padding: "8px 18px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 7,
  fontSize: 13,
@@ -417,11 +413,11 @@ function CompanyWorkspace() {
           />
         </div>
 
- {preview && <div className="mapping" style={{ marginTop: 24, padding: "20px 22px", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", marginTop: 0 }}>
+ {preview && <div className="mapping" style={{ marginTop: 24, padding: "20px 22px", background: "var(--ip-paper)", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", marginTop: 0 }}>
  Review spreadsheet columns · {preview.sheets.length} sheets · {preview.row_count} rows
           </h3>
-          <p style={{ fontSize: 13, color: "#475569" }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>
  Choose the sheets to import and identify the company name column on each one. We’ll keep extra columns with your company details.
           </p>
           <div className="actions" style={{ marginBottom: 16 }}>
@@ -431,15 +427,15 @@ function CompanyWorkspace() {
  {preview.sheets.map(sheet => {
  const selected = selectedSheets.includes(sheet.name);
  return <div className="detail" key={sheet.name} style={{ marginBottom: 14 }}>
-              <label style={{ fontWeight: 650, color: "#0f172a" }}>
+              <label style={{ fontWeight: 650, color: "var(--ip-ink)" }}>
                 <input type="checkbox" disabled={!sheet.headers.length}
  checked={selected} onChange={event => setSelectedSheets(event.target.checked ?
  [...selectedSheets, sheet.name] : selectedSheets.filter(name => name !== sheet.name))} />
  {" "}{sheet.name} · {sheet.row_count} non-empty rows · {sheet.column_count} columns
               </label>
- {sheet.headers.length === 0 ? <p style={{ fontSize: 12.5, color: "#64748b" }}>This sheet is empty.</p> : <>
+ {sheet.headers.length === 0 ? <p style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>This sheet is empty.</p> : <>
  {selected && <div className="grid" style={{ marginTop: 10 }}>
- {fields.map(([key, label]) => <label key={key} style={{ fontSize: 12.5, color: "#475569" }}>{label}{key === "company_name" && " *"}:
+ {fields.map(([key, label]) => <label key={key} style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>{label}{key === "company_name" && " *"}:
                     <select value={mapping[sheet.name]?.[key] ?? ""} onChange={event => setMapping({
  ...mapping, [sheet.name]: { ...mapping[sheet.name], [key]: event.target.value },
  })} style={{ marginTop: 4 }}>
@@ -448,7 +444,7 @@ function CompanyWorkspace() {
                     </select>
                   </label>)}
                 </div>}
-                <details style={{ marginTop: 10 }}><summary style={{ fontSize: 12.5, color: "#4f46e5", cursor: "pointer" }}>Preview first {sheet.preview.length} rows</summary>
+                <details style={{ marginTop: 10 }}><summary style={{ fontSize: 12.5, color: "var(--ip-primary)", cursor: "pointer" }}>Preview first {sheet.preview.length} rows</summary>
                   <div className="table-wrap" style={{ marginTop: 8 }}><table><thead><tr>{sheet.headers.map(h => <th key={h}>{h}</th>)}</tr></thead>
                     <tbody>{sheet.preview.map((row, i) => <tr key={i}>{sheet.headers.map(h => <td key={h}>{row[h]}</td>)}</tr>)}</tbody>
                   </table></div>
@@ -467,8 +463,8 @@ function CompanyWorkspace() {
  })}
  style={{
  padding: "10px 20px",
- background: "#059669",
- color: "#ffffff",
+ background: "var(--ip-success)",
+ color: "var(--ip-on-success)",
  border: "none",
  borderRadius: 8,
  fontSize: 13.5,
@@ -483,10 +479,10 @@ function CompanyWorkspace() {
  {/* RECENT IMPORTS ACCORDION / LIST */}
         <div style={{ marginTop: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <h3 style={{ fontSize: 14.5, fontWeight: 700, color: "#0f172a", margin: 0 }}>Recent Imports ({batches.length})</h3>
+            <h3 style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ip-ink)", margin: 0 }}>Recent Imports ({batches.length})</h3>
           </div>
  {batches.length === 0 ? (
-            <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>No spreadsheets imported yet.</p>
+            <p style={{ color: "var(--ip-muted)", fontSize: 13, margin: 0 }}>No spreadsheets imported yet.</p>
  ) : (
             <div className="list" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
  {batches.map(item => (
@@ -510,15 +506,15 @@ function CompanyWorkspace() {
  alignItems: "center",
  gap: 8,
  padding: "7px 14px",
- background: "#f8fafc",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-paper)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 7,
  fontSize: 12.5,
  cursor: "pointer",
  }}
  >
-                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{item.filename}</span>
-                  <span style={{ fontSize: 11, padding: "2px 6px", borderRadius: 4, background: item.status === "completed" ? "#dcfce7" : "#f1f5f9", color: item.status === "completed" ? "#166534" : "#475569" }}>
+                  <span style={{ fontWeight: 600, color: "var(--ip-ink)" }}>{item.filename}</span>
+                  <span style={{ fontSize: 11, padding: "2px 6px", borderRadius: 4, background: item.status === "completed" ? "var(--ip-success-soft)" : "var(--ip-surface-2)", color: item.status === "completed" ? "var(--ip-success)" : "var(--ip-muted)" }}>
  {item.status}
                   </span>
                 </button>
@@ -528,25 +524,25 @@ function CompanyWorkspace() {
         </div>
 
  {batch && <div className="detail" style={{ marginTop: 16 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>Import: {batch.filename}</h3>
-          <p style={{ fontSize: 13, color: "#475569" }}>Status: <strong style={{ color: "#0f172a" }}>{batch.status}</strong> {batch.status === "pending" && "(queued or processing)"}</p>
+          <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--ip-ink)" }}>Import: {batch.filename}</h3>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>Status: <strong style={{ color: "var(--ip-ink)" }}>{batch.status}</strong> {batch.status === "pending" && "(queued or processing)"}</p>
  {batch.error && <p className="error">{batch.error}</p>}
  {batch.status === "failed" && <button disabled={busy} onClick={() => void run(async () => {
  setBatch(await request<Batch>(`/batches/${batch.id}/retry`, { method: "POST" })); await refresh();
  })}>Retry import</button>}
- {batch.counts && <p style={{ fontSize: 13, color: "#64748b" }}>{Object.entries(batch.counts).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}
+ {batch.counts && <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>{Object.entries(batch.counts).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}
  {batch.status === "completed" && <a className="button-link" href="#companies" style={{ marginTop: 8 }}><UiIcon name="search" size={16} /> View imported companies</a>}
  {batch.rows?.filter(row => row.status !== "imported").map(row =>
-            <details key={`${row.sheet_name}:${row.row_number}`} style={{ marginTop: 6 }}><summary style={{ fontSize: 12.5, color: "#dc2626", cursor: "pointer" }}>{row.sheet_name} · Row {row.row_number}: {row.status} — {row.message}</summary>
-              <pre style={{ fontSize: 11, background: "#f1f5f9", padding: 10, borderRadius: 6 }}>{JSON.stringify(row.original, null, 2)}</pre></details>)}
+            <details key={`${row.sheet_name}:${row.row_number}`} style={{ marginTop: 6 }}><summary style={{ fontSize: 12.5, color: "var(--ip-error)", cursor: "pointer" }}>{row.sheet_name} · Row {row.row_number}: {row.status} — {row.message}</summary>
+              <pre style={{ fontSize: 11, background: "var(--ip-surface-2)", padding: 10, borderRadius: 6 }}>{JSON.stringify(row.original, null, 2)}</pre></details>)}
         </div>}
       </section>
 
       <section
  id="companies"
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 14,
  padding: "26px 28px",
  marginBottom: 32,
@@ -555,10 +551,10 @@ function CompanyWorkspace() {
  >
         <div className="section-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 20 }}>
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
  Companies &amp; contacts
             </h2>
-            <p style={{ fontSize: 13.5, color: "#475569", margin: 0, maxWidth: 680, lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13.5, color: "var(--ip-muted)", margin: 0, maxWidth: 680, lineHeight: 1.5 }}>
  Find a company, review its contacts or research, and reach out from your shared inbox.
             </p>
           </div>
@@ -571,9 +567,9 @@ function CompanyWorkspace() {
  alignItems: "center",
  gap: 6,
  padding: "8px 14px",
- background: "#f0fdf4",
- border: "1px solid #bbf7d0",
- color: "#166534",
+ background: "var(--ip-success-soft)",
+ border: "1px solid var(--ip-success-soft)",
+ color: "var(--ip-success)",
  borderRadius: 7,
  fontSize: 13,
  fontWeight: 650,
@@ -622,12 +618,12 @@ function CompanyWorkspace() {
             />
           </div>
 
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#475569", fontWeight: 600 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ip-muted)", fontWeight: 600 }}>
  Filter:
             <select
  value={leadFilter}
  onChange={event => { setLeadFilter(event.target.value); setLeadPage(0); }}
- style={{ padding: "7px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, color: "#0f172a" }}
+ style={{ padding: "7px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, color: "var(--ip-ink)" }}
  >
               <option value="all">All Accounts ({workspaceCounts.companies})</option>
               <option value="with-domain">With confirmed website</option>
@@ -638,7 +634,7 @@ function CompanyWorkspace() {
         </div>
 
  {leads.length > 0 && (
-          <p style={{ fontSize: 12.5, color: "#64748b", margin: "0 0 14px 0", fontWeight: 600 }}>
+          <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", fontWeight: 600 }}>
  {visibleLeads.length} accounts on page {leadPage + 1}
           </p>
  )}
@@ -651,9 +647,9 @@ function CompanyWorkspace() {
  )}
  {/* HIGH-CONTRAST ACCOUNTS TABLE */}
  {leads.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
+          <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--ip-muted)" }}>
             <div style={{ fontSize: 36, marginBottom: 10 }}><UiIcon name="companies" size={16} /></div>
-            <strong style={{ fontSize: 16, color: "#0f172a", display: "block", marginBottom: 6 }}>
+            <strong style={{ fontSize: 16, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
  {loaded ? "No companies yet." : "Loading companies…"}
             </strong>
             <p style={{ fontSize: 13.5, maxWidth: 480, margin: "0 auto 16px auto" }}>
@@ -664,12 +660,12 @@ function CompanyWorkspace() {
           <div className="table-wrap" style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
-                <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "#0f172a" }}>Company / Account</th>
-                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "#0f172a" }}>Industry &amp; Location</th>
-                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "#0f172a" }}>Annual Revenue</th>
-                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "#0f172a" }}>Status</th>
-                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "#0f172a", textAlign: "right" }}>Actions</th>
+                <tr style={{ borderBottom: "2px solid var(--ip-line)", textAlign: "left" }}>
+                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)" }}>Company / Account</th>
+                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)" }}>Industry &amp; Location</th>
+                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)" }}>Annual Revenue</th>
+                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)" }}>Status</th>
+                  <th style={{ padding: "10px 14px", fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)", textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -680,10 +676,10 @@ function CompanyWorkspace() {
                     <tr
  key={item.id}
  style={{
- borderBottom: "1px solid #f1f5f9",
+ borderBottom: "1px solid var(--ip-surface-2)",
  transition: "background 0.15s ease",
  }}
- onMouseEnter={e => (e.currentTarget.style.backgroundColor = "#faf8f5")}
+ onMouseEnter={e => (e.currentTarget.style.backgroundColor = "var(--ip-paper)")}
  onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
  >
  {/* Company Name & Domain */}
@@ -695,8 +691,8 @@ function CompanyWorkspace() {
  width: 32,
  height: 32,
  borderRadius: 8,
- background: isCustomer ? "linear-gradient(135deg, #059669 0%, #047857 100%)" : "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
- color: "#ffffff",
+ background: isCustomer ? "linear-gradient(135deg, var(--ip-success) 0%, var(--ip-success) 100%)" : "linear-gradient(135deg, var(--ip-primary) 0%, var(--ip-primary) 100%)",
+ color: "var(--ip-on-primary)",
  display: "inline-flex",
  alignItems: "center",
  justifyContent: "center",
@@ -710,22 +706,22 @@ function CompanyWorkspace() {
                           <div>
                             <Link
  href={`/leads/${encodeURIComponent(item.id)}`}
- style={{ fontWeight: 700, fontSize: 14, color: "#0f172a", textDecoration: "none" }}
+ style={{ fontWeight: 700, fontSize: 14, color: "var(--ip-ink)", textDecoration: "none" }}
  >
  {item.company_name}
                             </Link>
-                            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                            <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 2 }}>
  {item.domain ? (
                                 <a
  href={`https://${item.domain}`}
  target="_blank"
  rel="noreferrer"
- style={{ color: "#4f46e5", textDecoration: "none" }}
+ style={{ color: "var(--ip-primary)", textDecoration: "none" }}
  >
  {item.domain}
                                 </a>
  ) : (
-                                <span style={{ color: "#d97706" }}>Website needs confirmation</span>
+                                <span style={{ color: "var(--ip-warning)" }}>Website needs confirmation</span>
  )}
                             </div>
                           </div>
@@ -734,17 +730,17 @@ function CompanyWorkspace() {
 
  {/* Industry & Location */}
                       <td style={{ padding: "12px 14px" }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: "#1e293b" }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
  {item.industry || "Enterprise"}
                         </div>
-                        <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 2 }}>
  {item.location || "India"}
                         </div>
                       </td>
 
  {/* Revenue */}
                       <td style={{ padding: "12px 14px" }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>
  {item.revenue || "—"}
                         </span>
                       </td>
@@ -753,21 +749,21 @@ function CompanyWorkspace() {
                       <td style={{ padding: "12px 14px" }}>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
  {isCustomer ? (
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: "#ecfdf5", color: "#065f46" }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: "var(--ip-success-soft)", color: "var(--ip-success)" }}>
  Customer
                             </span>
  ) : (
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: "#eef2ff", color: "#4338ca" }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: "var(--ip-primary-soft)", color: "var(--ip-primary)" }}>
  Prospect
                             </span>
  )}
  {item.domain && (
-                            <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0" }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)" }}>
  ✓ Website
                             </span>
  )}
  {extra.verified_mca && (
-                            <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#eff6ff", color: "#1e40af", border: "1px solid #bfdbfe" }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "var(--ip-secondary-soft)", color: "var(--ip-info)", border: "1px solid var(--ip-line-strong)" }}>
  ✓ Registration checked
                             </span>
  )}
@@ -784,8 +780,8 @@ function CompanyWorkspace() {
  fontWeight: 700,
  padding: "4px 10px",
  borderRadius: 6,
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  textDecoration: "none",
  }}
  >
@@ -799,9 +795,9 @@ function CompanyWorkspace() {
  fontWeight: 650,
  padding: "4px 8px",
  borderRadius: 6,
- background: "#f1f5f9",
- color: "#1e293b",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface-2)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  textDecoration: "none",
  }}
  aria-label="Open shared inbox"
@@ -843,8 +839,8 @@ function CompanyWorkspace() {
  {leads.length > 0 && visibleLeads.length === 0 && (
           <div className="empty-state" style={{ textAlign: "center", padding: "30px 20px" }}>
             <UiIcon name="search" size={28} />
-            <h3 style={{ fontSize: 16, color: "#0f172a", margin: "8px 0" }}>No matching companies found</h3>
-            <p style={{ fontSize: 13, color: "#64748b" }}>Try a different keyword or reset the filter.</p>
+            <h3 style={{ fontSize: 16, color: "var(--ip-ink)", margin: "8px 0" }}>No matching companies found</h3>
+            <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>Try a different keyword or reset the filter.</p>
           </div>
  )}
 

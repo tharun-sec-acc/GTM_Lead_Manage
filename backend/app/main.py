@@ -94,6 +94,7 @@ from app.landing.routes import router as landing_router, public_router as landin
 from app.developer.routes import router as developer_router
 from app.auth.dependencies import get_tenant_context, TenantContext
 from app.config import settings
+from app.telemetry import init_telemetry
 
 logger = logging.getLogger("gtmprospecting.main")
 APP_START_TIME = datetime.now(timezone.utc)
@@ -114,6 +115,7 @@ app = FastAPI(
     title="InsightPilots Sales Intelligence Platform",
     lifespan=lifespan,
 )
+init_telemetry(app=app, service_name="insightpilots-api")
 app.include_router(auth_router)
 app.include_router(auth_router, prefix="/api")
 app.include_router(org_router)

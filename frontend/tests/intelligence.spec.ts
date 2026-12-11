@@ -145,6 +145,14 @@ async function mockApi(page: Page, existingResearch = false) {
   return state;
 }
 
+test("a direct intelligence job link opens the journal route", async ({ page }) => {
+  const state = await mockApi(page, true);
+  state.polls = 2;
+  const response = await page.goto("/intelligence/jobs/job-test");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Company research report" })).toBeVisible();
+});
+
 test("research uses explicit configuration and renders persisted progress, financial evidence and retry", async ({ page }) => {
   const state = await mockApi(page);
   await page.goto("/intelligence");

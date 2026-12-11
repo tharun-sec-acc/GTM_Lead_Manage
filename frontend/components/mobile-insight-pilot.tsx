@@ -77,7 +77,16 @@ export default function MobileInsightPilot() {
     }
   }
 
-  useEffect(() => { loadFollowups(); }, []);
+  useEffect(() => {
+    loadFollowups();
+    (async () => {
+      try {
+        const response = await fetchWithAuth(`${API}/api/crm/leads?limit=8`);
+        if (response.ok) setLeads(await response.json());
+      } catch { /* recent leads are best-effort */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function chooseLead(lead: Lead) {
     setSelected(lead);
@@ -132,6 +141,10 @@ export default function MobileInsightPilot() {
           <BrandLink href="/dashboard" />
           <h1>Today&apos;s selling desk</h1>
           <p>Search a lead, update it, and stay on top of follow-ups.</p>
+          <p className="mobile-pilot-meta" style={{ marginTop: 6 }}>
+            {openFollowups.length} open follow-up{openFollowups.length === 1 ? "" : "s"}
+            {" · "}{leads.length} lead{leads.length === 1 ? "" : "s"} in view
+          </p>
         </div>
       </header>
 
@@ -165,7 +178,12 @@ export default function MobileInsightPilot() {
 
       <section className="mobile-pilot-card mobile-pilot-followups" aria-labelledby="mobile-pilot-followups-title">
         <div className="mobile-pilot-card-heading"><div><span className="mobile-pilot-label">Your queue</span><h2 id="mobile-pilot-followups-title">Follow-ups</h2></div><div className="mobile-pilot-heading-actions"><button type="button" className="mobile-pilot-text-button" onClick={loadFollowups}>Refresh</button><span className="mobile-pilot-count">{openFollowups.length}</span></div></div>
-        {openFollowups.length === 0 ? <p className="mobile-pilot-empty">You are clear for now.</p> : openFollowups.map(item => <article key={item.id} className="mobile-pilot-followup"><div><strong>{item.title}</strong><span>{item.company_name || "General follow-up"}</span><small>{dateLabel(item.due_at)} · {item.priority} priority</small></div><button type="button" onClick={() => completeFollowup(item.id)} disabled={completingId === item.id} aria-label={`Complete ${item.title}`}>{completingId === item.id ? "…" : "Done"}</button></article>)}
+        {openFollowups.length === 0 ? <p className="mobile-pilot-empty">Nothing due — enjoy the quiet, or search a lead above to get ahead.</p> : openFollowups.map(item => {
+            const due = item.due_at ? new Date(item.due_at).getTime() : null;
+            const overdue = due !== null && due < Date.now();
+            const dueToday = due !== null && !overdue && due < Date.now() + 86400000;
+            return <article key={item.id} className="mobile-pilot-followup"><div><strong>{item.title}</strong><span>{item.company_name || "General follow-up"}</span><small style={overdue ? { color: "#dc2626", fontWeight: 700 } : dueToday ? { color: "#d97706", fontWeight: 700 } : undefined}>{dateLabel(item.due_at)}{overdue ? " · overdue" : dueToday ? " · due today" : ""} · {item.priority} priority</small></div><button type="button" onClick={() => completeFollowup(item.id)} disabled={completingId === item.id} aria-label={`Complete ${item.title}`}>{completingId === item.id ? "…" : "Done"}</button></article>;
+          })}
       </section>
 
       {notice && <p className="mobile-pilot-notice" role="status">{notice}</p>}

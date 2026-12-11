@@ -49,17 +49,17 @@ function badgeStyle(state: string) {
   switch (state) {
     case "PRODUCTION_READY":
     case "LIVE_VERIFIED":
-      return { background: "#dcfce7", color: "#166534", border: "1px solid #86efac" };
+      return { background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid #86efac" };
     case "TESTED":
       return { background: "#dbeafe", color: "#1e40af", border: "1px solid #93c5fd" };
     case "FAILING":
     case "BLOCKED":
-      return { background: "#fee2e2", color: "#991b1b", border: "1px solid #fca5a5" };
+      return { background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid #fca5a5" };
     case "MOCK_ONLY":
     case "PARTIAL":
       return { background: "#fef9c3", color: "#854d0e", border: "1px solid #fde047" };
     default:
-      return { background: "#f1f5f9", color: "#334155", border: "1px solid #cbd5e1" };
+      return { background: "var(--ip-surface-2)", color: "var(--ip-ink)", border: "1px solid var(--ip-line-strong)" };
   }
 }
 
@@ -70,7 +70,7 @@ function renderCheckCell(passed: boolean, raw: string) {
   if (passed) {
     return <span title="Verified by automated test" style={{ color: "#16a34a", fontWeight: 700 }}>[✓]</span>;
   }
-  return <span title="Not yet verified" style={{ color: "#94a3b8" }}>[ ]</span>;
+  return <span title="Not yet verified" style={{ color: "var(--ip-faint)" }}>[ ]</span>;
 }
 
 export default function AdminQualityRegistryPage() {
@@ -122,7 +122,7 @@ export default function AdminQualityRegistryPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>Feature Verification Registry</h1>
-          <p style={{ margin: "6px 0 0", color: "#475569", fontSize: 14 }}>
+          <p style={{ margin: "6px 0 0", color: "var(--ip-muted)", fontSize: 14 }}>
             Populated automatically from backend pytest runs, Playwright E2E reports, and live tenant integration telemetry.
           </p>
         </div>
@@ -130,7 +130,7 @@ export default function AdminQualityRegistryPage() {
           <button
             type="button"
             onClick={loadRegistry}
-            style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#ffffff", cursor: "pointer", fontWeight: 600 }}
+            style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", cursor: "pointer", fontWeight: 600 }}
           >
             Refresh
           </button>
@@ -138,16 +138,16 @@ export default function AdminQualityRegistryPage() {
             type="button"
             onClick={handleCopyReport}
             disabled={!data}
-            style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#4f46e5", color: "#ffffff", cursor: "pointer", fontWeight: 600 }}
+            style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--ip-primary)", color: "var(--ip-on-primary)", cursor: "pointer", fontWeight: 600 }}
           >
             {copied ? "Copied!" : "Copy report"}
           </button>
         </div>
       </div>
 
-      {loading && <div style={{ padding: 24, color: "#64748b" }}>Loading verification registry…</div>}
+      {loading && <div style={{ padding: 24, color: "var(--ip-muted)" }}>Loading verification registry…</div>}
       {error && (
-        <div style={{ padding: 16, borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", marginBottom: 16 }}>
+        <div style={{ padding: 16, borderRadius: 8, background: "var(--ip-error-soft)", border: "1px solid var(--ip-error-soft)", color: "var(--ip-error)", marginBottom: 16 }}>
           {error}
         </div>
       )}
@@ -155,26 +155,26 @@ export default function AdminQualityRegistryPage() {
       {data && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: 24 }}>
-            <div style={{ padding: 16, borderRadius: 10, border: "1px solid #e2e8f0", background: "#ffffff" }}>
-              <div style={{ fontSize: 28, fontWeight: 800, color: "#0f172a" }}>{data.summary.completion_pct}%</div>
-              <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
+            <div style={{ padding: 16, borderRadius: 10, border: "1px solid var(--ip-line)", background: "var(--ip-surface)" }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: "var(--ip-ink)" }}>{data.summary.completion_pct}%</div>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>
                 {data.summary.completed_checks} of {data.summary.total_checks} verification checks complete
               </div>
             </div>
-            <div style={{ padding: 16, borderRadius: 10, border: "1px solid #e2e8f0", background: "#ffffff" }}>
-              <div style={{ fontSize: 28, fontWeight: 800, color: "#0f172a" }}>{data.summary.backend_total_tests}</div>
-              <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>Automated backend tests recorded</div>
+            <div style={{ padding: 16, borderRadius: 10, border: "1px solid var(--ip-line)", background: "var(--ip-surface)" }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: "var(--ip-ink)" }}>{data.summary.backend_total_tests}</div>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>Automated backend tests recorded</div>
             </div>
-            <div style={{ padding: 16, borderRadius: 10, border: "1px solid #e2e8f0", background: "#ffffff" }}>
-              <div style={{ fontSize: 28, fontWeight: 800, color: "#0f172a" }}>{data.summary.e2e_total_tests}</div>
-              <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>Playwright E2E specs recorded</div>
+            <div style={{ padding: 16, borderRadius: 10, border: "1px solid var(--ip-line)", background: "var(--ip-surface)" }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: "var(--ip-ink)" }}>{data.summary.e2e_total_tests}</div>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>Playwright E2E specs recorded</div>
             </div>
           </div>
 
-          <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid #e2e8f0", background: "#ffffff", marginBottom: 28 }}>
+          <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", marginBottom: 28 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
-                <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left" }}>
+                <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", textAlign: "left" }}>
                   <th style={{ padding: "12px 14px" }}>Feature</th>
                   <th style={{ padding: "12px 14px" }}>Workspace</th>
                   <th style={{ padding: "12px 14px" }}>Lifecycle State</th>
@@ -189,7 +189,7 @@ export default function AdminQualityRegistryPage() {
                 {data.features.map((f) => (
                   <tr key={f.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                     <td style={{ padding: "11px 14px", fontWeight: 600 }}>{f.name}</td>
-                    <td style={{ padding: "11px 14px", color: "#64748b" }}>{f.category}</td>
+                    <td style={{ padding: "11px 14px", color: "var(--ip-muted)" }}>{f.category}</td>
                     <td style={{ padding: "11px 14px" }}>
                       <span
                         style={{
@@ -232,8 +232,8 @@ export default function AdminQualityRegistryPage() {
                 style={{
                   padding: "10px 14px",
                   borderRadius: 8,
-                  border: "1px solid #e2e8f0",
-                  background: "#ffffff",
+                  border: "1px solid var(--ip-line)",
+                  background: "var(--ip-surface)",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",

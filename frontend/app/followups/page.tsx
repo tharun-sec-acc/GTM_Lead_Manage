@@ -152,7 +152,7 @@ export default function FollowupsPage() {
     <div style={{ maxWidth: 1440, margin: "0 auto", padding: "24px 28px" }} className="anim-card-rise">
  {/* Top Banner */}
       <div style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%)",
+ background: "#183C49",
  borderRadius: 16,
  padding: "24px 30px",
  color: "#ffffff",
@@ -202,8 +202,8 @@ export default function FollowupsPage() {
  style={{
  padding: "9px 18px",
  borderRadius: 8,
- background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontSize: 13,
  fontWeight: 700,
@@ -218,52 +218,52 @@ export default function FollowupsPage() {
 
  {/* Notifications */}
  {statusNotice && (
-        <div style={{ padding: "10px 18px", borderRadius: 8, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", marginBottom: 20, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ padding: "10px 18px", borderRadius: 8, background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", marginBottom: 20, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>{statusNotice}</span>
-          <button onClick={() => setStatusNotice(null)} style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", fontSize: 16 }}>✕</button>
+          <button onClick={() => setStatusNotice(null)} style={{ background: "none", border: "none", color: "var(--ip-success)", cursor: "pointer", fontSize: 16 }}>✕</button>
         </div>
  )}
 
  {/* Metrics Row */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 20px", borderRadius: 12, border: "1px solid var(--ip-line)", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: overdueCount > 0 ? "#e11d48" : "#64748b", textTransform: "uppercase" }}>
  Overdue Attention
           </span>
           <div style={{ fontSize: 26, fontWeight: 800, color: overdueCount > 0 ? "#e11d48" : "#0f172a", marginTop: 4 }}>
  {overdueCount}
           </div>
-          <small style={{ color: "#64748b", fontSize: 11.5 }}>Requires immediate rep contact</small>
+          <small style={{ color: "var(--ip-muted)", fontSize: 11.5 }}>Requires immediate rep contact</small>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: "#4f46e5", textTransform: "uppercase" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 20px", borderRadius: 12, border: "1px solid var(--ip-line)", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
+          <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase" }}>
  Scheduled Today
           </span>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {todayCount}
           </div>
-          <small style={{ color: "#64748b", fontSize: 11.5 }}>Due before midnight</small>
+          <small style={{ color: "var(--ip-muted)", fontSize: 11.5 }}>Due before midnight</small>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 20px", borderRadius: 12, border: "1px solid var(--ip-line)", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: "#059669", textTransform: "uppercase" }}>
  Active Queue
           </span>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {openCount}
           </div>
-          <small style={{ color: "#64748b", fontSize: 11.5 }}>Total pending across accounts</small>
+          <small style={{ color: "var(--ip-muted)", fontSize: 11.5 }}>Total pending across accounts</small>
         </div>
 
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: "#166534", textTransform: "uppercase" }}>
+        <div style={{ background: "var(--ip-surface)", padding: "16px 20px", borderRadius: 12, border: "1px solid var(--ip-line)", boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)" }}>
+          <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-success)", textTransform: "uppercase" }}>
  Completed
           </span>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {completedCount}
           </div>
-          <small style={{ color: "#64748b", fontSize: 11.5 }}>Logged to CRM timeline</small>
+          <small style={{ color: "var(--ip-muted)", fontSize: 11.5 }}>Logged to CRM timeline</small>
         </div>
       </div>
 
@@ -272,10 +272,10 @@ export default function FollowupsPage() {
  display: "flex",
  alignItems: "center",
  gap: 8,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  padding: "6px 8px",
  borderRadius: 12,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  marginBottom: 24,
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  }}>
@@ -363,10 +363,10 @@ export default function FollowupsPage() {
  style={{
  padding: "7px 14px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12.5,
  width: 300,
- background: "#fff",
+ background: "var(--ip-surface)",
  }}
             />
           </div>
@@ -374,7 +374,7 @@ export default function FollowupsPage() {
  {/* Follow-up Cards List */}
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
  {loading ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#64748b" }}>Loading follow-up queue...</div>
+              <div style={{ textAlign: "center", padding: 40, color: "var(--ip-muted)" }}>Loading follow-up queue...</div>
  ) : filteredTasks.length > 0 ? (
  filteredTasks.map((t) => {
  const isOpen = t.status === "open";
@@ -412,11 +412,11 @@ export default function FollowupsPage() {
                         </span>
 
  {t.is_customer ? (
-                          <span style={{ fontSize: 10.5, fontWeight: 800, background: "#ecfdf5", color: "#047857", padding: "2px 8px", borderRadius: 4, border: "1px solid #a7f3d0" }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 800, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 4, border: "1px solid var(--ip-success-soft)" }}>
  Customer Account
                           </span>
  ) : (
-                          <span style={{ fontSize: 10.5, fontWeight: 800, background: "#eef2ff", color: "#4338ca", padding: "2px 8px", borderRadius: 4, border: "1px solid #c7d2fe" }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 800, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "2px 8px", borderRadius: 4, border: "1px solid var(--ip-line-strong)" }}>
  Prospect Lead
                           </span>
  )}
@@ -433,15 +433,15 @@ export default function FollowupsPage() {
                         </span>
                       </div>
 
-                      <div style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", textDecoration: isOpen ? "none" : "line-through" }}>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: "var(--ip-ink)", textDecoration: isOpen ? "none" : "line-through" }}>
  {t.title}
                       </div>
 
  {t.description && (
-                        <div style={{ fontSize: 13, color: "#475569", marginTop: 3 }}>{t.description}</div>
+                        <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 3 }}>{t.description}</div>
  )}
 
-                      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginTop: 8, fontSize: 12, color: "#475569" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginTop: 8, fontSize: 12, color: "var(--ip-muted)" }}>
                         <div>
                           <strong> {t.company_name || "Enterprise Account"}</strong>
                         </div>
@@ -465,9 +465,9 @@ export default function FollowupsPage() {
  style={{
  padding: "7px 14px",
  borderRadius: 6,
- background: "#dcfce7",
- color: "#166534",
- border: "1px solid #bbf7d0",
+ background: "var(--ip-success-soft)",
+ color: "var(--ip-success)",
+ border: "1px solid var(--ip-success-soft)",
  fontSize: 12,
  fontWeight: 700,
  textDecoration: "none",
@@ -521,14 +521,14 @@ export default function FollowupsPage() {
  );
  })
  ) : (
-              <div style={{ textAlign: "center", padding: "50px 20px", background: "#ffffff", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+              <div style={{ textAlign: "center", padding: "50px 20px", background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--ip-line)" }}>
                 <div style={{ fontSize: 36, marginBottom: 12 }}><UiIcon name="spark" size={16} /></div>
-                <strong style={{ fontSize: 16, color: "#0f172a", display: "block" }}>No follow-ups match this filter</strong>
-                <p style={{ color: "#64748b", fontSize: 13, margin: "6px 0 16px 0" }}>All customer checkpoints and lead outreach are on schedule.</p>
+                <strong style={{ fontSize: 16, color: "var(--ip-ink)", display: "block" }}>No follow-ups match this filter</strong>
+                <p style={{ color: "var(--ip-muted)", fontSize: 13, margin: "6px 0 16px 0" }}>All customer checkpoints and lead outreach are on schedule.</p>
                 <button
  type="button"
  onClick={() => setShowScheduleModal(true)}
- style={{ padding: "8px 18px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 18px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  + Schedule Follow-up
                 </button>
@@ -540,7 +540,7 @@ export default function FollowupsPage() {
 
  {/* TAB 2: AUTOMATED OUTREACH SEQUENCES */}
  {activeTab === "sequences" && (
-        <div style={{ background: "#ffffff", borderRadius: 14, border: "1px solid #e2e8f0", padding: 20 }}>
+        <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--ip-line)", padding: 20 }}>
           <OutreachWorkspace />
         </div>
  )}
@@ -561,7 +561,7 @@ export default function FollowupsPage() {
           <form
  onSubmit={handleScheduleTask}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
  padding: 24,
  maxWidth: 480,
@@ -573,12 +573,12 @@ export default function FollowupsPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="clock" size={16} /></span>
-                <strong style={{ fontSize: 17, color: "#0f172a" }}>Schedule Revenue Follow-up</strong>
+                <strong style={{ fontSize: 17, color: "var(--ip-ink)" }}>Schedule Revenue Follow-up</strong>
               </div>
               <button
  type="button"
  onClick={() => setShowScheduleModal(false)}
- style={{ background: "none", border: "none", fontSize: 18, color: "#64748b", cursor: "pointer" }}
+ style={{ background: "none", border: "none", fontSize: 18, color: "var(--ip-muted)", cursor: "pointer" }}
  >
  ✕
               </button>
@@ -586,7 +586,7 @@ export default function FollowupsPage() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Follow-up Action / Title *
                 </label>
                 <input
@@ -594,19 +594,19 @@ export default function FollowupsPage() {
  placeholder="e.g. WhatsApp Followup: Send revised CPQ quote &amp; GST breakdown"
  value={newTitle}
  onChange={(e) => setNewTitle(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Priority
                   </label>
                   <select
  value={newPriority}
  onChange={(e) => setNewPriority(e.target.value as any)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                     <option value="high"> High Priority</option>
                     <option value="medium"> Medium Priority</option>
@@ -615,20 +615,20 @@ export default function FollowupsPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Due Date &amp; Time
                   </label>
                   <input
  type="datetime-local"
  value={newDueAt}
  onChange={(e) => setNewDueAt(e.target.value)}
- style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Follow-up Context / Remarks
                 </label>
                 <textarea
@@ -636,7 +636,7 @@ export default function FollowupsPage() {
  placeholder="Notes, required documents, or discussion agenda..."
  value={newDesc}
  onChange={(e) => setNewDesc(e.target.value)}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12.5 }}
                 />
               </div>
 
@@ -644,14 +644,14 @@ export default function FollowupsPage() {
                 <button
  type="button"
  onClick={() => setShowScheduleModal(false)}
- style={{ padding: "8px 16px", borderRadius: 6, background: "#f1f5f9", border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, background: "var(--ip-surface-2)", border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                 </button>
                 <button
  type="submit"
  disabled={isSubmitting}
- style={{ padding: "8px 20px", borderRadius: 6, background: "#4f46e5", color: "#ffffff", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 20px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  {isSubmitting ? "Scheduling..." : "Schedule Follow-up"}
                 </button>

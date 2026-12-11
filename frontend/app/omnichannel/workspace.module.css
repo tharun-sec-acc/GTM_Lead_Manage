@@ -9,6 +9,19 @@
   min-width: 0;
 }
 
+.inboxContextEmpty {
+  padding: 18px;
+  border: 1px solid var(--ip-line);
+  border-radius: var(--ip-radius-md);
+  background: var(--ip-surface);
+}
+
+.inboxContextEmpty p {
+  margin: 5px 0 0;
+  color: var(--ip-muted);
+  font-size: 13px;
+}
+
 @media (max-width: 1280px) {
   .inboxGrid {
     grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);

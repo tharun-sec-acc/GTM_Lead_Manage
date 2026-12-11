@@ -51,7 +51,7 @@ def auth_setup(db_session):
     db_session.flush()
 
     user = User(
-        email="revops@solwer.ai",
+        email="revops@insightpilots.ai",
         hashed_password=hash_password("Pass12345!"),
         full_name="RevOps Manager",
         is_active=True,

@@ -372,7 +372,7 @@ def test_telephony_tenant_integrations_vault(telephony_db):
         headers=headers,
         json={
             "secrets": {
-                "exotel_sid": "solwerenterprises",
+                "exotel_sid": "insightpilotsenterprises",
                 "exotel_token": "secret_exotel_token_12345",
                 "caller_id": "080-47192834",
             },

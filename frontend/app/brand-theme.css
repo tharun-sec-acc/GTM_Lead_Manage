@@ -1,18 +1,7 @@
 :root {
-  --ip-ink: #18233b;
-  --ip-muted: #4d5972;
-  --ip-paper: #f8fafc;
-  --ip-line: #dfe5ef;
-  --ip-primary: #4b3ab2;
-  --ip-primary-hover: #3d2e93;
-  --ip-violet: #ede9ff;
-  --ip-mint: #e5f7ed;
-  --ip-green: #14674b;
   --ip-arrival: ip-arrive;
   --ip-fade: ip-fade-in;
-  --ip-ease: cubic-bezier(.22, .75, .24, 1);
-  --ip-glow: radial-gradient(ellipse at 87% 14%, #e6e0ff 0, transparent 61%),
-    radial-gradient(ellipse at 9% 89%, #e0f7ed 0, transparent 59%), #fcfbff;
+
 }
 
 .ip-brand {
@@ -46,45 +35,44 @@
 .app-shell { background: var(--ip-paper); }
 .app-shell .sidebar {
   color: var(--ip-ink);
-  background: #fff;
+  background: var(--ip-surface);
   border-color: var(--ip-line);
-  box-shadow: 5px 0 26px #22295009;
 }
-.app-shell :is(.sidebar-top, .sidebar-bottom-fixed) { background: #fff; border-color: var(--ip-line); }
+.app-shell :is(.sidebar-top, .sidebar-bottom-fixed) { background: var(--ip-surface); border-color: var(--ip-line); }
 .sidebar-top .ip-brand { margin: 2px 4px 12px; }
-.app-shell .sidebar-scrollable { scrollbar-color: #c7cbe1 transparent; }
-.app-shell .sidebar-scrollable::-webkit-scrollbar-thumb { background: #c7cbe1; }
-.app-shell .nav-caption { color: #647087; }
+.app-shell .sidebar-scrollable { scrollbar-color: var(--ip-line-strong) transparent; }
+.app-shell .sidebar-scrollable::-webkit-scrollbar-thumb { background: var(--ip-line-strong); }
+.app-shell .nav-caption { color: var(--ip-muted); }
 .app-shell .nav-link, .app-shell .nav-link svg { color: var(--ip-muted); }
 .app-shell .nav-link { transition: background .2s, color .2s; }
 .app-shell .nav-link svg { transition: color .2s, transform .22s var(--ip-ease); }
-.app-shell .nav-link:hover { background: #f1effb; color: var(--ip-primary); }
+.app-shell .nav-link:hover { background: var(--ip-primary-soft); color: var(--ip-primary); }
 .app-shell .nav-link:hover svg { color: var(--ip-primary); transform: translateX(2px); }
-.app-shell .nav-link.active { color: var(--ip-primary); background: var(--ip-violet); }
+.app-shell .nav-link.active { color: var(--ip-primary); background: var(--ip-primary-soft); }
 .app-shell .nav-link.active svg { color: var(--ip-primary); }
 .app-shell .nav-link.active::before { background: var(--ip-primary); }
 
 .app-shell .org-trigger, .app-shell .sidebar-signout {
-  background: #f7f8fd !important;
+  background: var(--ip-paper) !important;
   color: var(--ip-ink) !important;
   border-color: var(--ip-line) !important;
 }
 .app-shell .org-trigger > svg { color: var(--ip-primary); }
 .app-shell .org-trigger:hover:not(:disabled), .app-shell .sidebar-signout:hover:not(:disabled) {
-  background: var(--ip-violet) !important;
-  border-color: #d5cdf6 !important;
+  background: var(--ip-primary-soft) !important;
+  border-color: var(--ip-line-strong) !important;
   color: var(--ip-primary) !important;
 }
 .app-shell .sidebar-user strong { color: var(--ip-ink); }
 .app-shell .sidebar-user small { color: var(--ip-muted); }
-.app-shell .sidebar-guide { background: #f6f4ff; border-color: var(--ip-line); }
+.app-shell .sidebar-guide { background: var(--ip-secondary-soft); border-color: var(--ip-line); }
 .app-shell .sidebar-guide strong { color: var(--ip-ink); }
 .app-shell .sidebar-guide p { color: var(--ip-muted); }
 .app-shell .sidebar-guide a { color: var(--ip-primary); }
-.app-shell .sidebar-guide .icon-tile { background: var(--ip-violet); color: var(--ip-primary); }
-.app-shell .workspace-topbar { background: #fafbffee; border-color: var(--ip-line); }
-.app-shell .topbar-search { background: #f1f2fb; border-color: #e0e2f2; }
-.app-shell .topbar-search:hover:not(:disabled) { background: #fff; color: var(--ip-primary); }
+.app-shell .sidebar-guide .icon-tile { background: var(--ip-primary-soft); color: var(--ip-primary); }
+.app-shell .workspace-topbar { background: var(--ip-surface); border-color: var(--ip-line); }
+.app-shell .topbar-search { background: var(--ip-paper); border-color: var(--ip-line); }
+.app-shell .topbar-search:hover:not(:disabled) { background: var(--ip-surface); color: var(--ip-primary); }
 .app-shell #workspace-content > main { animation: ip-arrive .42s var(--ip-ease); }
 .topbar-brand { display: none; }
 
@@ -100,7 +88,7 @@
 .account-surface {
   min-height: 100svh;
   color: var(--ip-ink);
-  background: var(--ip-glow);
+  background: var(--ip-paper);
 }
 
 .account-brandbar {
@@ -109,6 +97,45 @@
   align-items: center;
   min-height: 72px;
   border-bottom: 1px solid var(--ip-line);
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr);
+  min-height: calc(100svh - 72px);
+}
+
+.account-brand-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  padding: clamp(30px, 7vw, 96px);
+  overflow: hidden;
+  background: #183C49;
+  border-inline-end: 1px solid var(--ip-line);
+}
+
+.account-brand-panel p {
+  margin: 0;
+  color: #F0F2EF;
+  font: 500 clamp(2.6rem, 5.3vw, 5.4rem)/.99 var(--ip-editorial);
+  letter-spacing: -.06em;
+}
+
+.account-geometry {
+  position: absolute;
+  z-index: -1;
+  inset: 5% -6% auto auto;
+  width: min(113%, 560px);
+  color: #9FBFC2;
+}
+
+.public-workspace { min-height: 100svh; background: var(--ip-paper); }
+
+@media (max-width: 720px) {
+  .account-layout { grid-template-columns: 1fr; }
+  .account-brand-panel { display: none; }
 }
 
 .account-view { color: var(--ip-ink); animation: ip-arrive .48s var(--ip-ease) both; }
@@ -146,12 +173,12 @@
   max-width: 580px;
   margin: clamp(32px, 9vw, 110px) auto;
   padding: 26px;
-  background: #fff;
+  background: var(--ip-surface);
   border: 1px solid var(--ip-line);
   border-radius: 17px;
   color: var(--ip-ink);
 }
-.ip-recovery-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; color: var(--ip-primary); background: var(--ip-violet); }
+.ip-recovery-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; color: var(--ip-primary); background: var(--ip-primary-soft); }
 .ip-recovery p { color: var(--ip-muted); }
 .ip-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .ip-recovery-actions a { padding: 8px 0; color: var(--ip-primary); font-weight: 650; }

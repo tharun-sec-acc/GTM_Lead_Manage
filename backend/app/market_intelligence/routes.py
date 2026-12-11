@@ -179,7 +179,7 @@ def get_market_feed(
 
 @router.get("/opportunities", response_model=list[OpportunitySignalItem])
 def get_opportunity_signals(
-    product: Optional[str] = Query(None, description="Filter by Solwer product code e.g. TWMS"),
+    product: Optional[str] = Query(None, description="Filter by InsightPilots product code e.g. TWMS"),
     priority: Optional[str] = Query(None, description="high, medium, low"),
     company_status: Optional[str] = Query(None, description="existing or new"),
     review_status: Optional[str] = Query(None, description="new, reviewed, approved, dismissed"),
@@ -188,7 +188,7 @@ def get_opportunity_signals(
     limit: int = Query(200, ge=1, le=500),
     session: Session = Depends(get_db),
 ):
-    """Retrieves qualified Solwer product opportunities with explainable dual scores."""
+    """Retrieves qualified InsightPilots product opportunities with explainable dual scores."""
     query = (
         select(OpportunitySignal)
         .join(ProductCatalog, OpportunitySignal.product_id == ProductCatalog.id)
@@ -589,7 +589,7 @@ def delete_watchlist_entry(watchlist_id: str, session: Session = Depends(get_db)
 
 @router.get("/products", response_model=list[ProductCatalogItem])
 def get_product_catalogue(session: Session = Depends(get_db)):
-    """Returns official Solwer product catalogue and capabilities."""
+    """Returns official InsightPilots product catalogue and capabilities."""
     products = session.scalars(
         select(ProductCatalog).where(ProductCatalog.is_active == True).order_by(ProductCatalog.priority.asc())
     ).all()
@@ -628,7 +628,7 @@ def trigger_inbound_market_webhook(
     1. Article ingestion & deduplication
     2. Bedrock/heuristic event classification
     3. Company resolution & CRM lead matching
-    4. Solwer product opportunity evaluation & explainable dual-scoring
+    4. InsightPilots product opportunity evaluation & explainable dual-scoring
     5. MarketAlert creation
     6. Outbound webhook notification dispatch to subscribed endpoints (Slack, Teams, CRMs)
     """
@@ -726,7 +726,7 @@ def trigger_inbound_market_webhook(
     session.add(event)
     session.flush()
 
-    # 7. Evaluate Solwer Products
+    # 7. Evaluate InsightPilots Products
     opportunities = orchestrator.product_matcher.evaluate_event_for_opportunities(
         session=session,
         event=event,
@@ -740,7 +740,7 @@ def trigger_inbound_market_webhook(
 
     if not alerts and opportunities:
         top_opp = opportunities[0]
-        top_prod_name = getattr(top_opp.product, "name", "Solwer Solution")
+        top_prod_name = getattr(top_opp.product, "name", "InsightPilots Solution")
         fallback_alert = MarketAlert(
             opportunity_id=top_opp.id,
             alert_type="webhook_triggered_opportunity",

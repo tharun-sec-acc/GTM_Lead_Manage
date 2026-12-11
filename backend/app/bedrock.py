@@ -276,8 +276,8 @@ def _safe_line(value: str | None, *, limit: int = 220) -> str:
     return text[:limit].rstrip() if text else ""
 
 
-DENSO_SOLWER_TWMS_ICP = """
-ICP for DENSO SOLWER TWMS campaign:
+DENSO_INSIGHTPILOTS_TWMS_ICP = """
+ICP for DENSO INSIGHT PILOTS TWMS campaign:
 Target Companies:
 - Geography: PAN India
 - Revenue: ₹100 Cr+ annually
@@ -302,12 +302,12 @@ Important: Prioritize companies with complex transport and warehouse operations 
 """
 
 
-def build_denso_solwer_twms_sequence(
+def build_denso_insightpilots_twms_sequence(
     company: str,
     contact_first_name: str | None = None,
     steps: int = 4,
 ) -> list[dict[str, str]]:
-    """Build personalized LeadRoad <> DENSO Solwer TWMS 4-step outreach and follow-up copy."""
+    """Build personalized LeadRoad <> DENSO InsightPilots TWMS 4-step outreach and follow-up copy."""
     safe_company = (company or "your company").strip() or "your company"
     first_name = (contact_first_name or "").strip() or "there"
 
@@ -317,11 +317,11 @@ def build_denso_solwer_twms_sequence(
         f"Are transport and warehouse costs increasing at {safe_company}?\n\n"
         "For manufacturers managing multiple plants, warehouses, and transporters, - manual coordination, "
         "limited shipment visibility, and poor vehicle utilization can increase operation costs.\n\n"
-        "DENSO's Solwer TWMS helps digitize and optimize inbound and outbound operations, from raw material movement "
+        "DENSO's InsightPilots TWMS helps digitize and optimize inbound and outbound operations, from raw material movement "
         "to finished goods delivery and e-POD.\n\n"
         "With vehicle selection, load optimization, route planning, and real-time shipment visibility, the platform "
         "offers potential transport cost savings of up to 20–30%.\n\n"
-        "Built on DENSO's 75+ years of manufacturing experience, Solwer can also be customized around your existing "
+        "Built on DENSO's 75+ years of manufacturing experience, InsightPilots can also be customized around your existing "
         "processes and ERP.\n\n"
         "Would you be open to a quick 15-minute discussion?"
     )
@@ -331,8 +331,8 @@ def build_denso_solwer_twms_sequence(
         f"Hi {first_name},\n\n"
         "Did you get a chance to go through my last email? If not, I'll keep it short.\n\n"
         f"We could help {safe_company} reduce transportation costs.\n\n"
-        "Solwer helps your team select the right vehicles, improve truck capacity utilization, and plan efficient delivery routes.\n\n"
-        "Solwer gives you end-to-end visibility; this means fewer underutilized trucks, fewer trips, and better control over transportation costs.\n\n"
+        "InsightPilots helps your team select the right vehicles, improve truck capacity utilization, and plan efficient delivery routes.\n\n"
+        "InsightPilots gives you end-to-end visibility; this means fewer underutilized trucks, fewer trips, and better control over transportation costs.\n\n"
         "The platform also supports both in-house fleets and third-party transporters.\n\n"
         f"Would you be open to exploring how this could work for {safe_company}?"
     )
@@ -341,9 +341,9 @@ def build_denso_solwer_twms_sequence(
         f"Hi {first_name},\n\n"
         "I understand you might be busy with your schedule. I'll keep it short.\n\n"
         "Even with SAP or another ERP in place, manufacturers can still have gaps in day-to-day warehouse and transport operations.\n\n"
-        f"Solwer can work alongside existing systems to help {safe_company} digitize processes such as inventory movement, "
+        f"InsightPilots can work alongside existing systems to help {safe_company} digitize processes such as inventory movement, "
         "picking, dispatch, and delivery tracking.\n\n"
-        "We first understand your requirements and existing processes, then customize Solwer to fit your manufacturing "
+        "We first understand your requirements and existing processes, then customize InsightPilots to fit your manufacturing "
         "and logistics operations.\n\n"
         "This helps your team improve visibility without having to replace its ERP.\n\n"
         "Would a short conversation make sense?"
@@ -353,10 +353,10 @@ def build_denso_solwer_twms_sequence(
         f"Hi {first_name},\n\n"
         "For manufacturers managing multiple locations, tracking deliveries and coordinating transporters can involve "
         "several teams and manual follow-ups.\n\n"
-        f"Solwer helps {safe_company} manage these activities through a centralized platform.\n\n"
+        f"InsightPilots helps {safe_company} manage these activities through a centralized platform.\n\n"
         "Your team can track vehicle movements, monitor consignments, receive safety alerts, and automate proof-of-delivery "
         "and invoice generation.\n\n"
-        "According to DENSO's estimates, Solwer can potentially reduce urgent shipment costs by 5–25% through better planning "
+        "According to DENSO's estimates, InsightPilots can potentially reduce urgent shipment costs by 5–25% through better planning "
         "and invoicing labour costs by 10–30% through automation.\n\n"
         f"Would you be available for a quick 15-minute call to explore this for {safe_company}?"
     )
@@ -380,7 +380,7 @@ def build_denso_solwer_twms_sequence(
                     f"Circling back to see if optimizing transport and warehouse costs is currently a priority for {safe_company}.\n\n"
                     "If you are the right person to discuss this with, I'd welcome a brief 10-minute introductory call. "
                     "Alternatively, please let me know who on your supply chain or operations team would be best to connect with.\n\n"
-                    "Best regards,\nDENSO Solwer TWMS Team"
+                    "Best regards,\nDENSO InsightPilots TWMS Team"
                 ),
             })
     return emails
@@ -392,7 +392,7 @@ def _generate_fallback_sequence(company: str, context: str, steps: int, *,
                                 template_subject: str | None = None,
                                 template_body: str | None = None):
     if not template_subject and not template_body:
-        return build_denso_solwer_twms_sequence(company, contact_first_name, steps)
+        return build_denso_insightpilots_twms_sequence(company, contact_first_name, steps)
 
     safe_company = (company or "your company").strip() or "your company"
     contact_name = (contact_first_name or "there").strip() or "there"
@@ -409,7 +409,7 @@ def _generate_fallback_sequence(company: str, context: str, steps: int, *,
     else:
         first_paragraph = (
             f"Hi {contact_name},\n\nAre transport and warehouse costs increasing at {safe_company}?\n\n"
-            "DENSO's Solwer TWMS helps digitize and optimize inbound and outbound operations."
+            "DENSO's InsightPilots TWMS helps digitize and optimize inbound and outbound operations."
         )
         if evidence:
             first_paragraph += f"\n\nContext: {evidence}"
@@ -426,7 +426,7 @@ def _generate_fallback_sequence(company: str, context: str, steps: int, *,
         elif index == 1:
             body = (
                 f"Hi {contact_name},\n\nDid you get a chance to go through my last email? "
-                f"We could help {safe_company} reduce transportation costs with Solwer TWMS."
+                f"We could help {safe_company} reduce transportation costs with InsightPilots TWMS."
             )
             if evidence:
                 body += f"\n\nRelevant context: {evidence}"
@@ -592,7 +592,7 @@ def extract_lead_conversation_intelligence(messages: list[dict], prospect_contex
         classification = "INFORMATION_REQUESTED"
         interest = "MEDIUM"
         sentiment = "CURIOUS"
-        rec = "Share Solwer TWMS technical deck and customer case study."
+        rec = "Share InsightPilots TWMS technical deck and customer case study."
     elif "not_interested" in fast_cat:
         classification = "NOT_INTERESTED"
         interest = "NONE"
@@ -719,8 +719,8 @@ def generate_sequence_with_context(ctx: GenerationContext, steps: int, *, infere
     """Generate email sequence using resolved GenerationContext. Falls back gracefully if AWS Bedrock is unavailable."""
     system_prompt = (
         "Return only a JSON object with an emails array. Each entry has subject and body strings. "
-        "Write the requested number of distinct, personalized sales emails for DENSO Solwer TWMS (Transport & Warehouse Management System). "
-        "Email 1 (Initial Cold Outreach): Subject '{{company}}’s logistics costs'. Grounded in transport and warehouse cost increases, multi-plant operations, Solwer TWMS digitizing inbound/outbound operations, 20–30% transport savings, 75+ years DENSO manufacturing experience, CTA: 'Would you be open to a quick 15-minute discussion?'. "
+        "Write the requested number of distinct, personalized sales emails for DENSO InsightPilots TWMS (Transport & Warehouse Management System). "
+        "Email 1 (Initial Cold Outreach): Subject '{{company}}’s logistics costs'. Grounded in transport and warehouse cost increases, multi-plant operations, InsightPilots TWMS digitizing inbound/outbound operations, 20–30% transport savings, 75+ years DENSO manufacturing experience, CTA: 'Would you be open to a quick 15-minute discussion?'. "
         "Email 2 (Follow-up 1): Subject 'Re: {{company}}’s logistics costs'. Focus on reducing transportation costs, load optimization, truck capacity utilization, in-house fleets + 3PL. "
         "Email 3 (Follow-up 2): Subject 'Re: {{company}}’s logistics costs'. Focus on working alongside existing SAP/ERP, inventory movement, picking, dispatch, delivery tracking without replacing ERP. "
         "Email 4 (Follow-up 3): Subject 'Re: {{company}}’s logistics costs'. Focus on centralized platform, tracking vehicle movements, safety alerts, automated proof-of-delivery (e-POD), 5–25% urgent shipment reduction, 10–30% invoicing labor reduction. "

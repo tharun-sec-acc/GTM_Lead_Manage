@@ -78,7 +78,7 @@ export default function ProductSelector() {
         aria-expanded={open}
         title={activeProduct ? `Product: ${activeProduct.name}` : "Select product"}
       >
-        <span className="product-selector-dot" style={{ background: activeProduct?.primary_color ?? "#4f46e5" }} />
+        <span className="product-selector-dot" style={{ background: activeProduct?.primary_color ?? "var(--ip-primary)" }} />
         <span className="product-selector-label">
           {loading ? "Loading…" : activeProduct ? activeProduct.name : "All Products"}
         </span>
@@ -114,7 +114,7 @@ export default function ProductSelector() {
                 aria-selected={activeSlug === p.slug}
                 onClick={() => setOpen(false)}
               >
-                <span className="product-selector-dot" style={{ background: p.primary_color ?? "#4f46e5" }} />
+                <span className="product-selector-dot" style={{ background: p.primary_color ?? "var(--ip-primary)" }} />
                 {p.name}
               </Link>
             ))

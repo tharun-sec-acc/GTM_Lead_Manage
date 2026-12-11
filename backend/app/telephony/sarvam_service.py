@@ -214,7 +214,7 @@ class SarvamVoiceAgentService:
         else:
             persona = next((p for p in AGENT_PERSONAS if p["id"] == "sdr_discovery"), AGENT_PERSONAS[0])
             objective = (
-                f"Introduce Solwer GTM AI revenue automation and fleet telematics to {lead.company_name}. "
+                f"Introduce InsightPilots AI revenue automation and fleet telematics to {lead.company_name}. "
                 f"Qualify fleet/team size, identify decision committee, and propose a 1-week pilot trial."
             )
             opening = self._get_initial_greeting(contact_name, lead.company_name, matched_lang)
@@ -256,7 +256,7 @@ class SarvamVoiceAgentService:
         lang_info = next((l for l in SUPPORTED_INDIC_LANGUAGES if l["code"] == language), SUPPORTED_INDIC_LANGUAGES[0])
 
         system_instruction = (
-            f"You are {agent_persona} from Solwer GTM calling {lead_name} at {company_name}. "
+            f"You are {agent_persona} from InsightPilots calling {lead_name} at {company_name}. "
             f"Speak naturally in {lang_info['name']} with professional, warm Indian conversational cadence. "
             f"Objective: {call_objective}. Keep initial greeting under 25 words and listen attentively."
         )
@@ -326,11 +326,11 @@ class SarvamVoiceAgentService:
             intent = "callback_later"
         else:
             if language == "hi-IN":
-                text = f"Ji {lead_name} ji, Solwer GTM ka central autonomous OS {company_name} ke sabhi operations aur lead outreach ko real-time auto-sync karta hai."
+                text = f"Ji {lead_name} ji, InsightPilots ka central autonomous OS {company_name} ke sabhi operations aur lead outreach ko real-time auto-sync karta hai."
             elif language == "kn-IN":
-                text = f"Haudu {lead_name} avare, Solwer GTM central platform {company_name} operations matthu leads annu accurate aagi handle maaduththe."
+                text = f"Haudu {lead_name} avare, InsightPilots central platform {company_name} operations matthu leads annu accurate aagi handle maaduththe."
             else:
-                text = f"Indeed {lead_name}, Solwer GTM's central autonomous OS coordinates automated Indic calling, WhatsApp follow-ups, and CRM sync for {company_name} with zero latency."
+                text = f"Indeed {lead_name}, InsightPilots's central autonomous OS coordinates automated Indic calling, WhatsApp follow-ups, and CRM sync for {company_name} with zero latency."
             intent = "general_information"
 
         lang_info = next((l for l in SUPPORTED_INDIC_LANGUAGES if l["code"] == language), SUPPORTED_INDIC_LANGUAGES[0])
@@ -436,7 +436,7 @@ class SarvamVoiceAgentService:
                 provider="google_meet",
                 title=f"Sarvam AI Scheduled Briefing - {lead.company_name}",
                 description=f"Automated meeting scheduled by Sarvam Indic Voice Agent.\n\nContext:\n{summary}",
-                join_url=f"https://meet.google.com/solwer-{lead.id[:8]}",
+                join_url=f"https://meet.google.com/insightpilots-{lead.id[:8]}",
                 scheduled_start=tomorrow.replace(hour=9, minute=30, second=0, microsecond=0),
                 scheduled_end=tomorrow.replace(hour=10, minute=0, second=0, microsecond=0),
                 meeting_type="scheduled",
@@ -485,7 +485,7 @@ class SarvamVoiceAgentService:
                 channel="whatsapp",
                 body=(
                     f"Namaste! Thank you for speaking with our Sarvam Voice Agent regarding {lead.company_name}. "
-                    f"Here is your interactive CPQ Proposal and Deal Room: https://solwer.gtm/deal-rooms/{lead.id}. "
+                    f"Here is your interactive CPQ Proposal and Deal Room: https://insightpilots.com/deal-rooms/{lead.id}. "
                     f"Feel free to reply directly to this message."
                 ),
                 status="sent",
@@ -558,34 +558,34 @@ class SarvamVoiceAgentService:
 
     def _get_initial_greeting(self, lead_name: str, company: str, language: str) -> str:
         if language == "hi-IN":
-            return f"Namaste {lead_name} ji! Main Solwer AI se Priya baat kar rahi hoon. Kya meri baat {company} ke leadership team se ho rahi hai?"
+            return f"Namaste {lead_name} ji! Main InsightPilots AI se Priya baat kar rahi hoon. Kya meri baat {company} ke leadership team se ho rahi hai?"
         elif language == "ta-IN":
-            return f"Vanakkam {lead_name} sir! Naan Solwer AI-la irundhu Priya pesuren. Ungaloda {company} operations pathi 2 minutes pesa mudiyuma?"
+            return f"Vanakkam {lead_name} sir! Naan InsightPilots AI-la irundhu Priya pesuren. Ungaloda {company} operations pathi 2 minutes pesa mudiyuma?"
         elif language == "te-IN":
-            return f"Namaskaram {lead_name} garu! Nenu Solwer AI nundi Priya ni. Mee {company} operations gurinchi matladataniki idhi manchi samayam aa?"
+            return f"Namaskaram {lead_name} garu! Nenu InsightPilots AI nundi Priya ni. Mee {company} operations gurinchi matladataniki idhi manchi samayam aa?"
         elif language == "kn-IN":
-            return f"Namaskara {lead_name} avare! Naanu Solwer AI indha Priya mathadthiradhu. Nimmadhu {company} business operations bagge mathadabahudha?"
+            return f"Namaskara {lead_name} avare! Naanu InsightPilots AI indha Priya mathadthiradhu. Nimmadhu {company} business operations bagge mathadabahudha?"
         elif language == "mr-IN":
-            return f"Namaskar {lead_name} ji! Mi Solwer AI madhun Priya bolat aahe. {company} chya management team sobat bolna hou shakel ka?"
+            return f"Namaskar {lead_name} ji! Mi InsightPilots AI madhun Priya bolat aahe. {company} chya management team sobat bolna hou shakel ka?"
         elif language == "gu-IN":
-            return f"Namaste {lead_name} bhai! Hu Solwer AI mathi Priya vaat kari rahi chhu. {company} na business maate be minute vaat thai shake?"
+            return f"Namaste {lead_name} bhai! Hu InsightPilots AI mathi Priya vaat kari rahi chhu. {company} na business maate be minute vaat thai shake?"
         elif language == "bn-IN":
-            return f"Nomoshkar {lead_name} babu! Ami Solwer AI theke Priya bolchhi. {company} business niye ektu kotha bola jabe?"
+            return f"Nomoshkar {lead_name} babu! Ami InsightPilots AI theke Priya bolchhi. {company} business niye ektu kotha bola jabe?"
         else:
-            return f"Hello {lead_name}, this is Priya calling from Solwer AI. Am I speaking with the leadership team for {company}?"
+            return f"Hello {lead_name}, this is Priya calling from InsightPilots AI. Am I speaking with the leadership team for {company}?"
 
     def _get_overdue_greeting(self, lead_name: str, company: str, inv_number: str, language: str) -> str:
         if language == "hi-IN":
-            return f"Namaste {lead_name} ji! Main Solwer Accounts se Neha bol rahi hoon. {company} ke Invoice #{inv_number} ke settlement ke sambandh mein ek quick update chahiye tha."
+            return f"Namaste {lead_name} ji! Main InsightPilots Accounts se Neha bol rahi hoon. {company} ke Invoice #{inv_number} ke settlement ke sambandh mein ek quick update chahiye tha."
         elif language == "kn-IN":
             return f"Namaskara {lead_name} avare! Naanu Accounts department indha Neha. {company} Invoice #{inv_number} payment settlement bagge mathadthiddene."
         else:
-            return f"Hello {lead_name}, this is Neha from Solwer Accounts. I'm calling regarding Invoice #{inv_number} for {company} to ensure smooth reconciliation."
+            return f"Hello {lead_name}, this is Neha from InsightPilots Accounts. I'm calling regarding Invoice #{inv_number} for {company} to ensure smooth reconciliation."
 
     def _get_deal_greeting(self, lead_name: str, company: str, deal_name: str, language: str) -> str:
         if language == "hi-IN":
-            return f"Namaste {lead_name} ji! Main Arjun bol raha hoon Solwer Solutions se. Humare {deal_name} proposal ke baare mein aapki technical team se review karna tha."
+            return f"Namaste {lead_name} ji! Main Arjun bol raha hoon InsightPilots Solutions se. Humare {deal_name} proposal ke baare mein aapki technical team se review karna tha."
         elif language == "kn-IN":
-            return f"Namaskara {lead_name} avare! Naanu Arjun, Solwer Enterprise indha. Namma {deal_name} proposal bagge update thagolakke call maadiddene."
+            return f"Namaskara {lead_name} avare! Naanu Arjun, InsightPilots Enterprise indha. Namma {deal_name} proposal bagge update thagolakke call maadiddene."
         else:
             return f"Hello {lead_name}, this is Arjun from Enterprise Solutions. I am calling to follow up on our {deal_name} proposal for {company}."

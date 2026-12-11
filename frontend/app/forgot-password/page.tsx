@@ -47,23 +47,23 @@ export default function ForgotPasswordPage() {
       <div style={{
  width: "100%",
  maxWidth: 440,
- background: "var(--card-bg, #ffffff)",
- border: "1px solid var(--border-color, #e2e8f0)",
+ background: "var(--card-bg, var(--ip-surface))",
+ border: "1px solid var(--border-color, var(--ip-line))",
  borderRadius: 16,
  padding: "36px 32px",
  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
  }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
  Reset Your Password
           </h1>
-          <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>
  Enter your work email address and we'll send you recovery instructions.
           </p>
         </div>
 
  {error && (
-          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+          <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
  {error}
           </div>
  )}
@@ -71,22 +71,22 @@ export default function ForgotPasswordPage() {
  {submitted ? (
           <div style={{ textAlign: "center", padding: "12px 0" }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}><UiIcon name="mail" size={16} /></div>
-            <p style={{ fontSize: 14, color: "#334155", lineHeight: 1.5 }}>
+            <p style={{ fontSize: 14, color: "var(--ip-ink)", lineHeight: 1.5 }}>
  If an account with <strong>{email}</strong> exists, instructions have been generated.
             </p>
  {resetToken && (
-              <div style={{ marginTop: 16, padding: 12, background: "#f0fdf4", borderRadius: 8, border: "1px solid #bbf7d0" }}>
-                <p style={{ fontSize: 12, color: "#166534", margin: "0 0 6px 0", fontWeight: 600 }}>Development Mode Link:</p>
+              <div style={{ marginTop: 16, padding: 12, background: "var(--ip-success-soft)", borderRadius: 8, border: "1px solid var(--ip-success-soft)" }}>
+                <p style={{ fontSize: 12, color: "var(--ip-success)", margin: "0 0 6px 0", fontWeight: 600 }}>Development Mode Link:</p>
                 <Link
  href={`/reset-password?token=${resetToken}`}
- style={{ fontSize: 13, color: "#15803d", wordBreak: "break-all", fontWeight: 500 }}
+ style={{ fontSize: 13, color: "var(--ip-success)", wordBreak: "break-all", fontWeight: 500 }}
  >
  Click here to complete password reset
                 </Link>
               </div>
  )}
             <div style={{ marginTop: 24 }}>
-              <Link href="/login" style={{ fontSize: 13, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+              <Link href="/login" style={{ fontSize: 13, color: "var(--ip-primary)", fontWeight: 600, textDecoration: "none" }}>
  ← Return to Sign in
               </Link>
             </div>
@@ -94,7 +94,7 @@ export default function ForgotPasswordPage() {
  ) : (
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Email Address
               </label>
               <input
@@ -106,11 +106,11 @@ export default function ForgotPasswordPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
               />
@@ -121,8 +121,8 @@ export default function ForgotPasswordPage() {
  style={{
  width: "100%",
  padding: "11px 16px",
- background: isLoading ? "#94a3b8" : "#4f46e5",
- color: "#ffffff",
+ background: isLoading ? "var(--ip-muted)" : "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 14,
@@ -133,7 +133,7 @@ export default function ForgotPasswordPage() {
  {isLoading ? "Sending..." : "Send Reset Instructions"}
             </button>
             <div style={{ textAlign: "center", marginTop: 8 }}>
-              <Link href="/login" style={{ fontSize: 13, color: "#64748b", textDecoration: "none" }}>
+              <Link href="/login" style={{ fontSize: 13, color: "var(--ip-muted)", textDecoration: "none" }}>
  Cancel and return to login
               </Link>
             </div>

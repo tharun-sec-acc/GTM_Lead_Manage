@@ -95,26 +95,26 @@ export default function LoginPage() {
       <div style={{
         width: "100%",
         maxWidth: 440,
-        background: "var(--card-bg, #ffffff)",
-        border: "1px solid var(--border-color, #e2e8f0)",
+        background: "var(--card-bg, var(--ip-surface))",
+        border: "1px solid var(--border-color, var(--ip-line))",
         borderRadius: 16,
         padding: "36px 32px",
         boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)",
       }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary, #0f172a)", margin: "0 0 6px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 28, color: "var(--text-primary, var(--ip-ink))", margin: "0 0 6px 0" }}>
             Welcome back
           </h1>
-          <p style={{ fontSize: 14, color: "var(--text-secondary, #64748b)", margin: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--text-secondary, var(--ip-muted))", margin: 0 }}>
             Sign in to your workspace
           </p>
         </div>
 
         {error && (
           <div style={{
-            background: needsVerification ? "#fffbeb" : "#fef2f2",
-            border: `1px solid ${needsVerification ? "#fde68a" : "#fecaca"}`,
-            color: needsVerification ? "#92400e" : "#b91c1c",
+            background: needsVerification ? "var(--ip-warning-soft)" : "var(--ip-error-soft)",
+            border: `1px solid ${needsVerification ? "var(--ip-warning-soft)" : "var(--ip-error-soft)"}`,
+            color: needsVerification ? "var(--ip-warning)" : "var(--ip-error)",
             padding: "12px 14px",
             borderRadius: 8,
             fontSize: 13,
@@ -133,7 +133,7 @@ export default function LoginPage() {
             {needsVerification && (
               <div style={{ paddingLeft: 24, display: "flex", flexDirection: "column", gap: 8 }}>
                 {resendState === "sent" ? (
-                  <span style={{ color: "#166534", lineHeight: 1.5 }}>
+                  <span style={{ color: "var(--ip-success)", lineHeight: 1.5 }}>
                     A new verification link has been sent to {email}.
                   </span>
                 ) : (
@@ -150,7 +150,7 @@ export default function LoginPage() {
                     background: "transparent",
                     border: "none",
                     padding: 0,
-                    color: "#4f46e5",
+                    color: "var(--ip-primary)",
                     fontSize: 13,
                     fontWeight: 600,
                     cursor: resendState === "sending" ? "wait" : "pointer",
@@ -161,7 +161,7 @@ export default function LoginPage() {
                 {devVerifyToken && (
                   <Link
                     href={`/verify-email?token=${devVerifyToken}`}
-                    style={{ color: "#4f46e5", fontSize: 13, fontWeight: 500, wordBreak: "break-all" }}
+                    style={{ color: "var(--ip-primary)", fontSize: 13, fontWeight: 500, wordBreak: "break-all" }}
                   >
                     Development mode: verify this address now
                   </Link>
@@ -173,7 +173,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
               Work Email Address
             </label>
             <input
@@ -187,12 +187,12 @@ export default function LoginPage() {
               style={{
                 width: "100%",
                 padding: "10px 14px",
-                border: "1px solid var(--border-color, #cbd5e1)",
+                border: "1px solid var(--border-color, var(--ip-line-strong))",
                 borderRadius: 8,
                 fontSize: 14,
-                color: "var(--text-primary, #0f172a)",
+                color: "var(--text-primary, var(--ip-ink))",
                 outline: "none",
-                background: "#f8fafc",
+                background: "var(--ip-paper)",
                 boxSizing: "border-box",
               }}
             />
@@ -200,10 +200,10 @@ export default function LoginPage() {
 
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", margin: 0 }}>
+              <label style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", margin: 0 }}>
                 Password
               </label>
-              <Link href="/forgot-password" style={{ fontSize: 12, color: "#6366f1", textDecoration: "none", fontWeight: 500 }}>
+              <Link href="/forgot-password" style={{ fontSize: 12, color: "var(--ip-primary)", textDecoration: "none", fontWeight: 500 }}>
                 Forgot password?
               </Link>
             </div>
@@ -219,12 +219,12 @@ export default function LoginPage() {
                 style={{
                   width: "100%",
                   padding: "10px 56px 10px 14px",
-                  border: "1px solid var(--border-color, #cbd5e1)",
+                  border: "1px solid var(--border-color, var(--ip-line-strong))",
                   borderRadius: 8,
                   fontSize: 14,
-                  color: "var(--text-primary, #0f172a)",
+                  color: "var(--text-primary, var(--ip-ink))",
                   outline: "none",
-                  background: "#f8fafc",
+                  background: "var(--ip-paper)",
                   boxSizing: "border-box",
                 }}
               />
@@ -240,7 +240,7 @@ export default function LoginPage() {
                   background: "transparent",
                   border: "none",
                   cursor: "pointer",
-                  color: "#64748b",
+                  color: "var(--ip-muted)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "6px 8px",
@@ -257,8 +257,8 @@ export default function LoginPage() {
             style={{
               width: "100%",
               padding: "11px 16px",
-              background: isLoading ? "#94a3b8" : "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
-              color: "#ffffff",
+              background: isLoading ? "var(--ip-muted)" : "var(--ip-primary)",
+              color: "var(--ip-on-primary)",
               border: "none",
               borderRadius: 8,
               fontSize: 14,
@@ -273,10 +273,10 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 28, textAlign: "center", borderTop: "1px solid #f1f5f9", paddingTop: 20 }}>
-          <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
+        <div style={{ marginTop: 28, textAlign: "center", borderTop: "1px solid var(--ip-surface-2)", paddingTop: 20 }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>
             Don&apos;t have an account?{" "}
-            <Link href="/register" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+            <Link href="/register" style={{ color: "var(--ip-primary)", fontWeight: 600, textDecoration: "none" }}>
               Start your organization
             </Link>
           </p>

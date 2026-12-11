@@ -99,7 +99,7 @@ def generate_one_page_summary(
         f"Technology Adoption: {analysis.get('technology_maturity', {}).get('erp_systems_identified', 'Enterprise ERP and tracking tools.')}",
     ]
 
-    # 5. Top Solwer Product Opportunities (All 6 products)
+    # 5. Top InsightPilots Product Opportunities (All 6 products)
     top_opportunities = []
     for opp in product_opportunities:
         code = opp.get("product_code") or opp.get("product")
@@ -131,9 +131,9 @@ def generate_one_page_summary(
         product_opportunities[0] if product_opportunities else None,
     )
     sales_strategy = {
-        "primary_product": (strongest.get("product_name") or strongest.get("full_name")) if strongest else "Solwer Enterprise Solutions",
+        "primary_product": (strongest.get("product_name") or strongest.get("full_name")) if strongest else "InsightPilots Enterprise Solutions",
         "primary_contact_role": (strongest.get("recommended_stakeholder") or strongest.get("target_stakeholder")) if strongest else "Head of Operations",
-        "recommended_first_touch": (strongest.get("sales_talk_track") or strongest.get("talk_track")) if strongest else "Introduce Solwer operational optimization capabilities.",
+        "recommended_first_touch": (strongest.get("sales_talk_track") or strongest.get("talk_track")) if strongest else "Introduce InsightPilots operational optimization capabilities.",
         "key_discovery_question": (strongest.get("discovery_questions") or ["What are your primary initiatives to reduce operational losses and freight expenses?"])[0] if strongest else "",
         "suggested_next_action": (strongest.get("next_recommended_action") or strongest.get("action")) if strongest else "Reach out with tailored solution brief.",
     }
@@ -162,7 +162,7 @@ def generate_one_page_summary(
         },
         "recent_developments": recent_developments,
         "operational_insights": ops_insights,
-        "solwer_product_opportunities": top_opportunities,
+        "insightpilots_product_opportunities": top_opportunities,
         "denso_product_opportunities": top_opportunities,
         "sales_strategy": sales_strategy,
         "confidence": confidence_data,

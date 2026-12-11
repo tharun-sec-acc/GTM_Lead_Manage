@@ -80,7 +80,7 @@ class MarketIntelligenceOrchestrator:
         session.add(event)
         session.flush()
 
-        # 4. Match against Solwer Products and calculate explainable scores
+        # 4. Match against InsightPilots Products and calculate explainable scores
         opportunities = self.product_matcher.evaluate_event_for_opportunities(
             session=session,
             event=event,

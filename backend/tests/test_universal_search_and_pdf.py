@@ -73,8 +73,8 @@ def test_universal_search_multi_entity(client, test_db):
     with test_db() as db:
         # 1. Lead
         lead = Lead(
-            company_name="Solwer Electric Logistics",
-            company_key="solwer-electric",
+            company_name="InsightPilots Electric Logistics",
+            company_key="insightpilots-electric",
             organization_id=org_id,
             extra={"gstin": "29AABCU9603R1ZM", "sme_financial_health": "active_exposure"},
         )
@@ -83,8 +83,8 @@ def test_universal_search_multi_entity(client, test_db):
 
         # 2. Project
         proj = Project(
-            name="Solwer Fleet Telematics Rollout",
-            client_name="Solwer Electric",
+            name="InsightPilots Fleet Telematics Rollout",
+            client_name="InsightPilots Electric",
             organization_id=org_id,
             status="active",
         )
@@ -93,7 +93,7 @@ def test_universal_search_multi_entity(client, test_db):
 
         # 3. Invoice
         doc = LeadDocumentOCR(
-            filename="solwer_tax_invoice.pdf",
+            filename="insightpilots_tax_invoice.pdf",
             lead_id=lead.id,
             organization_id=org_id,
             extracted_data={"invoice_number": "SOL-998", "total_amount": 180000.0, "outstanding_amount": 40000.0},
@@ -102,16 +102,16 @@ def test_universal_search_multi_entity(client, test_db):
 
         # 4. Bot Flow
         bot = PulseBotFlow(
-            name="Solwer Onboarding Bot",
-            trigger_keyword="solwer_help",
+            name="InsightPilots Onboarding Bot",
+            trigger_keyword="insightpilots_help",
             organization_id=org_id,
             nodes=[],
         )
         db.add(bot)
         db.commit()
 
-    # Search for "Solwer"
-    res = client.get("/search?q=Solwer&limit=20", headers=tenant["headers"])
+    # Search for "InsightPilots"
+    res = client.get("/search?q=InsightPilots&limit=20", headers=tenant["headers"])
     assert res.status_code == 200, res.text
     data = res.json()
     assert data["total"] >= 3

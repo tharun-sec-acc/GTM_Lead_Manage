@@ -81,7 +81,7 @@ def test_conversations_segregation_and_intelligence(conv_client):
             enrollment_id=enr.id,
             step_number=0,
             subject="Tata Motors logistics costs",
-            body="Hi Rajesh,\n\nAre transport and warehouse costs increasing?\n\nDENSO Solwer TWMS helps optimize operations.",
+            body="Hi Rajesh,\n\nAre transport and warehouse costs increasing?\n\nDENSO InsightPilots TWMS helps optimize operations.",
             status="sent",
             sent_at=now(),
             due_at=now(),
@@ -99,7 +99,7 @@ def test_conversations_segregation_and_intelligence(conv_client):
             original_email_id=msg.id,
             sender="rajesh.sharma@tatamotors.test",
             subject="Re: Tata Motors logistics costs",
-            body="Hi, we are very interested in seeing a demo of Solwer TWMS. Does it integrate with SAP ERP? Can we connect next Tuesday at 2 PM?",
+            body="Hi, we are very interested in seeing a demo of InsightPilots TWMS. Does it integrate with SAP ERP? Can we connect next Tuesday at 2 PM?",
             classification="meeting_requested",
             received_at=now(),
         )
@@ -162,7 +162,7 @@ def test_conversations_segregation_and_intelligence(conv_client):
         f"/conversations/{enr_id}/reply",
         json={
             "subject": "Re: Tata Motors logistics costs",
-            "body": "Hi Rajesh,\n\n**Yes, Solwer integrates directly with SAP!**\n\nTuesday at 2 PM works great. Looking forward to our discussion.",
+            "body": "Hi Rajesh,\n\n**Yes, InsightPilots integrates directly with SAP!**\n\nTuesday at 2 PM works great. Looking forward to our discussion.",
             "attachment_ids": [],
             "send_now": True,
         },

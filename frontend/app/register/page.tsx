@@ -90,8 +90,8 @@ export default function RegisterPage() {
         <div style={{
           width: "100%",
           maxWidth: 460,
-          background: "var(--card-bg, #ffffff)",
-          border: "1px solid var(--border-color, #e2e8f0)",
+          background: "var(--card-bg, var(--ip-surface))",
+          border: "1px solid var(--border-color, var(--ip-line))",
           borderRadius: 16,
           padding: "36px 32px",
           boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
@@ -104,24 +104,24 @@ export default function RegisterPage() {
             width: 48,
             height: 48,
             borderRadius: 12,
-            background: "#eef2ff",
-            color: "#4f46e5",
+            background: "var(--ip-primary-soft)",
+            color: "var(--ip-primary)",
             marginBottom: 16,
           }}>
             <UiIcon name="mail" size={22} />
           </div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
             Confirm your email address
           </h1>
-          <p style={{ fontSize: 14, color: "#64748b", margin: 0, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: 0, lineHeight: 1.6 }}>
             {verificationEmailSent ? (
               <>We sent a verification link to <strong>{pendingEmail}</strong>. Open it to activate your workspace.</>
             ) : (
               <>Your account was created for <strong>{pendingEmail}</strong>, but the verification email couldn’t be sent. Request a new link below or <Link href="/#contact">contact us</Link>.</>
             )}
           </p>
-          {error && <p role="alert" style={{ fontSize: 13, color: "#b91c1c" }}>{error}</p>}
-          {resendState === "sent" && <p role="status" style={{ fontSize: 13, color: "#166534" }}>Verification link requested. Check your inbox and spam folder.</p>}
+          {error && <p role="alert" style={{ fontSize: 13, color: "var(--ip-error)" }}>{error}</p>}
+          {resendState === "sent" && <p role="status" style={{ fontSize: 13, color: "var(--ip-success)" }}>Verification link requested. Check your inbox and spam folder.</p>}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 24 }}>
             <Link
@@ -129,8 +129,8 @@ export default function RegisterPage() {
               style={{
                 display: "block",
                 padding: "11px 16px",
-                background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
-                color: "#ffffff",
+                background: "var(--ip-primary)",
+                color: "var(--ip-on-primary)",
                 borderRadius: 8,
                 fontSize: 14,
                 fontWeight: 600,
@@ -145,10 +145,10 @@ export default function RegisterPage() {
               disabled={resendState === "sending"}
               style={{
                 background: "transparent",
-                border: "1px solid #e2e8f0",
+                border: "1px solid var(--ip-line)",
                 borderRadius: 8,
                 padding: "10px 16px",
-                color: resendState === "sent" ? "#166534" : "#475569",
+                color: resendState === "sent" ? "var(--ip-success)" : "var(--ip-muted)",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: resendState === "sending" ? "wait" : "pointer",
@@ -163,7 +163,7 @@ export default function RegisterPage() {
             {devVerifyToken && (
               <Link
                 href={`/verify-email?token=${devVerifyToken}`}
-                style={{ color: "#4f46e5", fontSize: 13, fontWeight: 600, textDecoration: "none" }}
+                style={{ color: "var(--ip-primary)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}
               >
                 Development mode: verify this address now
               </Link>
@@ -185,26 +185,26 @@ export default function RegisterPage() {
       <div style={{
         width: "100%",
         maxWidth: 480,
- background: "var(--card-bg, #ffffff)",
- border: "1px solid var(--border-color, #e2e8f0)",
+ background: "var(--card-bg, var(--ip-surface))",
+ border: "1px solid var(--border-color, var(--ip-line))",
  borderRadius: 16,
  padding: "36px 32px",
  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)",
  }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary, #0f172a)", margin: "0 0 6px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 28, color: "var(--text-primary, var(--ip-ink))", margin: "0 0 6px 0" }}>
  Create your workspace
           </h1>
-          <p style={{ fontSize: 14, color: "var(--text-secondary, #64748b)", margin: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--text-secondary, var(--ip-muted))", margin: 0 }}>
  Set up a home for your team and customer work
           </p>
         </div>
 
  {error && (
           <div style={{
- background: "#fef2f2",
- border: "1px solid #fecaca",
- color: "#b91c1c",
+ background: "var(--ip-error-soft)",
+ border: "1px solid var(--ip-error-soft)",
+ color: "var(--ip-error)",
  padding: "10px 14px",
  borderRadius: 8,
  fontSize: 13,
@@ -220,7 +220,7 @@ export default function RegisterPage() {
               <span>{error}</span>
             </div>
  {error.toLowerCase().includes("already exists") && (
-              <Link href="/login" style={{ color: "#4f46e5", fontWeight: 700, textDecoration: "underline", fontSize: 13 }}>
+              <Link href="/login" style={{ color: "var(--ip-primary)", fontWeight: 700, textDecoration: "underline", fontSize: 13 }}>
  Sign in here →
               </Link>
  )}
@@ -229,7 +229,7 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
  Full Name *
             </label>
             <input
@@ -241,18 +241,18 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid var(--border-color, #cbd5e1)",
+ border: "1px solid var(--border-color, var(--ip-line-strong))",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
  Business Email Address *
             </label>
             <input
@@ -265,18 +265,18 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid var(--border-color, #cbd5e1)",
+ border: "1px solid var(--border-color, var(--ip-line-strong))",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
  Organization / Company Name
             </label>
             <input
@@ -287,11 +287,11 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid var(--border-color, #cbd5e1)",
+ border: "1px solid var(--border-color, var(--ip-line-strong))",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
@@ -299,7 +299,7 @@ export default function RegisterPage() {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
  Password *
               </label>
               <input
@@ -311,17 +311,17 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid var(--border-color, #cbd5e1)",
+ border: "1px solid var(--border-color, var(--ip-line-strong))",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, #1e293b)", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--text-primary, var(--ip-ink))", marginBottom: 6 }}>
  Confirm Password *
               </label>
               <input
@@ -333,11 +333,11 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid var(--border-color, #cbd5e1)",
+ border: "1px solid var(--border-color, var(--ip-line-strong))",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
               />
@@ -350,8 +350,8 @@ export default function RegisterPage() {
  style={{
  width: "100%",
  padding: "11px 16px",
- background: isLoading ? "#94a3b8" : "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
- color: "#ffffff",
+ background: isLoading ? "var(--ip-muted)" : "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 14,
@@ -366,10 +366,10 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 24, textAlign: "center", borderTop: "1px solid #f1f5f9", paddingTop: 18 }}>
-          <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
+        <div style={{ marginTop: 24, textAlign: "center", borderTop: "1px solid var(--ip-surface-2)", paddingTop: 18 }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>
  Already have an account?{" "}
-            <Link href="/login" style={{ color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+            <Link href="/login" style={{ color: "var(--ip-primary)", fontWeight: 600, textDecoration: "none" }}>
  Sign in
             </Link>
           </p>

@@ -68,7 +68,7 @@ def auth_user(client: TestClient, email: str, org_name: str) -> dict:
 
 
 def test_ai_generate_pipeline_and_create_in_crm(client):
-    tenant = auth_user(client, "founder@solwer.gtm", "Solwer Fleet Systems")
+    tenant = auth_user(client, "founder@insightpilots.com", "InsightPilots Fleet Systems")
 
     # 1. Ask AI to draft pipeline
     gen_res = client.post(

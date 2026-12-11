@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./style.css";
 import "./brand-theme.css";
+import "./theme.css";
 import AppShell from "../components/app-shell";
 import { AuthProvider } from "../lib/auth-context";
+import { ThemeProvider } from "../lib/theme";
 
 export const metadata: Metadata = {
   title: "InsightPilots | Enterprise Sales Intelligence Platform",
@@ -12,16 +14,28 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fcfbff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F0F2EF" },
+    { media: "(prefers-color-scheme: dark)", color: "#132D35" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('ip-theme')||'system';var d=localStorage.getItem('ip-density')||'comfortable';var r=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var e=document.documentElement;e.dataset.theme=r;e.dataset.themePref=t;e.dataset.density=d;}catch(x){}})();`,
+          }}
+        />
+      </head>
       <body>
-        <AuthProvider>
-          <AppShell>{children}</AppShell>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

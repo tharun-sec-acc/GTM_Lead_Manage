@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app import bedrock
+from app.ai import service as ai_service
 from app.database import Base, get_db
 from app.main import app
 from app.models import Lead, Product, ProductLead, now
@@ -29,7 +29,7 @@ def db(tmp_path, monkeypatch):
     app.dependency_overrides[get_db] = override
 
     # Always mock Bedrock
-    monkeypatch.setattr(bedrock, "converse_json", lambda *a, **kw: {
+    monkeypatch.setattr(ai_service, "converse_json", lambda *a, **kw: {
         "opportunity_summary": "Strong fit for fleet inspection.",
         "pain_points": ["Manual inspection is slow"],
         "use_cases": ["Digital inspection workflow"],

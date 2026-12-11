@@ -613,7 +613,7 @@ export default function UnifiedMeetingsView({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
  {providers.map((p) => {
  const isTeams = p.provider === "teams";
- const brandColor = isTeams ? "#4f46e5" : "#059669";
+ const brandColor = isTeams ? "#4f46e5" : "var(--ip-success)";
  const titleName = isTeams ? "Microsoft Teams" : "Google Meet";
  const connectUrl = isTeams ? `${API}/microsoft/oauth/start` : `${API}/google/oauth/start`;
 
@@ -638,7 +638,7 @@ export default function UnifiedMeetingsView({
  width: 32,
  height: 32,
  borderRadius: 8,
- background: isTeams ? "#ede9fe" : "#d1fae5",
+ background: isTeams ? "#ede9fe" : "var(--ip-success-soft)",
  color: brandColor,
  display: "flex",
  alignItems: "center",
@@ -663,8 +663,8 @@ export default function UnifiedMeetingsView({
  fontSize: 11,
  fontWeight: 600,
  background: p.connected ? "#ecfdf5" : "#f1f5f9",
- color: p.connected ? "#065f46" : "#64748b",
- border: `1px solid ${p.connected ? "#a7f3d0" : "#cbd5e1"}`,
+ color: p.connected ? "#065f46" : "var(--ip-muted)",
+ border: `1px solid ${p.connected ? "#a7f3d0" : "var(--ip-line-strong)"}`,
  }}
  >
  {p.connected ? "● Connected" : "Disconnected"}
@@ -672,16 +672,16 @@ export default function UnifiedMeetingsView({
               </div>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 11 }}>
-                <span style={{ background: "#f8fafc", padding: "2px 6px", borderRadius: 4, color: "#475569" }}>
+                <span style={{ background: "var(--ip-paper)", padding: "2px 6px", borderRadius: 4, color: "var(--ip-muted)" }}>
  Instant: {p.capabilities?.instant_meeting ? "✓" : "✗"}
                 </span>
-                <span style={{ background: "#f8fafc", padding: "2px 6px", borderRadius: 4, color: "#475569" }}>
+                <span style={{ background: "var(--ip-paper)", padding: "2px 6px", borderRadius: 4, color: "var(--ip-muted)" }}>
  Calendar: {p.capabilities?.scheduled_meeting ? "✓" : "✗"}
                 </span>
-                <span style={{ background: "#f8fafc", padding: "2px 6px", borderRadius: 4, color: "#475569" }}>
+                <span style={{ background: "var(--ip-paper)", padding: "2px 6px", borderRadius: 4, color: "var(--ip-muted)" }}>
  Recordings: {p.capabilities?.recording_retrieval ? "✓" : "✗"}
                 </span>
-                <span style={{ background: "#f8fafc", padding: "2px 6px", borderRadius: 4, color: "#475569" }}>
+                <span style={{ background: "var(--ip-paper)", padding: "2px 6px", borderRadius: 4, color: "var(--ip-muted)" }}>
  Transcripts: {p.capabilities?.transcript_retrieval ? "✓" : "✗"}
                 </span>
               </div>
@@ -759,9 +759,9 @@ export default function UnifiedMeetingsView({
  fontSize: 13,
  borderRadius: 6,
  border: "1px solid",
- borderColor: statusFilter === st ? "var(--primary-text)" : "var(--border)",
- background: statusFilter === st ? "var(--primary-text)" : "#fff",
- color: statusFilter === st ? "#fff" : "var(--primary-text)",
+ borderColor: statusFilter === st ? "var(--ip-primary)" : "var(--ip-line-strong)",
+ background: statusFilter === st ? "var(--ip-primary)" : "var(--ip-surface)",
+ color: statusFilter === st ? "var(--ip-on-primary)" : "var(--ip-ink)",
  cursor: "pointer",
  fontWeight: 500,
  }}
@@ -812,7 +812,7 @@ export default function UnifiedMeetingsView({
  Executive Meeting Minutes &amp; Takeaways Ready
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)" }}>
  Click any analyzed discussion below to expand the full MoM, customer requirements, pain points, and action items.
             </p>
           </div>
@@ -862,7 +862,7 @@ export default function UnifiedMeetingsView({
               <div
  key={m.id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: `1px solid ${isSelected ? "var(--red)" : "var(--border)"}`,
  borderLeft: isSelected ? "4px solid var(--red)" : "1px solid var(--border)",
  borderRadius: 10,
@@ -877,7 +877,7 @@ export default function UnifiedMeetingsView({
  style={{
  padding: 16,
  cursor: "pointer",
- background: isSelected ? "rgba(210, 15, 50, 0.02)" : "#ffffff",
+ background: isSelected ? "rgba(210, 15, 50, 0.02)" : "var(--ip-surface)",
  }}
  >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
@@ -889,8 +889,8 @@ export default function UnifiedMeetingsView({
  borderRadius: 4,
  fontSize: 11,
  fontWeight: 700,
- background: isTeams ? "#ede9fe" : "#d1fae5",
- color: isTeams ? "#4f46e5" : "#059669",
+ background: isTeams ? "#ede9fe" : "var(--ip-success-soft)",
+ color: isTeams ? "#4f46e5" : "var(--ip-success)",
  }}
  >
  {isTeams ? "Teams" : "Google Meet"}
@@ -909,7 +909,7 @@ export default function UnifiedMeetingsView({
                           </span>
  )}
                       </div>
-                      <h4 style={{ margin: "2px 0 6px", fontSize: 16, color: "#0f172a", fontWeight: 600 }}>{m.title}</h4>
+                      <h4 style={{ margin: "2px 0 6px", fontSize: 16, color: "var(--ip-ink)", fontWeight: 600 }}>{m.title}</h4>
                       <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>
  {m.scheduled_start
  ? new Date(m.scheduled_start).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
@@ -943,9 +943,9 @@ export default function UnifiedMeetingsView({
  borderRadius: 6,
  fontSize: 12,
  fontWeight: 600,
- background: isSelected ? "var(--red)" : "#f1f5f9",
- color: isSelected ? "#ffffff" : "#475569",
- border: `1px solid ${isSelected ? "var(--red)" : "#cbd5e1"}`,
+ background: isSelected ? "var(--ip-primary)" : "var(--ip-surface-2)",
+ color: isSelected ? "var(--ip-surface)" : "var(--ip-muted)",
+ border: `1px solid ${isSelected ? "var(--red)" : "var(--ip-line-strong)"}`,
  transition: "all 0.15s ease",
  }}
  >
@@ -956,17 +956,17 @@ export default function UnifiedMeetingsView({
 
  {/* Artifact Indicators Bar */}
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginTop: 12, paddingTop: 10, borderTop: "1px solid #f1f5f9", fontSize: 12 }}>
-                    <span style={{ color: m.has_recording ? "#059669" : "#94a3b8", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ color: m.has_recording ? "var(--ip-success)" : "var(--ip-faint)", display: "inline-flex", alignItems: "center", gap: 4 }}>
  {m.has_recording ? "Recording available" : "No recording"}
                     </span>
-                    <span style={{ color: m.has_transcript ? "#4f46e5" : "#94a3b8", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ color: m.has_transcript ? "#4f46e5" : "var(--ip-faint)", display: "inline-flex", alignItems: "center", gap: 4 }}>
  {m.has_transcript ? "Transcript synced" : "No transcript"}
                     </span>
-                    <span style={{ color: m.has_analysis ? "var(--red)" : "#94a3b8", fontWeight: m.has_analysis ? 700 : 400, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ color: m.has_analysis ? "var(--red)" : "var(--ip-faint)", fontWeight: m.has_analysis ? 700 : 400, display: "inline-flex", alignItems: "center", gap: 4 }}>
  {m.has_analysis ? "MoM & Takeaways Ready" : "MoM Pending"}
                     </span>
  {m.action_items_count > 0 && (
-                      <span style={{ color: "#0284c7", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <span style={{ color: "var(--ip-primary)", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
  {m.action_items_count} Action {m.action_items_count === 1 ? "Item" : "Items"}
                       </span>
  )}
@@ -982,7 +982,7 @@ export default function UnifiedMeetingsView({
  style={{
  borderTop: "1px solid var(--border)",
  padding: "20px 22px 24px",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  display: "flex",
  flexDirection: "column",
  gap: 20,
@@ -996,7 +996,7 @@ export default function UnifiedMeetingsView({
  ) : (
                       <>
  {/* Control Bar: Join, Sync, Run AI MoM, Reschedule, Cancel, Fold */}
-                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, paddingBottom: 14, borderBottom: "1px solid #e2e8f0" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, paddingBottom: 14, borderBottom: "1px solid var(--ip-line)" }}>
                           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
  {meetingDetail.join_url && (
                               <a
@@ -1004,7 +1004,7 @@ export default function UnifiedMeetingsView({
  target="_blank"
  rel="noreferrer"
  style={{
- background: "#059669",
+ background: "var(--ip-success)",
  color: "#fff",
  padding: "7px 14px",
  borderRadius: 6,
@@ -1044,7 +1044,7 @@ export default function UnifiedMeetingsView({
  style={{
  background: "#fff",
  border: "1px solid var(--border)",
- color: "#0284c7",
+ color: "var(--ip-primary)",
  padding: "7px 12px",
  borderRadius: 6,
  fontSize: 12,
@@ -1080,7 +1080,7 @@ export default function UnifiedMeetingsView({
  onClick={() => handleAnalyzeMeeting(meetingDetail.id)}
  style={{
  background: "#fff",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  color: "#334155",
  padding: "7px 12px",
  borderRadius: 6,
@@ -1120,7 +1120,7 @@ export default function UnifiedMeetingsView({
  }}
  style={{
  background: "#fff",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  color: "#b45309",
  padding: "7px 12px",
  borderRadius: 6,
@@ -1156,7 +1156,7 @@ export default function UnifiedMeetingsView({
  type="button"
  onClick={() => setSelectedMeetingId(null)}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: "1px solid var(--border)",
  color: "var(--muted)",
  padding: "6px 12px",
@@ -1182,8 +1182,8 @@ export default function UnifiedMeetingsView({
                                 <div
  key={p.id}
  style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 6,
  padding: "4px 10px",
  fontSize: 12,
@@ -1193,7 +1193,7 @@ export default function UnifiedMeetingsView({
  }}
  >
                                   <span style={{ fontWeight: 600, color: "#1e293b" }}>{p.display_name || p.email}</span>
-                                  <span style={{ fontSize: 10, background: p.participant_role === "organizer" ? "#e0e7ff" : "#f1f5f9", color: p.participant_role === "organizer" ? "#4338ca" : "#64748b", padding: "1px 5px", borderRadius: 4, textTransform: "capitalize" }}>
+                                  <span style={{ fontSize: 10, background: p.participant_role === "organizer" ? "#e0e7ff" : "#f1f5f9", color: p.participant_role === "organizer" ? "#4338ca" : "var(--ip-muted)", padding: "1px 5px", borderRadius: 4, textTransform: "capitalize" }}>
  {p.participant_role}
                                   </span>
                                 </div>
@@ -1208,8 +1208,8 @@ export default function UnifiedMeetingsView({
  {/* MoM Official Record Box */}
                             <div
  style={{
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 10,
  padding: 20,
  boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
@@ -1217,7 +1217,7 @@ export default function UnifiedMeetingsView({
  >
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                  <span style={{ fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                                  <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ip-ink)" }}>
  Minutes of Meeting (MoM)
                                   </span>
                                   <span style={{ fontSize: 11, background: "#ede9fe", color: "#6b21a8", padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>
@@ -1232,8 +1232,8 @@ export default function UnifiedMeetingsView({
  fontSize: 12,
  fontWeight: 600,
  borderRadius: 6,
- border: "1px solid #cbd5e1",
- background: copiedMoM ? "#ecfdf5" : "#ffffff",
+ border: "1px solid var(--ip-line-strong)",
+ background: copiedMoM ? "#ecfdf5" : "var(--ip-surface)",
  color: copiedMoM ? "#065f46" : "#334155",
  cursor: "pointer",
  display: "inline-flex",
@@ -1247,7 +1247,7 @@ export default function UnifiedMeetingsView({
 
  {/* Executive Summary Callout */}
  {meetingDetail.analysis.executive_summary && (
-                                <div style={{ background: "#f8fafc", borderLeft: "4px solid var(--red)", padding: "12px 16px", borderRadius: "0 8px 8px 0", marginBottom: 16 }}>
+                                <div style={{ background: "var(--ip-paper)", borderLeft: "4px solid var(--red)", padding: "12px 16px", borderRadius: "0 8px 8px 0", marginBottom: 16 }}>
                                   <div style={{ fontSize: 12, fontWeight: 700, color: "var(--red)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
  Executive Summary
                                   </div>
@@ -1260,7 +1260,7 @@ export default function UnifiedMeetingsView({
  {/* Formatted MoM Body */}
  {meetingDetail.analysis.meeting_minutes ? (
                                 <div>
-                                  <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 6 }}>
+                                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 6 }}>
  Official Record &amp; Minutes:
                                   </div>
                                   <div
@@ -1268,7 +1268,7 @@ export default function UnifiedMeetingsView({
  maxHeight: 340,
  overflowY: "auto",
  background: "#fbfcfd",
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  borderRadius: 8,
  padding: 16,
  fontSize: 13,
@@ -1355,7 +1355,7 @@ export default function UnifiedMeetingsView({
 
  {/* Recommended Sales Stage & Next Action */}
  {(meetingDetail.analysis.recommended_sales_stage || meetingDetail.analysis.recommended_next_action) && (
-                              <div style={{ display: "flex", flexWrap: "wrap", gap: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, padding: "12px 18px", alignItems: "center" }}>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 16, background: "#fff", border: "1px solid var(--ip-line)", borderRadius: 8, padding: "12px 18px", alignItems: "center" }}>
  {meetingDetail.analysis.recommended_sales_stage && (
                                   <div>
                                     <span style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>
@@ -1367,11 +1367,11 @@ export default function UnifiedMeetingsView({
                                   </div>
  )}
  {meetingDetail.analysis.recommended_next_action && (
-                                  <div style={{ borderLeft: "1px solid #e2e8f0", paddingLeft: 16 }}>
+                                  <div style={{ borderLeft: "1px solid var(--ip-line)", paddingLeft: 16 }}>
                                     <span style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>
  Next Recommended Action:
                                     </span>
-                                    <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 600, color: "#0f172a" }}>
+                                    <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 600, color: "var(--ip-ink)" }}>
  {meetingDetail.analysis.recommended_next_action}
                                     </span>
                                   </div>
@@ -1383,15 +1383,15 @@ export default function UnifiedMeetingsView({
                           /* Automatic analysis loading banner */
                           <div
  style={{
- background: "#ffffff",
- border: "1px dashed #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px dashed var(--ip-line-strong)",
  borderRadius: 10,
  padding: "36px 20px",
  textAlign: "center",
  }}
  >
                             <div style={{ fontSize: 32, marginBottom: 10 }}><UiIcon name="spark" size={16} /></div>
-                            <h4 style={{ margin: "0 0 6px", fontSize: 16, color: "#0f172a", fontWeight: 700 }}>
+                            <h4 style={{ margin: "0 0 6px", fontSize: 16, color: "var(--ip-ink)", fontWeight: 700 }}>
  Automatically Analyzing Meeting Intelligence &amp; Generating MoM…
                             </h4>
                             <p style={{ margin: "0 auto 12px", fontSize: 13, color: "var(--muted)", maxWidth: 520 }}>
@@ -1404,9 +1404,9 @@ export default function UnifiedMeetingsView({
  )}
 
  {/* Action Items Checklist */}
-                        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16 }}>
+                        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 16 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>
  Action Items &amp; Responsibilities ({meetingDetail.action_items.length})
                             </span>
                           </div>
@@ -1421,8 +1421,8 @@ export default function UnifiedMeetingsView({
  justifyContent: "space-between",
  padding: "8px 12px",
  borderRadius: 6,
- background: item.status === "completed" ? "#f8fafc" : "#ffffff",
- border: `1px solid ${item.status === "completed" ? "#e2e8f0" : "#cbd5e1"}`,
+ background: item.status === "completed" ? "var(--ip-paper)" : "var(--ip-surface)",
+ border: `1px solid ${item.status === "completed" ? "var(--ip-line)" : "var(--ip-line-strong)"}`,
  cursor: "pointer",
  transition: "all 0.15s ease",
  }}
@@ -1438,7 +1438,7 @@ export default function UnifiedMeetingsView({
  style={{
  fontSize: 13,
  textDecoration: item.status === "completed" ? "line-through" : "none",
- color: item.status === "completed" ? "#94a3b8" : "#0f172a",
+ color: item.status === "completed" ? "var(--ip-faint)" : "var(--ip-ink)",
  fontWeight: item.status === "completed" ? 400 : 500,
  }}
  >
@@ -1451,7 +1451,7 @@ export default function UnifiedMeetingsView({
  Due {new Date(item.due_date).toLocaleDateString()}
                                     </span>
  )}
-                                  <span style={{ fontSize: 11, background: "#f1f5f9", color: "#475569", padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>
+                                  <span style={{ fontSize: 11, background: "#f1f5f9", color: "var(--ip-muted)", padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>
  {item.owner || "Sales Rep"}
                                   </span>
                                 </div>
@@ -1479,9 +1479,9 @@ export default function UnifiedMeetingsView({
                         </div>
 
  {/* Approved Follow-up Email Outreach */}
-                        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16 }}>
+                        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 16 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>
  Approved Follow-up Email Outreach
                             </span>
  {followupBody && (
@@ -1497,7 +1497,7 @@ ${followupBody}`, "email")}
  padding: "3px 8px",
  fontSize: 11,
  cursor: "pointer",
- color: copiedEmailDraft ? "#059669" : "#475569",
+ color: copiedEmailDraft ? "var(--ip-success)" : "var(--ip-muted)",
  fontWeight: 600,
  }}
  >
@@ -1558,9 +1558,9 @@ ${followupBody}`, "email")}
                         </div>
 
  {/* Transcripts & Call Notes */}
-                        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16 }}>
+                        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 16 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>
  Dialog, Transcripts &amp; Raw Notes
                             </span>
                             <button
@@ -1568,11 +1568,11 @@ ${followupBody}`, "email")}
  onClick={() => setShowPasteNotes(!showPasteNotes)}
  style={{
  background: "none",
- border: "1px dashed #cbd5e1",
+ border: "1px dashed var(--ip-line-strong)",
  borderRadius: 4,
  padding: "4px 10px",
  fontSize: 12,
- color: "#475569",
+ color: "var(--ip-muted)",
  cursor: "pointer",
  fontWeight: 600,
  }}
@@ -1582,8 +1582,8 @@ ${followupBody}`, "email")}
                           </div>
 
  {showPasteNotes && (
-                            <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, padding: 12, marginBottom: 12 }}>
-                              <p style={{ margin: "0 0 6px", fontSize: 12, color: "#64748b" }}>
+                            <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line-strong)", borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                              <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--ip-muted)" }}>
  Paste meeting transcript or notes from this call to generate / refresh the AI MoM and key takeaways:
                               </p>
                               <textarea
@@ -1595,7 +1595,7 @@ ${followupBody}`, "email")}
  width: "100%",
  padding: 8,
  borderRadius: 6,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontFamily: "monospace",
  resize: "vertical",
@@ -1624,15 +1624,15 @@ ${followupBody}`, "email")}
  )}
 
  {meetingDetail.transcripts.length === 0 || meetingDetail.transcripts.every((t) => t.entries.length === 0) ? (
-                            <div style={{ background: "#f8fafc", padding: 12, borderRadius: 6, fontSize: 12, color: "var(--muted)" }}>
+                            <div style={{ background: "var(--ip-paper)", padding: 12, borderRadius: 6, fontSize: 12, color: "var(--muted)" }}>
  No raw transcript entries stored yet. Use &quot;Sync Artifacts&quot; to fetch automatically from {meetingDetail.provider === "teams" ? "Teams" : "Google Meet"}, or click &quot; Paste Call Notes / MoM&quot; above.
                             </div>
  ) : (
-                            <div style={{ maxHeight: 200, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, border: "1px solid #e2e8f0", borderRadius: 6, padding: 10 }}>
+                            <div style={{ maxHeight: 200, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, border: "1px solid var(--ip-line)", borderRadius: 6, padding: 10 }}>
  {meetingDetail.transcripts.flatMap((t) => t.entries).map((e) => (
                                 <div key={e.id} style={{ fontSize: 12 }}>
-                                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{e.speaker_name}</span>{" "}
-                                  <span style={{ fontSize: 10, color: "#94a3b8" }}>{e.start_timestamp || ""}</span>
+                                  <span style={{ fontWeight: 600, color: "var(--ip-ink)" }}>{e.speaker_name}</span>{" "}
+                                  <span style={{ fontSize: 10, color: "var(--ip-faint)" }}>{e.start_timestamp || ""}</span>
                                   <p style={{ margin: "2px 0 0", color: "#334155" }}>{e.text}</p>
                                 </div>
  ))}
@@ -1692,7 +1692,7 @@ ${followupBody}`, "email")}
                 <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
  Share this join link with participants:
                 </p>
-                <div style={{ background: "#f8fafc", padding: 12, borderRadius: 8, border: "1px solid var(--border)", wordBreak: "break-all", fontSize: 13, fontFamily: "monospace" }}>
+                <div style={{ background: "var(--ip-paper)", padding: 12, borderRadius: 8, border: "1px solid var(--border)", wordBreak: "break-all", fontSize: 13, fontFamily: "monospace" }}>
  {createdJoinUrl}
                 </div>
                 <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
@@ -1701,7 +1701,7 @@ ${followupBody}`, "email")}
  navigator.clipboard.writeText(createdJoinUrl);
  setSuccessMsg("Copied to clipboard!");
  }}
- style={{ background: "#059669", color: "#fff", border: "none", padding: "8px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
+ style={{ background: "var(--ip-success)", color: "#fff", border: "none", padding: "8px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
  >
  Copy Link
                   </button>
@@ -1748,9 +1748,9 @@ ${followupBody}`, "email")}
  style={{
  padding: 10,
  borderRadius: 8,
- border: `2px solid ${createProvider === "google_meet" ? "#059669" : "var(--border)"}`,
- background: createProvider === "google_meet" ? "#d1fae5" : "#fff",
- color: createProvider === "google_meet" ? "#059669" : "var(--primary-text)",
+ border: `2px solid ${createProvider === "google_meet" ? "var(--ip-success)" : "var(--border)"}`,
+ background: createProvider === "google_meet" ? "var(--ip-success-soft)" : "#fff",
+ color: createProvider === "google_meet" ? "var(--ip-success)" : "var(--primary-text)",
  fontWeight: 600,
  cursor: "pointer",
  }}
@@ -1840,8 +1840,8 @@ ${followupBody}`, "email")}
  fontSize: 12,
  fontWeight: 600,
  border: `1px solid ${isActive ? "var(--red)" : "var(--border)"}`,
- background: isActive ? "var(--red)" : "#ffffff",
- color: isActive ? "#ffffff" : "var(--primary-text)",
+ background: isActive ? "var(--red)" : "var(--ip-surface)",
+ color: isActive ? "var(--ip-surface)" : "var(--primary-text)",
  cursor: "pointer",
  transition: "all 0.15s ease",
  }}
@@ -1900,7 +1900,7 @@ ${followupBody}`, "email")}
 
  {/* Selected Participant Chips */}
  {parsedEmails.length > 0 && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 10px", padding: 8, background: "#f8fafc", borderRadius: 8, border: "1px solid var(--border)" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0 10px", padding: 8, background: "var(--ip-paper)", borderRadius: 8, border: "1px solid var(--border)" }}>
  {parsedEmails.map((email) => {
  const matchedContact = contactsList.find((c) => c.email && c.email.toLowerCase() === email.toLowerCase());
  return (
@@ -1930,7 +1930,7 @@ ${followupBody}`, "email")}
  style={{
  background: "none",
  border: "none",
- color: "#0284c7",
+ color: "var(--ip-primary)",
  cursor: "pointer",
  padding: 0,
  fontSize: 12,
@@ -1954,7 +1954,7 @@ ${followupBody}`, "email")}
  border: "1px solid var(--border)",
  borderRadius: 8,
  padding: 12,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  }}
  >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
@@ -1971,7 +1971,7 @@ ${followupBody}`, "email")}
  borderRadius: 6,
  border: "1px solid var(--border)",
  maxWidth: 220,
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  }}
  >
                           <option value="">All Companies ({leadsList.length})</option>
@@ -1997,7 +1997,7 @@ ${followupBody}`, "email")}
  borderRadius: 6,
  border: "1px solid var(--border)",
  fontSize: 12,
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  }}
                       />
                       <span style={{ position: "absolute", left: 8, top: "50%", transform: "translateY(-50%)", fontSize: 12, opacity: 0.5 }}><UiIcon name="search" size={16} /></span>
@@ -2022,8 +2022,8 @@ ${followupBody}`, "email")}
  fontSize: 11,
  padding: "3px 8px",
  borderRadius: 12,
- border: `1px solid ${parsedEmails.includes(selectedLead.email.toLowerCase()) ? "#059669" : "var(--border)"}`,
- background: parsedEmails.includes(selectedLead.email.toLowerCase()) ? "#d1fae5" : "#f1f5f9",
+ border: `1px solid ${parsedEmails.includes(selectedLead.email.toLowerCase()) ? "var(--ip-success)" : "var(--border)"}`,
+ background: parsedEmails.includes(selectedLead.email.toLowerCase()) ? "var(--ip-success-soft)" : "#f1f5f9",
  color: parsedEmails.includes(selectedLead.email.toLowerCase()) ? "#065f46" : "#334155",
  cursor: "pointer",
  fontWeight: 500,
@@ -2075,7 +2075,7 @@ ${followupBody}`, "email")}
  padding: "6px 10px",
  borderRadius: 6,
  border: `1px solid ${isSelected ? "#93c5fd" : "#f1f5f9"}`,
- background: isSelected ? "#eff6ff" : hasEmail ? "#fafafa" : "#f8fafc",
+ background: isSelected ? "#eff6ff" : hasEmail ? "#fafafa" : "var(--ip-paper)",
  cursor: hasEmail ? "pointer" : "default",
  opacity: hasEmail ? 1 : 0.6,
  transition: "all 0.15s ease",
@@ -2102,8 +2102,8 @@ ${followupBody}`, "email")}
                                     <span
  style={{
  fontSize: 10,
- background: "#e2e8f0",
- color: "#475569",
+ background: "var(--ip-line)",
+ color: "var(--ip-muted)",
  padding: "1px 6px",
  borderRadius: 4,
  marginLeft: 6,
@@ -2162,7 +2162,7 @@ ${followupBody}`, "email")}
                   <button
  type="button"
  onClick={() => setShowCreateModal(false)}
- style={{ background: "#f1f5f9", color: "#475569", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
+ style={{ background: "#f1f5f9", color: "var(--ip-muted)", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                   </button>
@@ -2198,7 +2198,7 @@ ${followupBody}`, "email")}
                   <label style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>
  Meeting Length / Duration
                   </label>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#0284c7" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-primary)" }}>
  {rescheduleDuration >= 60 ? (rescheduleDuration % 60 === 0 ? `${rescheduleDuration / 60} hour${rescheduleDuration > 60 ? "s" : ""}` : `${Math.floor(rescheduleDuration / 60)}h ${rescheduleDuration % 60}m`) : `${rescheduleDuration} mins`}
                   </span>
                 </div>
@@ -2221,9 +2221,9 @@ ${followupBody}`, "email")}
  borderRadius: 6,
  fontSize: 12,
  fontWeight: 600,
- border: `1px solid ${isActive ? "#0284c7" : "var(--border)"}`,
- background: isActive ? "#0284c7" : "#ffffff",
- color: isActive ? "#ffffff" : "var(--primary-text)",
+ border: `1px solid ${isActive ? "var(--ip-primary)" : "var(--border)"}`,
+ background: isActive ? "var(--ip-primary)" : "var(--ip-surface)",
+ color: isActive ? "var(--ip-surface)" : "var(--primary-text)",
  cursor: "pointer",
  transition: "all 0.15s ease",
  }}
@@ -2270,14 +2270,14 @@ ${followupBody}`, "email")}
                 <button
  type="button"
  onClick={() => setShowRescheduleModal(false)}
- style={{ background: "#f1f5f9", color: "#475569", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
+ style={{ background: "#f1f5f9", color: "var(--ip-muted)", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                 </button>
                 <button
  type="submit"
  disabled={rescheduling || !rescheduleStart}
- style={{ background: "#0284c7", color: "#fff", border: "none", padding: "10px 18px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
+ style={{ background: "var(--ip-primary)", color: "#fff", border: "none", padding: "10px 18px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
  >
  {rescheduling ? "Updating Calendar…" : "Confirm Reschedule & Send Updates"}
                 </button>
@@ -2309,7 +2309,7 @@ ${followupBody}`, "email")}
               <button
  type="button"
  onClick={() => setShowCancelModal(false)}
- style={{ background: "#f1f5f9", color: "#475569", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
+ style={{ background: "#f1f5f9", color: "var(--ip-muted)", border: "1px solid var(--border)", padding: "10px 16px", borderRadius: 6, fontWeight: 600, cursor: "pointer" }}
  >
  Keep Meeting
               </button>

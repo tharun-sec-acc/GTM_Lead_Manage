@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { displayDate, label, statusTone, type Citation, type ResearchFact, type ResearchReport, type ResearchSource } from "../lib/intelligence";
 import UiIcon from "./ui-icon";
+import ExplorerGeometry from "./explorer-geometry";
 
 export const researchCategories = [
  ["all", "All findings"],
@@ -38,12 +39,12 @@ export function CitationList({ citations }: { citations: Citation[] }) {
         <a href={safeSourceUrl(citation.url)} target="_blank" rel="noopener noreferrer">
  {citation.title || citation.url} <UiIcon name="external" size={13} />
         </a>
-        <span className="badge" style={{ background: "#f1f5f9", color: "#475569" }}>
+        <span className="badge" style={{ background: "var(--ip-surface-2)", color: "var(--ip-muted)" }}>
  {label(citation.reliability)}
         </span>
       </div>
  {citation.excerpt && <blockquote>&ldquo;{citation.excerpt}&rdquo;</blockquote>}
-      <small style={{ color: "#64748b" }}>
+      <small style={{ color: "var(--ip-muted)" }}>
  Retrieved {displayDate(citation.retrieved_at)}
  {citation.published_at && <> · Published {displayDate(citation.published_at)}</>}
  {citation.page_number !== null && <> · Page {citation.page_number}</>}
@@ -116,7 +117,7 @@ export default function IntelligenceReport({
  const whatChanged = report?.what_changed || [];
 
  function formatIndustryList(industry: any): string {
- if (!industry) return "Industrial Operations";
+ if (!industry) return "";
  if (Array.isArray(industry)) {
  return industry
  .map(item => String(item).replace(/([a-z0-9&])([A-Z])/g, "$1 $2").trim())
@@ -144,10 +145,11 @@ export default function IntelligenceReport({
  }
 
  return <section className="research-report">
-    <div className="section-title">
+    <div className="section-title journal-cover">
+      <ExplorerGeometry className="journal-geometry" />
       <div>
-        <p className="eyebrow">AUTONOMOUS MULTI-AGENT SALES INTELLIGENCE</p>
-        <h2>Company Research & Opportunity Engine</h2>
+        <p className="eyebrow">Intelligence journal</p>
+        <h2>{report ? "Company research report" : "Company research"}</h2>
         <p>{report ? `Report version ${report.version} · Generated ${displayDate(report.created_at)}` : "Verified findings appear as autonomous workers finish scraping, document parsing and synthesis."}</p>
       </div>
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -213,53 +215,55 @@ export default function IntelligenceReport({
       <div className="one-page-brief">
         <div className="brief-header">
           <div className="brief-title">
-            <span className="badge" style={{ background: "#fee2e2", color: "var(--red)", fontWeight: 700, marginBottom: "8px" }}>
+            <span className="badge" style={{ background: "var(--ip-primary-soft)", color: "var(--ip-primary)", fontWeight: 700, marginBottom: "8px" }}>
  InsightPilots Executive Briefing
             </span>
-            <h2>{onePage?.company_name || "Target Enterprise"}</h2>
-            <p>{onePage?.domain} · {formatIndustryList(onePage?.overview?.industry)} · Headquarters: {onePage?.overview?.headquarters || "India"}</p>
+            <h2>{onePage?.company_name || "Executive summary"}</h2>
+            <p>{[onePage?.domain, formatIndustryList(onePage?.overview?.industry), onePage?.overview?.headquarters].filter(Boolean).join(" | ")}</p>
           </div>
-          <div className="brief-actions">
-            <span className="badge" style={{ background: "#ecfdf5", color: "#065f46", fontWeight: 700, padding: "8px 14px", fontSize: "13px" }}>
- Grounding: {onePage?.confidence?.evidence_grounding_score ?? 100}% verified evidence
-            </span>
-          </div>
+          {typeof onePage?.confidence?.evidence_grounding_score === "number" && (
+            <div className="brief-actions">
+              <span className="badge" style={{ background: "var(--ip-primary-soft)", color: "var(--ip-primary)", fontWeight: 700 }}>
+                Evidence grounding score: {onePage.confidence.evidence_grounding_score}%
+              </span>
+            </div>
+          )}
         </div>
 
  {/* 3-Column Key Facts Grid */}
         <div className="brief-grid">
           <div className="brief-card">
             <h4>Company Business Profile</h4>
-            <p>{onePage?.overview?.summary || report?.summary || "Operating footprint and enterprise business profile synthesized from official public sources."}</p>
+            <p>{onePage?.overview?.summary || report?.summary || "A company overview is unavailable."}</p>
           </div>
           <div className="brief-card">
             <h4>Scale & Footprint</h4>
-            <div className="brief-metric-val">{onePage?.business_scale?.revenue || "Filings Disclosed"}</div>
-            <p style={{ fontSize: "13px", color: "#64748b", marginBottom: "8px" }}>Annual Reported Revenue</p>
-            <p><strong>Fleet:</strong> {onePage?.business_scale?.fleet_scale ? String(onePage.business_scale.fleet_scale).replace(/^[a-z_]+:\s*/i, "") : "Commercial fleet and dispatch networks."}</p>
-            <p style={{ marginTop: "4px" }}><strong>Facilities:</strong> {onePage?.business_scale?.facilities ? String(onePage.business_scale.facilities).replace(/^[a-z_]+:\s*/i, "") : "Manufacturing and distribution depots."}</p>
+            <div className="brief-metric-val">{onePage?.business_scale?.revenue || "Revenue unavailable"}</div>
+            <p style={{ fontSize: "13px", color: "var(--ip-muted)", marginBottom: "8px" }}>Annual Reported Revenue</p>
+            <p><strong>Fleet:</strong> {onePage?.business_scale?.fleet_scale ? String(onePage.business_scale.fleet_scale).replace(/^[a-z_]+:\s*/i, "") : "Unavailable"}</p>
+            <p style={{ marginTop: "4px" }}><strong>Facilities:</strong> {onePage?.business_scale?.facilities ? String(onePage.business_scale.facilities).replace(/^[a-z_]+:\s*/i, "") : "Unavailable"}</p>
           </div>
           <div className="brief-card">
             <h4>Recent Developments</h4>
  {onePage?.recent_developments?.length ? (
-              <ul style={{ margin: 0, paddingLeft: "16px", fontSize: "13px", color: "#334155", lineHeight: "1.6" }}>
+              <ul style={{ margin: 0, paddingLeft: "16px", fontSize: "13px", color: "var(--ip-ink)", lineHeight: "1.6" }}>
  {onePage.recent_developments.slice(0, 4).map((dev: string, idx: number) => (
                   <li key={idx} style={{ marginBottom: "6px" }}>{dev}</li>
  ))}
               </ul>
  ) : (
-              <p style={{ color: "#64748b" }}>Recent commercial announcements and expansion notices tracked via news feeds.</p>
+              <p style={{ color: "var(--ip-muted)" }}>No recent developments appear in this report.</p>
  )}
           </div>
         </div>
 
  {/* Operational Highlights */}
  {onePage?.operational_insights?.length ? (
-          <div style={{ background: "#f8fafc", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e2e8f0", marginBottom: "20px" }}>
-            <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "#64748b", margin: "0 0 8px 0" }}>Operational Footprint Insights</h4>
+          <div style={{ background: "var(--ip-paper)", padding: "16px 20px", borderRadius: "8px", border: "1px solid var(--ip-line)", marginBottom: "20px" }}>
+            <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--ip-muted)", margin: "0 0 8px 0" }}>Operational Footprint Insights</h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
  {onePage.operational_insights.map((insight: string, idx: number) => (
-                <p key={idx} style={{ fontSize: "13px", color: "#334155", margin: 0, lineHeight: 1.5 }}>• {insight}</p>
+                <p key={idx} style={{ fontSize: "13px", color: "var(--ip-ink)", margin: 0, lineHeight: 1.5 }}>• {insight}</p>
  ))}
             </div>
           </div>
@@ -303,85 +307,73 @@ export default function IntelligenceReport({
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px", marginBottom: "24px" }}>
  {/* Business Model */}
           <div className="brief-card">
-            <h4 style={{ color: "var(--red)" }}>1. Business Model & Value Chain</h4>
-            <p style={{ marginBottom: "8px" }}><strong>Core Offering:</strong> {analysis?.business_model?.what_it_sells || "Commercial and industrial operations."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Customer Segments:</strong> {analysis?.business_model?.customer_segments || "Enterprise accounts and channel partners."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Industries Served:</strong> {analysis?.business_model?.industries_served || "Automotive, logistics, manufacturing."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Divisions:</strong> {Array.isArray(analysis?.business_model?.key_business_divisions) ? analysis.business_model.key_business_divisions.join(", ") : "Corporate divisions"}</p>
-            <p style={{ margin: 0 }}><strong>Geographic Presence:</strong> {analysis?.business_model?.geographic_presence || "Nationwide and regional network."}</p>
+            <h4 style={{ color: "var(--ip-copper-text)" }}>1. Business Model & Value Chain</h4>
+            <p style={{ marginBottom: "8px" }}><strong>Core Offering:</strong> {analysis?.business_model?.what_it_sells || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Customer Segments:</strong> {analysis?.business_model?.customer_segments || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Industries Served:</strong> {analysis?.business_model?.industries_served || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Divisions:</strong> {Array.isArray(analysis?.business_model?.key_business_divisions) ? analysis.business_model.key_business_divisions.join(", ") : "Unavailable"}</p>
+            <p style={{ margin: 0 }}><strong>Geographic Presence:</strong> {analysis?.business_model?.geographic_presence || "Unavailable"}</p>
           </div>
 
  {/* Financial & Growth Analysis */}
           <div className="brief-card">
-            <h4 style={{ color: "var(--red)" }}>2. Financial & Growth Analysis</h4>
-            <p style={{ marginBottom: "8px" }}><strong>Revenue Disclosures:</strong> {analysis?.financial_analysis?.revenue_summary || "From statutory filings."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Profitability Trend:</strong> {analysis?.financial_analysis?.profitability_trend || "Aligned with operational efficiency."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Capital Expenditures:</strong> {analysis?.financial_analysis?.capital_expenditures || "Reported in statutory filings."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Growth Trajectory:</strong> {analysis?.financial_analysis?.growth_trajectory || "Stable operating base."}</p>
+            <h4 style={{ color: "var(--ip-copper-text)" }}>2. Financial & Growth Analysis</h4>
+            <p style={{ marginBottom: "8px" }}><strong>Revenue Disclosures:</strong> {analysis?.financial_analysis?.revenue_summary || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Profitability Trend:</strong> {analysis?.financial_analysis?.profitability_trend || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Capital Expenditures:</strong> {analysis?.financial_analysis?.capital_expenditures || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Growth Trajectory:</strong> {analysis?.financial_analysis?.growth_trajectory || "Unavailable"}</p>
             <p style={{ margin: 0 }}>
-              <strong>Financial Rating:</strong> <span className="badge" style={{ background: "#e0f2fe", color: "#0369a1", fontWeight: 700 }}>{analysis?.financial_analysis?.financial_health_rating || "Solid Operating Base"}</span>
+              <strong>Financial Rating:</strong> <span className="badge" style={{ background: "var(--ip-primary-soft)", color: "var(--ip-primary)", fontWeight: 700 }}>{analysis?.financial_analysis?.financial_health_rating || "Unavailable"}</span>
             </p>
           </div>
 
  {/* Operational Complexity */}
           <div className="brief-card">
-            <h4 style={{ color: "var(--red)" }}>3. Operational Footprint & Complexity</h4>
-            <p style={{ marginBottom: "8px" }}><strong>Manufacturing Footprint:</strong> {analysis?.operational_analysis?.manufacturing_footprint || "Industrial and regional facilities."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Fleet & Logistics:</strong> {analysis?.operational_analysis?.fleet_and_logistics_scale || "Commercial fleets and transit networks."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Warehousing Network:</strong> {analysis?.operational_analysis?.warehousing_network || "Multi-location depots and hubs."}</p>
-            <p style={{ margin: 0 }}><strong>Complexity Level:</strong> <span className="badge" style={{ background: "#fef3c7", color: "#92400e", fontWeight: 700 }}>{analysis?.operational_analysis?.operational_complexity_level || "Multi-Site Enterprise"}</span></p>
+            <h4 style={{ color: "var(--ip-copper-text)" }}>3. Operational Footprint & Complexity</h4>
+            <p style={{ marginBottom: "8px" }}><strong>Manufacturing Footprint:</strong> {analysis?.operational_analysis?.manufacturing_footprint || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Fleet & Logistics:</strong> {analysis?.operational_analysis?.fleet_and_logistics_scale || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Warehousing Network:</strong> {analysis?.operational_analysis?.warehousing_network || "Unavailable"}</p>
+            <p style={{ margin: 0 }}><strong>Complexity Level:</strong> <span className="badge" style={{ background: "var(--ip-warning-soft)", color: "var(--ip-warning)", fontWeight: 700 }}>{analysis?.operational_analysis?.operational_complexity_level || "Unavailable"}</span></p>
           </div>
 
  {/* Technology Maturity */}
           <div className="brief-card">
-            <h4 style={{ color: "var(--red)" }}>4. Technology & Digital Maturity</h4>
-            <p style={{ marginBottom: "8px" }}><strong>ERP & Core Systems:</strong> {analysis?.technology_maturity?.erp_systems_identified || "Enterprise systems and tracking software."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Cloud & Digital Adoption:</strong> {analysis?.technology_maturity?.cloud_and_digital_adoption || "Cloud and digital workflows."}</p>
-            <p style={{ marginBottom: "8px" }}><strong>Automation & IoT:</strong> {analysis?.technology_maturity?.telematics_or_iot || "Telematics, GPS, and sensor automation."}</p>
+            <h4 style={{ color: "var(--ip-copper-text)" }}>4. Technology & Digital Maturity</h4>
+            <p style={{ marginBottom: "8px" }}><strong>ERP & Core Systems:</strong> {analysis?.technology_maturity?.erp_systems_identified || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Cloud & Digital Adoption:</strong> {analysis?.technology_maturity?.cloud_and_digital_adoption || "Unavailable"}</p>
+            <p style={{ marginBottom: "8px" }}><strong>Automation & IoT:</strong> {analysis?.technology_maturity?.telematics_or_iot || "Unavailable"}</p>
             <p style={{ margin: 0 }}>
-              <strong>Maturity Stage:</strong> <span className="badge" style={{ background: "#dcfce7", color: "#166534", fontWeight: 700 }}>{analysis?.technology_maturity?.maturity_stage || "Developing"}</span>
+              <strong>Maturity Stage:</strong> <span className="badge" style={{ background: "var(--ip-success-soft)", color: "var(--ip-success)", fontWeight: 700 }}>{analysis?.technology_maturity?.maturity_stage || "Unavailable"}</span>
             </p>
           </div>
         </div>
 
  {/* SWOT Analysis 4-Quadrant Grid */}
         <h3 style={{ fontSize: "18px", fontWeight: 700, margin: "24px 0 12px 0" }}>Grounded SWOT Matrix</h3>
-        <p style={{ color: "#64748b", fontSize: "14px", marginTop: 0 }}>Strictly derived from verified public sources and filings.</p>
+        <p style={{ color: "var(--ip-muted)", fontSize: "14px", marginTop: 0 }}>Review the findings and sources before using this analysis.</p>
         <div className="swot-grid">
           <div className="swot-card swot-strengths">
-            <h4 style={{ color: "#166534" }}> Strengths</h4>
+            <h4 style={{ color: "var(--ip-success)" }}> Strengths</h4>
             <ul>
- {(analysis?.swot_analysis?.strengths || [
-                "Established multi-facility network and customer base.",
-                "Proven regional presence with specialized operational capabilities.",
- ]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
+ {(analysis?.swot_analysis?.strengths || ["No findings reported."]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
             </ul>
           </div>
           <div className="swot-card swot-weaknesses">
-            <h4 style={{ color: "#991b1b" }}> Weaknesses & Gaps</h4>
+            <h4 style={{ color: "var(--ip-error)" }}> Weaknesses & Gaps</h4>
             <ul>
- {(analysis?.swot_analysis?.weaknesses || [
-                "Manual paper or fragmented inspection and checklist audits.",
-                "Opportunity to lower high freight and cross-dock turnaround costs.",
- ]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
+ {(analysis?.swot_analysis?.weaknesses || ["No findings reported."]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
             </ul>
           </div>
           <div className="swot-card swot-opportunities">
-            <h4 style={{ color: "#1e40af" }}> Strategic Opportunities</h4>
+            <h4 style={{ color: "var(--ip-info)" }}> Strategic Opportunities</h4>
             <ul>
- {(analysis?.swot_analysis?.opportunities || [
-                "Adoption of integrated manufacturing (IM) to optimize shop-floor OEE.",
-                "Transport & Warehouse Management (TWMS) to achieve 20-30% freight savings.",
- ]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
+ {(analysis?.swot_analysis?.opportunities || ["No findings reported."]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
             </ul>
           </div>
           <div className="swot-card swot-threats">
-            <h4 style={{ color: "#854d0e" }}> Threats & External Risks</h4>
+            <h4 style={{ color: "var(--ip-warning)" }}> Threats & External Risks</h4>
             <ul>
- {(analysis?.swot_analysis?.threats || [
-                "Rising fuel and operational transport costs across distribution channels.",
-                "Strict compliance and downtime audits across commercial fleet operations.",
- ]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
+ {(analysis?.swot_analysis?.threats || ["No findings reported."]).map((item: string, idx: number) => <li key={idx}>{item}</li>)}
             </ul>
           </div>
         </div>
@@ -392,12 +384,12 @@ export default function IntelligenceReport({
             <h3 style={{ fontSize: "18px", fontWeight: 700, marginBottom: "12px" }}>Business Development Triggers & Sales Timing</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
  {analysis.business_development_signals.map((sig: any, idx: number) => (
-                <div key={idx} style={{ background: "#ffffff", border: "1px solid #e2e8f0", padding: "16px", borderRadius: "8px" }}>
+                <div key={idx} style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", padding: "16px", borderRadius: "8px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                    <strong style={{ color: "#0f172a", fontSize: "14px" }}>{sig.signal}</strong>
-                    <span className="badge" style={{ background: "#f1f5f9", color: "#475569" }}>{sig.date_or_period || "Recent"}</span>
+                    <strong style={{ color: "var(--ip-ink)", fontSize: "14px" }}>{sig.signal}</strong>
+                    <span className="badge" style={{ background: "var(--ip-surface-2)", color: "var(--ip-muted)" }}>{sig.date_or_period || "Recent"}</span>
                   </div>
-                  <p style={{ fontSize: "13px", color: "#475569", margin: "4px 0" }}><strong>Relevance:</strong> {sig.relevance_to_sales}</p>
+                  <p style={{ fontSize: "13px", color: "var(--ip-muted)", margin: "4px 0" }}><strong>Relevance:</strong> {sig.relevance_to_sales}</p>
                   <p style={{ fontSize: "13px", color: "var(--red)", margin: 0 }}><strong>Sales Angle:</strong> {sig.implication}</p>
                 </div>
  ))}
@@ -414,7 +406,7 @@ export default function IntelligenceReport({
       <div>
         <div style={{ marginBottom: "18px" }}>
           <h3 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 6px 0" }}>Solution Opportunities</h3>
-          <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>
+          <p style={{ color: "var(--ip-muted)", fontSize: "14px", margin: 0 }}>
  Automated alignment of evidenced company footprint, facilities, and fleet operations with 6 core B2B solutions.
           </p>
         </div>
@@ -441,15 +433,15 @@ export default function IntelligenceReport({
                 </div>
 
                 <div>
-                  <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "#64748b", margin: "0 0 4px 0" }}>Opportunity Summary</h4>
-                  <p style={{ fontSize: "13px", color: "#334155", lineHeight: 1.6, margin: 0 }}>{summary}</p>
+                  <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--ip-muted)", margin: "0 0 4px 0" }}>Opportunity Summary</h4>
+                  <p style={{ fontSize: "13px", color: "var(--ip-ink)", lineHeight: 1.6, margin: 0 }}>{summary}</p>
                 </div>
 
-                <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "6px" }}>
-                  <p style={{ fontSize: "12px", color: "#475569", margin: "0 0 4px 0" }}>
+                <div style={{ background: "var(--ip-paper)", padding: "12px", borderRadius: "6px" }}>
+                  <p style={{ fontSize: "12px", color: "var(--ip-muted)", margin: "0 0 4px 0" }}>
                     <strong>Target Department:</strong> {dept}
                   </p>
-                  <p style={{ fontSize: "12px", color: "#475569", margin: 0 }}>
+                  <p style={{ fontSize: "12px", color: "var(--ip-muted)", margin: 0 }}>
                     <strong>Decision Maker:</strong> {stakeholder}
                   </p>
                 </div>
@@ -465,7 +457,7 @@ export default function IntelligenceReport({
 
  {questions.length > 0 ? (
                   <div>
-                    <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "#475569", margin: "0 0 6px 0" }}>Discovery Questions for Call</h4>
+                    <h4 style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--ip-muted)", margin: "0 0 6px 0" }}>Discovery Questions for Call</h4>
                     <ul className="discovery-questions-list">
  {questions.map((q: string, qIdx: number) => (
                         <li key={qIdx}>{q}</li>
@@ -474,8 +466,8 @@ export default function IntelligenceReport({
                   </div>
  ) : null}
 
-                <div style={{ marginTop: "auto", borderTop: "1px solid #f1f5f9", paddingTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <small style={{ color: "#64748b" }}>Action: <strong>{action}</strong></small>
+                <div style={{ marginTop: "auto", borderTop: "1px solid var(--ip-surface-2)", paddingTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <small style={{ color: "var(--ip-muted)" }}>Action: <strong>{action}</strong></small>
                 </div>
               </div>
  );
@@ -492,11 +484,11 @@ export default function IntelligenceReport({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
           <div>
             <h3 style={{ fontSize: "18px", fontWeight: 700, margin: 0 }}>Historical Research Diff Engine</h3>
-            <p style={{ color: "#64748b", fontSize: "13px", margin: "4px 0 0 0" }}>
+            <p style={{ color: "var(--ip-muted)", fontSize: "13px", margin: "4px 0 0 0" }}>
  Identifies newly disclosed filings, changes in executive leadership, facility expansions, and financial metrics since the previous research snapshot.
             </p>
           </div>
-          <span className="badge" style={{ background: "#f1f5f9", color: "#475569", fontWeight: 700 }}>
+          <span className="badge" style={{ background: "var(--ip-surface-2)", color: "var(--ip-muted)", fontWeight: 700 }}>
  {whatChanged.length} changes detected
           </span>
         </div>
@@ -517,16 +509,16 @@ export default function IntelligenceReport({
               <tbody>
  {whatChanged.map((change: any, idx: number) => (
                   <tr key={idx}>
-                    <td><span className="badge" style={{ background: "#f1f5f9", color: "#475569" }}>{label(change.category)}</span></td>
+                    <td><span className="badge" style={{ background: "var(--ip-surface-2)", color: "var(--ip-muted)" }}>{label(change.category)}</span></td>
                     <td><strong>{label(change.field_name)}</strong></td>
                     <td>
                       <span className={change.change_type === "new_information" ? "diff-badge-new" : "diff-badge-updated"}>
  {change.change_type === "new_information" ? "New Finding" : "Value Updated"}
                       </span>
                     </td>
-                    <td style={{ color: "#64748b" }}>{change.previous_value}</td>
-                    <td><strong style={{ color: "#0f172a" }}>{change.new_value}</strong></td>
-                    <td style={{ fontSize: "12px", color: "#475569" }}>{change.significance}</td>
+                    <td style={{ color: "var(--ip-muted)" }}>{change.previous_value}</td>
+                    <td><strong style={{ color: "var(--ip-ink)" }}>{change.new_value}</strong></td>
+                    <td style={{ fontSize: "12px", color: "var(--ip-muted)" }}>{change.significance}</td>
                   </tr>
  ))}
               </tbody>
@@ -726,8 +718,8 @@ export default function IntelligenceReport({
  {source.published_at && <> · Published {displayDate(source.published_at)}</>} · Method: <strong>{label(source.retrieval_method)}</strong>
                   </small>
                   <details style={{ marginTop: "8px" }}>
-                    <summary style={{ fontSize: "12px", color: "#64748b" }}>Source Provenance & Content Hash</summary>
-                    <p className="source-url" style={{ fontSize: "12px", color: "#475569" }}>{source.url}</p>
+                    <summary style={{ fontSize: "12px", color: "var(--ip-muted)" }}>Source Provenance & Content Hash</summary>
+                    <p className="source-url" style={{ fontSize: "12px", color: "var(--ip-muted)" }}>{source.url}</p>
                     <small style={{ color: "#94a3b8" }}>SHA-256 Hash: {source.content_hash}</small>
                   </details>
                 </div>

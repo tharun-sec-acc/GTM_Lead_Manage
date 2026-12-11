@@ -153,10 +153,10 @@ export default function TeamSettingsPage() {
     <div style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+          <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
  Team & Members
           </h1>
-          <p style={{ fontSize: 14, color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: 0 }}>
  Manage who has access to your organization's leads, campaigns, and intelligence.
           </p>
         </div>
@@ -165,9 +165,9 @@ export default function TeamSettingsPage() {
  href="/settings/privileges"
  style={{
  padding: "9px 16px",
- background: "#ffffff",
- color: "#4338ca",
- border: "1px solid #c7d2fe",
+ background: "var(--ip-surface)",
+ color: "var(--ip-primary)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 13.5,
  fontWeight: 700,
@@ -187,8 +187,8 @@ export default function TeamSettingsPage() {
  }}
  style={{
  padding: "10px 18px",
- background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 14,
@@ -203,26 +203,26 @@ export default function TeamSettingsPage() {
       </div>
 
  {statusMsg && (
-        <div style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  ✓ {statusMsg}
         </div>
  )}
  {errorMsg && (
-        <div style={{ background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid var(--ip-error-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  {errorMsg}
         </div>
  )}
 
  {/* Members Table */}
-      <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden", marginBottom: 36 }}>
-        <div style={{ padding: "16px 20px", borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#1e293b" }}>
+      <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden", marginBottom: 36 }}>
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--ip-line)", background: "var(--ip-paper)" }}>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--ip-ink)" }}>
  Active Organization Members ({members.length})
           </h3>
         </div>
         <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #f1f5f9", background: "#f8fafc", fontSize: 12, color: "#64748b", textTransform: "uppercase" }}>
+            <tr style={{ borderBottom: "1px solid #f1f5f9", background: "var(--ip-paper)", fontSize: 12, color: "var(--ip-muted)", textTransform: "uppercase" }}>
               <th style={{ padding: "12px 20px" }}>User</th>
               <th style={{ padding: "12px 20px" }}>Role</th>
               <th style={{ padding: "12px 20px" }}>Status</th>
@@ -234,12 +234,12 @@ export default function TeamSettingsPage() {
  {members.map((m) => (
               <tr key={m.id} style={{ borderBottom: "1px solid #f1f5f9", fontSize: 14 }}>
                 <td style={{ padding: "14px 20px" }}>
-                  <div style={{ fontWeight: 600, color: "#0f172a" }}>{m.full_name}</div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>{m.email}</div>
+                  <div style={{ fontWeight: 600, color: "var(--ip-ink)" }}>{m.full_name}</div>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>{m.email}</div>
                 </td>
                 <td style={{ padding: "14px 20px" }}>
  {m.role === "owner" ? (
-                    <span style={{ background: "#fef3c7", color: "#92400e", padding: "3px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700 }}>
+                    <span style={{ background: "var(--ip-warning-soft)", color: "var(--ip-warning)", padding: "3px 8px", borderRadius: 6, fontSize: 12, fontWeight: 700 }}>
  OWNER
                     </span>
  ) : (
@@ -248,10 +248,10 @@ export default function TeamSettingsPage() {
  onChange={(e) => handleRoleChange(m.id, e.target.value)}
  style={{
  padding: "4px 8px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
  fontSize: 13,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  }}
  >
                       <option value="admin">Admin</option>
@@ -273,7 +273,7 @@ export default function TeamSettingsPage() {
  {m.status.toUpperCase()}
                   </span>
                 </td>
-                <td style={{ padding: "14px 20px", color: "#64748b", fontSize: 13 }}>
+                <td style={{ padding: "14px 20px", color: "var(--ip-muted)", fontSize: 13 }}>
  {new Date(m.joined_at).toLocaleDateString()}
                 </td>
                 <td style={{ padding: "14px 20px", textAlign: "right", whiteSpace: "nowrap" }}>
@@ -282,9 +282,9 @@ export default function TeamSettingsPage() {
  href={`/settings/privileges?memberId=${m.id}`}
  style={{
  padding: "5px 10px",
- background: "#eef2ff",
- border: "1px solid #c7d2fe",
- color: "#4338ca",
+ background: "var(--ip-primary-soft)",
+ border: "1px solid var(--ip-line-strong)",
+ color: "var(--ip-primary)",
  borderRadius: 6,
  fontSize: 12,
  fontWeight: 700,
@@ -301,7 +301,7 @@ export default function TeamSettingsPage() {
  onClick={() => handleRemoveMember(m.id, m.email)}
  style={{
  background: "transparent",
- border: "1px solid #fecaca",
+ border: "1px solid var(--ip-error-soft)",
  color: "#ef4444",
  padding: "4px 10px",
  borderRadius: 6,
@@ -322,15 +322,15 @@ export default function TeamSettingsPage() {
 
  {/* Invitations List */}
  {invitations.length > 0 && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden" }}>
-          <div style={{ padding: "16px 20px", borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#1e293b" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden" }}>
+          <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--ip-line)", background: "var(--ip-paper)" }}>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--ip-ink)" }}>
  Pending Invitations ({invitations.length})
             </h3>
           </div>
           <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
-              <tr style={{ borderBottom: "1px solid #f1f5f9", background: "#f8fafc", fontSize: 12, color: "#64748b", textTransform: "uppercase" }}>
+              <tr style={{ borderBottom: "1px solid #f1f5f9", background: "var(--ip-paper)", fontSize: 12, color: "var(--ip-muted)", textTransform: "uppercase" }}>
                 <th style={{ padding: "12px 20px" }}>Email</th>
                 <th style={{ padding: "12px 20px" }}>Designated Role</th>
                 <th style={{ padding: "12px 20px" }}>Expires In</th>
@@ -340,9 +340,9 @@ export default function TeamSettingsPage() {
             <tbody>
  {invitations.map((inv) => (
                 <tr key={inv.id} style={{ borderBottom: "1px solid #f1f5f9", fontSize: 14 }}>
-                  <td style={{ padding: "12px 20px", fontWeight: 500, color: "#0f172a" }}>{inv.email}</td>
-                  <td style={{ padding: "12px 20px", color: "#64748b" }}>{inv.role.toUpperCase()}</td>
-                  <td style={{ padding: "12px 20px", color: "#64748b", fontSize: 13 }}>
+                  <td style={{ padding: "12px 20px", fontWeight: 500, color: "var(--ip-ink)" }}>{inv.email}</td>
+                  <td style={{ padding: "12px 20px", color: "var(--ip-muted)" }}>{inv.role.toUpperCase()}</td>
+                  <td style={{ padding: "12px 20px", color: "var(--ip-muted)", fontSize: 13 }}>
  {new Date(inv.expires_at).toLocaleDateString()}
                   </td>
                   <td style={{ padding: "12px 20px", textAlign: "right" }}>
@@ -350,8 +350,8 @@ export default function TeamSettingsPage() {
  onClick={() => handleRevokeInvite(inv.id)}
  style={{
  background: "transparent",
- border: "1px solid #e2e8f0",
- color: "#64748b",
+ border: "1px solid var(--ip-line)",
+ color: "var(--ip-muted)",
  padding: "4px 10px",
  borderRadius: 6,
  fontSize: 12,
@@ -381,36 +381,36 @@ export default function TeamSettingsPage() {
  padding: 16,
  }}>
           <div style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 16,
  padding: "28px 24px",
  width: "100%",
  maxWidth: 440,
  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
  }}>
-            <h3 style={{ margin: "0 0 6px 0", fontSize: 18, fontWeight: 700, color: "#0f172a" }}>
+            <h3 style={{ margin: "0 0 6px 0", fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>
  Invite Team Member
             </h3>
-            <p style={{ margin: "0 0 20px 0", fontSize: 13, color: "#64748b" }}>
+            <p style={{ margin: "0 0 20px 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Send an onboarding invitation to join {organization?.name || "your organization"}.
             </p>
 
  {inviteResultUrl ? (
               <div>
-                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: 14, borderRadius: 8, marginBottom: 16 }}>
-                  <p style={{ fontSize: 13, color: "#166534", margin: "0 0 8px 0", fontWeight: 600 }}>
+                <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", padding: 14, borderRadius: 8, marginBottom: 16 }}>
+                  <p style={{ fontSize: 13, color: "var(--ip-success)", margin: "0 0 8px 0", fontWeight: 600 }}>
  Invitation link created:
                   </p>
                   <input
  type="text"
  readOnly
  value={inviteResultUrl}
- style={{ width: "100%", padding: "8px 10px", fontSize: 12, border: "1px solid #cbd5e1", borderRadius: 6, background: "#ffffff", boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "8px 10px", fontSize: 12, border: "1px solid var(--ip-line-strong)", borderRadius: 6, background: "var(--ip-surface)", boxSizing: "border-box" }}
                   />
                 </div>
                 <button
  onClick={() => setInviteModalOpen(false)}
- style={{ width: "100%", padding: "10px", background: "#4f46e5", color: "#ffffff", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer" }}
+ style={{ width: "100%", padding: "10px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer" }}
  >
  Done
                 </button>
@@ -418,7 +418,7 @@ export default function TeamSettingsPage() {
  ) : (
               <form onSubmit={handleSendInvite} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Colleague's Work Email
                   </label>
                   <input
@@ -427,18 +427,18 @@ export default function TeamSettingsPage() {
  value={inviteEmail}
  onChange={(e) => setInviteEmail(e.target.value)}
  placeholder="teammate@company.com"
- style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Role Assignment
                   </label>
                   <select
  value={inviteRole}
  onChange={(e) => setInviteRole(e.target.value)}
- style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, background: "#ffffff", boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, background: "var(--ip-surface)", boxSizing: "border-box" }}
  >
                     <option value="admin">Admin (Manage team, integrations, and leads)</option>
                     <option value="manager">Sales Manager (Lead assignment, campaigns, analytics)</option>
@@ -451,14 +451,14 @@ export default function TeamSettingsPage() {
                   <button
  type="button"
  onClick={() => setInviteModalOpen(false)}
- style={{ padding: "9px 16px", background: "#f1f5f9", color: "#475569", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "9px 16px", background: "var(--ip-surface-2)", color: "var(--ip-muted)", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                   </button>
                   <button
  type="submit"
  disabled={inviteLoading}
- style={{ padding: "9px 18px", background: "#4f46e5", color: "#ffffff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "9px 18px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  {inviteLoading ? "Generating..." : "Generate Invite"}
                   </button>

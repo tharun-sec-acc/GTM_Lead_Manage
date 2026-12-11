@@ -230,7 +230,7 @@ export default function BookingManagePage({
 
  if (error || !booking) {
  return (
-      <div style={{ maxWidth: 600, margin: "60px auto", padding: 32, background: "#fff", borderRadius: 12, border: "1px solid var(--border)", textAlign: "center" }}>
+      <div style={{ maxWidth: 600, margin: "60px auto", padding: 32, background: "var(--ip-surface)", borderRadius: 12, border: "1px solid var(--border)", textAlign: "center" }}>
         <h2 style={{ color: "var(--red)", marginTop: 0 }}>Appointment Not Found</h2>
         <p style={{ color: "var(--muted)" }}>{error || "The appointment link is invalid or has expired."}</p>
         <Link href="/" className="button-link secondary" style={{ marginTop: 14 }}>
@@ -248,7 +248,7 @@ export default function BookingManagePage({
           <span style={{ fontSize: 12, fontWeight: 700, color: "var(--red)", letterSpacing: "1.5px", textTransform: "uppercase" }}>
  DENSO Solutions
           </span>
-          <h1 style={{ margin: "2px 0 0", fontSize: 24, color: "#0f172a" }}>Manage Appointment</h1>
+          <h1 style={{ margin: "2px 0 0", fontSize: 24, color: "var(--ip-ink)" }}>Manage Appointment</h1>
         </div>
         <div>
           <span
@@ -266,14 +266,14 @@ export default function BookingManagePage({
       </div>
 
  {rescheduleSuccess && (
-        <div style={{ background: "#ecfdf5", border: "1px solid #10b981", color: "#065f46", padding: "12px 16px", borderRadius: 8, marginBottom: 20 }}>
+        <div style={{ background: "var(--ip-success-soft)", border: "1px solid #10b981", color: "var(--ip-success)", padding: "12px 16px", borderRadius: 8, marginBottom: 20 }}>
  ✓ Your appointment has been successfully rescheduled to the new time.
         </div>
  )}
 
  {/* Appointment Overview Card */}
-      <div style={{ background: "#fff", borderRadius: 14, border: "1px solid var(--border)", padding: 24, marginBottom: 24, boxShadow: "var(--shadow-sm)" }}>
-        <h2 style={{ margin: "0 0 16px", fontSize: 18, color: "#1e293b" }}>{booking.meeting_title}</h2>
+      <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--border)", padding: 24, marginBottom: 24, boxShadow: "var(--shadow-sm)" }}>
+        <h2 style={{ margin: "0 0 16px", fontSize: 18, color: "var(--ip-ink)" }}>{booking.meeting_title}</h2>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, fontSize: 14, marginBottom: 20 }}>
           <div>
@@ -323,7 +323,7 @@ export default function BookingManagePage({
  type="button"
  className="secondary"
  onClick={() => setActiveTab("cancel")}
- style={{ flex: 1, padding: "12px 18px", fontSize: 14, color: "#dc2626", borderColor: "#fecaca" }}
+ style={{ flex: 1, padding: "12px 18px", fontSize: 14, color: "#dc2626", borderColor: "var(--ip-error-soft)" }}
  >
  ✕ Cancel Appointment
               </button>
@@ -332,7 +332,7 @@ export default function BookingManagePage({
 
  {/* Reschedule Panel */}
  {activeTab === "reschedule" && (
-            <div style={{ background: "#fff", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
+            <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--border)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <h3 style={{ margin: 0, fontSize: 17 }}>Choose New Time Slot</h3>
                 <button
@@ -351,14 +351,14 @@ export default function BookingManagePage({
                 </div>
  )}
 
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 12 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 12 }}>
  New Date
                 <input
  type="date"
  value={rescheduleDate}
  min={new Date().toISOString().split("T")[0]}
  onChange={(e) => setRescheduleDate(e.target.value)}
- style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4 }}
+ style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", marginTop: 4 }}
                 />
               </label>
 
@@ -388,14 +388,14 @@ export default function BookingManagePage({
  })}
               </div>
 
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 16 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 16 }}>
  Reason for Rescheduling (Optional)
                 <input
  type="text"
  value={rescheduleReason}
  onChange={(e) => setRescheduleReason(e.target.value)}
  placeholder="e.g. Schedule conflict"
- style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4 }}
+ style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", marginTop: 4 }}
                 />
               </label>
 
@@ -412,7 +412,7 @@ export default function BookingManagePage({
 
  {/* Cancel Panel */}
  {activeTab === "cancel" && (
-            <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #fecaca", padding: 24, boxShadow: "var(--shadow-sm)" }}>
+            <div style={{ background: "var(--ip-surface)", borderRadius: 14, border: "1px solid var(--ip-error-soft)", padding: 24, boxShadow: "var(--shadow-sm)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <h3 style={{ margin: 0, fontSize: 17, color: "#dc2626" }}>Cancel This Appointment?</h3>
                 <button
@@ -425,7 +425,7 @@ export default function BookingManagePage({
                 </button>
               </div>
 
-              <p style={{ fontSize: 14, color: "#475569", margin: "0 0 16px" }}>
+              <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: "0 0 16px" }}>
  Cancelling will remove this meeting from both Google Calendar and Microsoft Outlook, and free up the time slot.
               </p>
 
@@ -435,14 +435,14 @@ export default function BookingManagePage({
                 </div>
  )}
 
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 16 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 16 }}>
  Reason for Cancellation (Optional)
                 <input
  type="text"
  value={cancelReason}
  onChange={(e) => setCancelReason(e.target.value)}
  placeholder="e.g. No longer needed"
- style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4 }}
+ style={{ display: "block", width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", marginTop: 4 }}
                 />
               </label>
 

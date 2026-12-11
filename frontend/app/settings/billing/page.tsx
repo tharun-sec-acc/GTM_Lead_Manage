@@ -74,10 +74,10 @@ function formatDate(value: string | null): string {
 }
 
 const statusStyles: Record<string, React.CSSProperties> = {
- active: { background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0" },
- trialing: { background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe" },
+ active: { background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)" },
+ trialing: { background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)" },
  past_due: { background: "#fff7ed", color: "#c2410c", border: "1px solid #fed7aa" },
- canceled: { background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca" },
+ canceled: { background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid var(--ip-error-soft)" },
 };
 
 export default function BillingSettingsPage() {
@@ -199,34 +199,34 @@ export default function BillingSettingsPage() {
  return (
     <div style={{ maxWidth: 1120, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+        <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
  Billing &amp; Plan
         </h1>
-        <p style={{ fontSize: 14, color: "#64748b", margin: 0 }}>
+        <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: 0 }}>
  Subscription, plan entitlements and metered usage for {organization?.name || "this organization"}.
         </p>
       </div>
 
  {statusMsg && (
-        <div style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  ✓ {statusMsg}
         </div>
  )}
  {errorMsg && (
-        <div style={{ background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid var(--ip-error-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  {errorMsg}
         </div>
  )}
 
- {loading && <p style={{ color: "#64748b", fontSize: 14 }}>Loading subscription…</p>}
+ {loading && <p style={{ color: "var(--ip-muted)", fontSize: 14 }}>Loading subscription…</p>}
 
  {!loading && state && (
         <>
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24, marginBottom: 24 }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24, marginBottom: 24 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-                  <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#0f172a" }}>
+                  <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "var(--ip-ink)" }}>
  {state.plan.name}
                   </h2>
                   <span style={{ ...(statusStyles[state.subscription.status] || statusStyles.active), padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
@@ -238,7 +238,7 @@ export default function BillingSettingsPage() {
                     </span>
  )}
                 </div>
-                <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)" }}>
  {formatPrice(state.plan.price_cents, state.plan.currency, state.plan.billing_interval)}
  {state.subscription.trial_ends_at && state.subscription.status === "trialing"
  ? ` · trial ends ${formatDate(state.subscription.trial_ends_at)}`
@@ -249,11 +249,11 @@ export default function BillingSettingsPage() {
  {canManage && (
                 <div style={{ display: "flex", gap: 10 }}>
  {state.subscription.cancel_at_period_end ? (
-                    <button onClick={() => mutateSubscription("resume")} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                    <button onClick={() => mutateSubscription("resume")} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
  Resume subscription
                     </button>
  ) : (
-                    <button onClick={() => mutateSubscription("cancel")} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid #fecaca", background: "#fef2f2", color: "#b91c1c", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                    <button onClick={() => mutateSubscription("cancel")} style={{ padding: "9px 16px", borderRadius: 8, border: "1px solid var(--ip-error-soft)", background: "var(--ip-error-soft)", color: "var(--ip-error)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
  Cancel at period end
                     </button>
  )}
@@ -262,14 +262,14 @@ export default function BillingSettingsPage() {
             </div>
 
  {state.subscription.status === "trialing" && (
-              <p style={{ margin: "14px 0 0 0", fontSize: 13, color: "#475569" }}>
+              <p style={{ margin: "14px 0 0 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Add a payment method with your provider before the trial ends to keep sending and researching.
               </p>
  )}
           </div>
 
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24, marginBottom: 28 }}>
-            <h3 style={{ margin: "0 0 18px 0", fontSize: 16, fontWeight: 600, color: "#1e293b" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24, marginBottom: 28 }}>
+            <h3 style={{ margin: "0 0 18px 0", fontSize: 16, fontWeight: 600, color: "var(--ip-ink)" }}>
  Usage this period
             </h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 18 }}>
@@ -280,8 +280,8 @@ export default function BillingSettingsPage() {
  return (
                   <div key={metric}>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 6 }}>
-                      <span style={{ color: "#334155", fontWeight: 600 }}>{METRIC_LABELS[metric] || metric}</span>
-                      <span style={{ color: "#64748b" }}>
+                      <span style={{ color: "var(--ip-ink)", fontWeight: 600 }}>{METRIC_LABELS[metric] || metric}</span>
+                      <span style={{ color: "var(--ip-muted)" }}>
  {used}{limit === null ? " / unlimited" : ` / ${limit}`}
                       </span>
                     </div>
@@ -298,7 +298,7 @@ export default function BillingSettingsPage() {
 
  {!loading && plans.length > 0 && (
         <>
-          <h3 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: 600, color: "#1e293b" }}>Available plans</h3>
+          <h3 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: 600, color: "var(--ip-ink)" }}>Available plans</h3>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
  {plans.map((plan) => {
  const isCurrent = state?.plan.code === plan.code;
@@ -306,7 +306,7 @@ export default function BillingSettingsPage() {
                 <div
  key={plan.id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: isCurrent ? "2px solid #4f46e5" : "1px solid #e2e8f0",
  borderRadius: 12,
  padding: 20,
@@ -316,14 +316,14 @@ export default function BillingSettingsPage() {
  }}
  >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>{plan.name}</h4>
- {isCurrent && <span style={{ fontSize: 11, fontWeight: 700, color: "#4338ca", textTransform: "uppercase" }}>Current</span>}
+                    <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ip-ink)" }}>{plan.name}</h4>
+ {isCurrent && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-primary)", textTransform: "uppercase" }}>Current</span>}
                   </div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: "#0f172a" }}>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>
  {formatPrice(plan.price_cents, plan.currency, plan.billing_interval)}
                   </div>
-                  <p style={{ margin: 0, fontSize: 13, color: "#64748b", minHeight: 38 }}>{plan.description}</p>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#475569", display: "grid", gap: 4 }}>
+                  <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)", minHeight: 38 }}>{plan.description}</p>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--ip-muted)", display: "grid", gap: 4 }}>
                     <li>{plan.limits.seats === null ? "Unlimited seats" : `${plan.limits.seats} seats`}</li>
                     <li>{plan.limits.leads === null ? "Unlimited companies" : `${plan.limits.leads.toLocaleString()} companies`}</li>
                     <li>{plan.limits.email_sends_monthly === null ? "Unlimited monthly emails" : `${plan.limits.email_sends_monthly.toLocaleString()} emails / month`}</li>
@@ -373,7 +373,7 @@ export default function BillingSettingsPage() {
  );
  })}
           </div>
-          <p style={{ marginTop: 18, fontSize: 12, color: "#64748b" }}>
+          <p style={{ marginTop: 18, fontSize: 12, color: "var(--ip-muted)" }}>
  Plan upgrades take effect immediately. Automated Razorpay payment gateway verification, UPI links, and recurring subscriptions are active.
           </p>
         </>

@@ -109,7 +109,7 @@ def test_voice_webcall_and_sarvam_integrations_present_masked_and_isolated():
     save_exotel = client.post(
         "/api/tenant-integrations/exotel",
         headers=headers_a,
-        json={"secrets": {"exotel_sid": "solwer_a", "exotel_token": "exo_tok_123456", "caller_id": "080-40001111"}},
+        json={"secrets": {"exotel_sid": "insightpilots_a", "exotel_token": "exo_tok_123456", "caller_id": "080-40001111"}},
     )
     assert save_exotel.status_code == 200, save_exotel.text
 

@@ -7,7 +7,7 @@
   padding: 11px;
   border: 1px solid var(--ip-line);
   border-radius: 11px;
-  background: #fff;
+  background: var(--ip-surface);
   box-shadow: 0 3px 10px #171a3b07;
 }
 
@@ -55,7 +55,7 @@
   flex: none;
   padding: 2px 5px;
   border-radius: 10px;
-  background: #f1f2fb;
+  background: var(--ip-surface-2);
   color: var(--ip-ink);
   font-size: 9px;
   font-weight: 650;

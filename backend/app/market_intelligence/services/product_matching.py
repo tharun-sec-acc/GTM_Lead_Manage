@@ -25,7 +25,7 @@ class ProductMatchingService:
         company: MarketCompany,
     ) -> list[OpportunitySignal]:
         """
-        Evaluates a market event against all active Solwer products and their configurable rules,
+        Evaluates a market event against all active InsightPilots products and their configurable rules,
         calculating dual explainable scores (Market Signal Score & Sales Readiness Score).
         """
         active_products = session.scalars(
@@ -54,19 +54,19 @@ class ProductMatchingService:
 
                 # Compose action recommendation
                 if product.code == "TWMS":
-                    next_action = f"Reach out to {company.company_name} Logistics leadership with Solwer TWMS multi-depot and dispatch optimization overview."
+                    next_action = f"Reach out to {company.company_name} Logistics leadership with InsightPilots TWMS multi-depot and dispatch optimization overview."
                 elif product.code == "LOSS_TRACKER_IM":
                     next_action = f"Engage {company.company_name} Plant/Manufacturing Head proposing Loss Tracker & OEE KAIZEN demonstration."
                 elif product.code == "VDI":
-                    next_action = f"Demonstrate Solwer Vehicle Digital Inspection AI checklist and damage scanning to {company.company_name} inspection lead."
+                    next_action = f"Demonstrate InsightPilots Vehicle Digital Inspection AI checklist and damage scanning to {company.company_name} inspection lead."
                 elif product.code == "FLEET_MGMT":
-                    next_action = f"Present Solwer Fleet Management driver pre-trip checklists and vehicle readiness portal to {company.company_name} fleet director."
+                    next_action = f"Present InsightPilots Fleet Management driver pre-trip checklists and vehicle readiness portal to {company.company_name} fleet director."
                 elif product.code == "MCE":
                     next_action = f"Propose Mobility Aftermarket SuperApp workshop management and spare parts catalogue integration."
                 elif product.code == "CARBON_MGMT":
                     next_action = f"Offer Scope 1, 2, and 3 logistics emissions baseline calculation and BRSR reporting deck."
                 else:
-                    next_action = f"Coordinate introductory discovery call regarding Solwer {product.name}."
+                    next_action = f"Coordinate introductory discovery call regarding InsightPilots {product.name}."
 
                 opp = OpportunitySignal(
                     event_id=event.id,
@@ -164,7 +164,7 @@ class ProductMatchingService:
                     "recency": 0.0,
                     "relationship": 0.0,
                 },
-                "explanation": f"No trigger keywords or relevant event categories matched for Solwer {product.name}.",
+                "explanation": f"No trigger keywords or relevant event categories matched for InsightPilots {product.name}.",
             }
 
         # 2. Event Strength (up to 25 pts)
@@ -202,7 +202,7 @@ class ProductMatchingService:
         total_readiness = min(100.0, readiness_score)
 
         explanation = (
-            f"Evaluated Solwer {product.name} against event '{event.event_category}'. "
+            f"Evaluated InsightPilots {product.name} against event '{event.event_category}'. "
             f"Product relevance scored {relevance_score:.0f}/30 pts based on matched operational rules ({', '.join(matched_rules) or 'Direct category match'}). "
             f"Event strength scored {event_strength:.0f}/25 pts. "
             f"ICP fit scored {icp_score:.0f}/20 pts for segment '{company.business_segment or 'Automotive'}'. "

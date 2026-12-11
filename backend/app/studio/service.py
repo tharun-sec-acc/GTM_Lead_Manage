@@ -776,7 +776,7 @@ def render_blocks_to_html(blocks: List[Any], subject: str) -> str:
         b_type = b_dict.get("type")
         c = b_dict.get("content", {})
         if b_type == "header":
-            html_parts.append(f"<div class='header'>{c.get('logo_text', 'SOLWER GTM')}</div>")
+            html_parts.append(f"<div class='header'>{c.get('logo_text', 'INSIGHT PILOTS')}</div>")
         elif b_type == "hero":
             html_parts.append(f"<div style='padding: 24px; background: #eef2ff; border-bottom: 1px solid #c7d2fe;'><h1 style='margin:0 0 8px 0; color:#1e1b4b; font-size:22px;'>{c.get('headline','')}</h1><p style='margin:0; color:#4338ca;'>{c.get('subheadline','')}</p></div>")
         elif b_type == "text":

@@ -281,12 +281,12 @@ def test_predictive_revenue_forecast_and_deal_slippage(test_env):
     assert "single_threaded_risk_count" in data
 
 
-def test_ask_solwer_revops_analyst_natural_language(test_env):
+def test_ask_insightpilots_revops_analyst_natural_language(test_env):
     client = test_env["client"]
 
     # 1. Ask account query
     res = client.post(
-        "/analytics/ask-solwer",
+        "/analytics/ask-insightpilots",
         json={"prompt": "Show me all Manufacturing accounts in Maharashtra"},
     )
     assert res.status_code == 200
@@ -296,7 +296,7 @@ def test_ask_solwer_revops_analyst_natural_language(test_env):
 
     # 2. Ask win rate drop diagnostic
     res_diag = client.post(
-        "/analytics/ask-solwer",
+        "/analytics/ask-insightpilots",
         json={"prompt": "Why did our win rate drop in Enterprise deals this quarter?"},
     )
     assert res_diag.status_code == 200
@@ -304,7 +304,7 @@ def test_ask_solwer_revops_analyst_natural_language(test_env):
 
     # 3. Ask QBR outline
     res_qbr = client.post(
-        "/analytics/ask-solwer",
+        "/analytics/ask-insightpilots",
         json={"prompt": "Draft a QBR deck outline for Tata Motors using support tickets"},
     )
     assert res_qbr.status_code == 200

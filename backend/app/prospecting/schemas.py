@@ -176,7 +176,7 @@ class OSINTCorporateDossier(BaseModel):
 
 
 # ------------------------------------------------------------------------------
-# Batch Import into Solwer CRM
+# Batch Import into InsightPilots CRM
 # ------------------------------------------------------------------------------
 class ImportProspectItem(BaseModel):
     company_name: str

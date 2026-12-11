@@ -320,29 +320,29 @@ export default function ProjectsPage() {
  const getPriorityBadge = (priority: string) => {
  switch (priority?.toLowerCase()) {
  case "urgent":
- return { label: "URGENT", bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" };
+ return { label: "URGENT", bg: "#fef2f2", color: "var(--ip-error)", border: "var(--ip-error-soft)" };
  case "high":
  return { label: "HIGH", bg: "#fff7ed", color: "#c2410c", border: "#fed7aa" };
  case "medium":
- return { label: "MEDIUM", bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0" };
+ return { label: "MEDIUM", bg: "#f0fdf4", color: "var(--ip-success)", border: "var(--ip-success-soft)" };
  case "low":
  default:
- return { label: "LOW", bg: "#f8fafc", color: "#475569", border: "#e2e8f0" };
+ return { label: "LOW", bg: "#f8fafc", color: "var(--ip-muted)", border: "var(--ip-line)" };
  }
  };
 
  const kanbanColumns = [
- { key: "todo", title: "To Do", bg: "#f8fafc", border: "#e2e8f0", dot: "#94a3b8" },
+ { key: "todo", title: "To Do", bg: "#f8fafc", border: "var(--ip-line)", dot: "#94a3b8" },
  { key: "in_progress", title: "In Progress", bg: "#eff6ff", border: "#bfdbfe", dot: "#3b82f6" },
  { key: "review", title: "Review & QA", bg: "#fefce8", border: "#fef08a", dot: "#eab308" },
- { key: "done", title: "Completed", bg: "#f0fdf4", border: "#bbf7d0", dot: "#22c55e" },
+ { key: "done", title: "Completed", bg: "#f0fdf4", border: "var(--ip-success-soft)", dot: "#22c55e" },
  ];
 
  return (
     <div style={{ padding: "24px 32px", maxWidth: 1440, margin: "0 auto" }}>
  {/* Top Banner & Project Selector */}
       <div style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%)",
+ background: "#183C49",
  borderRadius: 16,
  padding: "24px 28px",
  color: "#ffffff",
@@ -383,7 +383,7 @@ export default function ProjectsPage() {
  }}
  >
  {projects.map((p) => (
-              <option key={p.id} value={p.id} style={{ color: "#0f172a" }}>
+              <option key={p.id} value={p.id} style={{ color: "var(--ip-ink)" }}>
  {p.name} ({p.client_name})
               </option>
  ))}
@@ -393,8 +393,8 @@ export default function ProjectsPage() {
  type="button"
  onClick={() => setNewProjectModal(true)}
  style={{
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  padding: "10px 18px",
  borderRadius: 8,
@@ -434,8 +434,8 @@ export default function ProjectsPage() {
         <div>
  {/* Project Details Ribbon */}
           <div style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 14,
  padding: "18px 24px",
  marginBottom: 20,
@@ -447,7 +447,7 @@ export default function ProjectsPage() {
  }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  {activeProject.name}
                 </h2>
                 <span style={{
@@ -461,15 +461,15 @@ export default function ProjectsPage() {
  {activeProject.status.toUpperCase()}
                 </span>
               </div>
-              <div style={{ fontSize: 13, color: "#64748b" }}>
- Client: <strong style={{ color: "#334155" }}>{activeProject.client_name}</strong>
+              <div style={{ fontSize: 13, color: "var(--ip-muted)" }}>
+ Client: <strong style={{ color: "var(--ip-ink)" }}>{activeProject.client_name}</strong>
  {activeProject.client_email && ` • ${activeProject.client_email}`}
- {" • "}Budget: <strong style={{ color: "#166534" }}>${activeProject.budget.toLocaleString()} {activeProject.currency}</strong>
+ {" • "}Budget: <strong style={{ color: "var(--ip-success)" }}>${activeProject.budget.toLocaleString()} {activeProject.currency}</strong>
               </div>
             </div>
 
  {/* View Mode Switcher */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#f1f5f9", padding: "4px 6px", borderRadius: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--ip-surface-2)", padding: "4px 6px", borderRadius: 10 }}>
               <button
  type="button"
  onClick={() => setViewMode("board")}
@@ -530,9 +530,9 @@ export default function ProjectsPage() {
  onClick={() => setNewMilestoneModal(true)}
  style={{
  padding: "8px 14px",
- background: "#ffffff",
- color: "#334155",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 12.5,
  fontWeight: 600,
@@ -549,8 +549,8 @@ export default function ProjectsPage() {
  }}
  style={{
  padding: "8px 16px",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 12.5,
@@ -586,7 +586,7 @@ export default function ProjectsPage() {
                   <div
  key={col.key}
  style={{
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  borderRadius: 12,
  border: `1px solid ${col.border}`,
  padding: 14,
@@ -600,10 +600,10 @@ export default function ProjectsPage() {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ width: 8, height: 8, borderRadius: "50%", background: col.dot }} />
-                        <span style={{ fontSize: 13, fontWeight: 800, color: "#0f172a" }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: "var(--ip-ink)" }}>
  {col.title}
                         </span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", background: "#e2e8f0", padding: "1px 6px", borderRadius: 10 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", background: "#e2e8f0", padding: "1px 6px", borderRadius: 10 }}>
  {colTasks.length}
                         </span>
                       </div>
@@ -613,7 +613,7 @@ export default function ProjectsPage() {
  setTaskColumnStatus(col.key);
  setNewTaskModal(true);
  }}
- style={{ background: "transparent", border: "none", fontSize: 16, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "transparent", border: "none", fontSize: 16, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  +
                       </button>
@@ -622,7 +622,7 @@ export default function ProjectsPage() {
  {/* Task Cards */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
  {colTasks.length === 0 ? (
-                        <div style={{ padding: "24px 12px", textAlign: "center", color: "#94a3b8", fontSize: 12, border: "1px dashed #cbd5e1", borderRadius: 8 }}>
+                        <div style={{ padding: "24px 12px", textAlign: "center", color: "var(--ip-faint)", fontSize: 12, border: "1px dashed var(--ip-line-strong)", borderRadius: 8 }}>
  No tasks in {col.title}
                         </div>
  ) : (
@@ -635,7 +635,7 @@ export default function ProjectsPage() {
  key={t.id}
  onClick={() => setSelectedTask(t)}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: isSelected ? "2px solid #4f46e5" : "1px solid #e2e8f0",
  borderRadius: 10,
  padding: 14,
@@ -656,22 +656,22 @@ export default function ProjectsPage() {
  }}>
  {pBadge.label}
                                 </span>
-                                <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                                <div style={{ fontSize: 11, color: "var(--ip-faint)" }}>
  Chat
                                 </div>
                               </div>
 
-                              <div style={{ fontSize: 13.5, fontWeight: 600, color: "#0f172a", marginBottom: 10, lineHeight: 1.4 }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 10, lineHeight: 1.4 }}>
  {t.title}
                               </div>
 
  {/* Task Card Footer */}
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 8, borderTop: "1px solid #f1f5f9" }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                  <div style={{ width: 22, height: 22, borderRadius: "50%", background: "#e0e7ff", color: "#4338ca", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                  <div style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--ip-primary-soft)", color: "var(--ip-primary)", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
  {user?.full_name ? user.full_name[0] : "T"}
                                   </div>
-                                  <span style={{ fontSize: 11, color: "#64748b" }}>
+                                  <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>
  {t.assigned_to_name || "Assigned"}
                                   </span>
                                 </div>
@@ -685,9 +685,9 @@ export default function ProjectsPage() {
  fontSize: 11,
  padding: "2px 6px",
  borderRadius: 4,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#475569",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-muted)",
  cursor: "pointer",
  }}
  >
@@ -712,10 +712,10 @@ export default function ProjectsPage() {
  VIEW 2: CLICKUP-STYLE LIST VIEW
  ========================================================= */}
  {viewMode === "list" && (
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", textAlign: "left", color: "#475569", fontSize: 12, fontWeight: 700 }}>
+                  <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", textAlign: "left", color: "var(--ip-muted)", fontSize: 12, fontWeight: 700 }}>
                     <th style={{ padding: "12px 16px", width: 50 }}>Status</th>
                     <th style={{ padding: "12px 16px" }}>Task Title</th>
                     <th style={{ padding: "12px 16px", width: 140 }}>Priority</th>
@@ -755,7 +755,7 @@ export default function ProjectsPage() {
  value={t.status || "todo"}
  onClick={(e) => e.stopPropagation()}
  onChange={(e) => handleUpdateTaskStatus(t.id, e.target.value)}
- style={{ fontSize: 12, padding: "3px 8px", borderRadius: 4, border: "1px solid #cbd5e1" }}
+ style={{ fontSize: 12, padding: "3px 8px", borderRadius: 4, border: "1px solid var(--ip-line-strong)" }}
  >
                             <option value="todo">To Do</option>
                             <option value="in_progress">In Progress</option>
@@ -763,7 +763,7 @@ export default function ProjectsPage() {
                             <option value="done">Done</option>
                           </select>
                         </td>
-                        <td style={{ padding: "12px 16px", color: "#64748b" }}>
+                        <td style={{ padding: "12px 16px", color: "var(--ip-muted)" }}>
  {t.assigned_to_name || "Team Member"}
                         </td>
                         <td style={{ padding: "12px 16px" }}>
@@ -773,7 +773,7 @@ export default function ProjectsPage() {
  e.stopPropagation();
  setSelectedTask(t);
  }}
- style={{ padding: "4px 8px", background: "#e0e7ff", color: "#4338ca", border: "none", borderRadius: 4, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "4px 8px", background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "none", borderRadius: 4, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
  >
  Open Chat
                           </button>
@@ -791,8 +791,8 @@ export default function ProjectsPage() {
  ========================================================= */}
  {viewMode === "waterfall" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 24 }}>
-                <h3 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: 800, color: "#0f172a" }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: 24 }}>
+                <h3 style={{ margin: "0 0 16px 0", fontSize: 16, fontWeight: 800, color: "var(--ip-ink)" }}>
  Traditional Waterfall Delivery Sequence &amp; Phase Gates
                 </h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -830,10 +830,10 @@ export default function ProjectsPage() {
  {idx + 1}
                             </span>
                             <div>
-                              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
+                              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ip-ink)" }}>
  {m.title}
                               </h4>
-                              <span style={{ fontSize: 12, color: "#64748b" }}>
+                              <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  Phase Gate {idx + 1} {m.due_date && `• Target: ${m.due_date}`}
                               </span>
                             </div>
@@ -853,7 +853,7 @@ export default function ProjectsPage() {
 
  {/* Progress Bar */}
                         <div style={{ marginBottom: 12 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#64748b", marginBottom: 4 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--ip-muted)", marginBottom: 4 }}>
                             <span>Deliverable Completion</span>
                             <span>{pct}%</span>
                           </div>
@@ -902,21 +902,21 @@ export default function ProjectsPage() {
  right: 0,
  bottom: 0,
  width: 500,
- background: "#ffffff",
- borderLeft: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ borderLeft: "1px solid var(--ip-line-strong)",
  boxShadow: "-10px 0 30px rgba(0,0,0,0.15)",
  zIndex: 999,
  display: "flex",
  flexDirection: "column",
  }}>
  {/* Drawer Header */}
-              <div style={{ padding: "20px 24px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div>
                   <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                     <select
  value={selectedTask.status || "todo"}
  onChange={(e) => handleUpdateTaskStatus(selectedTask.id, e.target.value)}
- style={{ padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "1px solid #cbd5e1" }}
+ style={{ padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "1px solid var(--ip-line-strong)" }}
  >
                       <option value="todo"> To Do</option>
                       <option value="in_progress"> In Progress</option>
@@ -927,7 +927,7 @@ export default function ProjectsPage() {
                     <select
  value={selectedTask.priority || "medium"}
  onChange={(e) => handleUpdateTaskPriority(selectedTask.id, e.target.value)}
- style={{ padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "1px solid #cbd5e1" }}
+ style={{ padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "1px solid var(--ip-line-strong)" }}
  >
                       <option value="low">Low Priority</option>
                       <option value="medium">Medium Priority</option>
@@ -935,7 +935,7 @@ export default function ProjectsPage() {
                       <option value="urgent">Urgent</option>
                     </select>
                   </div>
-                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "#0f172a" }}>
+                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "var(--ip-ink)" }}>
  {selectedTask.title}
                   </h3>
                 </div>
@@ -943,54 +943,54 @@ export default function ProjectsPage() {
                 <button
  type="button"
  onClick={() => setSelectedTask(null)}
- style={{ background: "transparent", border: "none", fontSize: 20, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "transparent", border: "none", fontSize: 20, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  ✕
                 </button>
               </div>
 
  {/* Task Meta details */}
-              <div style={{ padding: "16px 24px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0", fontSize: 12.5, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div style={{ padding: "16px 24px", background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", fontSize: 12.5, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
-                  <span style={{ color: "#64748b" }}>Project:</span> <strong style={{ color: "#0f172a" }}>{activeProject.name}</strong>
+                  <span style={{ color: "var(--ip-muted)" }}>Project:</span> <strong style={{ color: "var(--ip-ink)" }}>{activeProject.name}</strong>
                 </div>
                 <div>
-                  <span style={{ color: "#64748b" }}>Client:</span> <strong style={{ color: "#0f172a" }}>{activeProject.client_name}</strong>
+                  <span style={{ color: "var(--ip-muted)" }}>Client:</span> <strong style={{ color: "var(--ip-ink)" }}>{activeProject.client_name}</strong>
                 </div>
                 <div>
-                  <span style={{ color: "#64748b" }}>Assignee:</span> <strong style={{ color: "#0f172a" }}>{selectedTask.assigned_to_name || "Lead Engineer"}</strong>
+                  <span style={{ color: "var(--ip-muted)" }}>Assignee:</span> <strong style={{ color: "var(--ip-ink)" }}>{selectedTask.assigned_to_name || "Lead Engineer"}</strong>
                 </div>
                 <div>
-                  <span style={{ color: "#64748b" }}>Methodology:</span> <strong style={{ color: "#4f46e5" }}>Agile Sprint 1</strong>
+                  <span style={{ color: "var(--ip-muted)" }}>Methodology:</span> <strong style={{ color: "var(--ip-primary)" }}>Agile Sprint 1</strong>
                 </div>
               </div>
 
  {/* Live Chat / Activity Thread */}
               <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #f1f5f9", paddingBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #f1f5f9", paddingBottom: 6 }}>
  Task Chat &amp; Collaboration Stream ({taskComments.length})
                 </div>
 
  {loadingComments ? (
-                  <div style={{ textAlign: "center", color: "#94a3b8", fontSize: 13, padding: 20 }}>
+                  <div style={{ textAlign: "center", color: "var(--ip-faint)", fontSize: 13, padding: 20 }}>
  Loading conversation...
                   </div>
  ) : taskComments.length === 0 ? (
-                  <div style={{ textAlign: "center", color: "#94a3b8", fontSize: 13, padding: 30, background: "#f8fafc", borderRadius: 8 }}>
+                  <div style={{ textAlign: "center", color: "var(--ip-faint)", fontSize: 13, padding: 30, background: "var(--ip-paper)", borderRadius: 8 }}>
  No comments yet. Start the team discussion or tag colleagues with @name!
                   </div>
  ) : (
  taskComments.map((c) => (
                     <div key={c.id} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                      <div style={{ width: 32, height: 32, borderRadius: "50%", background: "#e0e7ff", color: "#4338ca", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--ip-primary-soft)", color: "var(--ip-primary)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
  {c.author_name ? c.author_name[0] : "U"}
                       </div>
-                      <div style={{ flex: 1, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "10px 14px" }}>
+                      <div style={{ flex: 1, background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: "10px 14px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                          <strong style={{ fontSize: 12.5, color: "#0f172a" }}>{c.author_name}</strong>
-                          <span style={{ fontSize: 11, color: "#94a3b8" }}>{new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                          <strong style={{ fontSize: 12.5, color: "var(--ip-ink)" }}>{c.author_name}</strong>
+                          <span style={{ fontSize: 11, color: "var(--ip-faint)" }}>{new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                         </div>
-                        <div style={{ fontSize: 13, color: "#334155", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
+                        <div style={{ fontSize: 13, color: "var(--ip-ink)", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
  {c.content}
                         </div>
                       </div>
@@ -1000,9 +1000,9 @@ export default function ProjectsPage() {
               </div>
 
  {/* Chat Input Box */}
-              <div style={{ padding: "16px 20px", borderTop: "1px solid #e2e8f0", background: "#ffffff" }}>
+              <div style={{ padding: "16px 20px", borderTop: "1px solid var(--ip-line)", background: "var(--ip-surface)" }}>
                 <form onSubmit={handlePostComment} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", gap: 6, fontSize: 11, color: "#64748b" }}>
+                  <div style={{ display: "flex", gap: 6, fontSize: 11, color: "var(--ip-muted)" }}>
                     <span>Tip: Type <strong>@Tharun</strong> or <strong>@SDR</strong> to mention teammates.</span>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
@@ -1015,7 +1015,7 @@ export default function ProjectsPage() {
  flex: 1,
  padding: "10px 14px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13,
  outline: "none",
  }}
@@ -1025,8 +1025,8 @@ export default function ProjectsPage() {
  disabled={sendingComment || !commentInput.trim()}
  style={{
  padding: "10px 18px",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 13,
@@ -1043,15 +1043,15 @@ export default function ProjectsPage() {
  )}
         </div>
  ) : (
-        <div style={{ padding: 60, textAlign: "center", background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16 }}>
-          <h3 style={{ fontSize: 18, color: "#0f172a" }}>No Delivery Projects Created Yet</h3>
-          <p style={{ color: "#64748b", fontSize: 13, marginBottom: 20 }}>
+        <div style={{ padding: 60, textAlign: "center", background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16 }}>
+          <h3 style={{ fontSize: 18, color: "var(--ip-ink)" }}>No Delivery Projects Created Yet</h3>
+          <p style={{ color: "var(--ip-muted)", fontSize: 13, marginBottom: 20 }}>
  Create a project or win an opportunity in the CRM pipeline to automatically spin off delivery tasks and milestone tracking.
           </p>
           <button
  type="button"
  onClick={() => setNewProjectModal(true)}
- style={{ padding: "10px 20px", background: "#4f46e5", color: "#fff", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "10px 20px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 8, fontWeight: 700, cursor: "pointer" }}
  >
  + Create First Project
           </button>
@@ -1061,26 +1061,26 @@ export default function ProjectsPage() {
  {/* New Project Modal */}
  {newProjectModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, maxWidth: 480, width: "100%", padding: 28, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.2)" }}>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>New Delivery Project</h3>
-            <p style={{ margin: "0 0 18px 0", fontSize: 13, color: "#64748b" }}>Track client milestones, agile sprints, and task chats.</p>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, maxWidth: 480, width: "100%", padding: 28, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.2)" }}>
+            <h3 style={{ margin: "0 0 4px 0", fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>New Delivery Project</h3>
+            <p style={{ margin: "0 0 18px 0", fontSize: 13, color: "var(--ip-muted)" }}>Track client milestones, agile sprints, and task chats.</p>
             <form onSubmit={handleCreateProject}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Project Name</label>
-                <input required value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. Enterprise CRM AI Rollout" style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Project Name</label>
+                <input required value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. Enterprise CRM AI Rollout" style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
               </div>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Client Organization</label>
-                <input required value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. VRL Logistics Ltd" style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Client Organization</label>
+                <input required value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. VRL Logistics Ltd" style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Budget</label>
-                  <input type="number" required value={budget} onChange={(e) => setBudget(Number(e.target.value))} style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Budget</label>
+                  <input type="number" required value={budget} onChange={(e) => setBudget(Number(e.target.value))} style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Currency</label>
-                  <select value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Currency</label>
+                  <select value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}>
                     <option value="USD">USD ($)</option>
                     <option value="INR">INR (₹)</option>
                     <option value="EUR">EUR (€)</option>
@@ -1089,8 +1089,8 @@ export default function ProjectsPage() {
                 </div>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <button type="button" onClick={() => setNewProjectModal(false)} style={{ padding: "8px 16px", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
-                <button type="submit" style={{ padding: "8px 18px", background: "#4f46e5", color: "#fff", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Create Project</button>
+                <button type="button" onClick={() => setNewProjectModal(false)} style={{ padding: "8px 16px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
+                <button type="submit" style={{ padding: "8px 18px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Create Project</button>
               </div>
             </form>
           </div>
@@ -1100,18 +1100,18 @@ export default function ProjectsPage() {
  {/* New Task Modal */}
  {newTaskModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, maxWidth: 460, width: "100%", padding: 28 }}>
-            <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, maxWidth: 460, width: "100%", padding: 28 }}>
+            <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  Add Task to {kanbanColumns.find((c) => c.key === taskColumnStatus)?.title || "Project"}
             </h3>
             <form onSubmit={handleCreateTask}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Task Deliverable Title</label>
-                <input required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="e.g. Implement Webhook Auth Verification" style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Task Deliverable Title</label>
+                <input required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="e.g. Implement Webhook Auth Verification" style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
               </div>
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Priority</label>
-                <select value={taskPriority} onChange={(e) => setTaskPriority(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Priority</label>
+                <select value={taskPriority} onChange={(e) => setTaskPriority(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}>
                   <option value="low">Low Priority</option>
                   <option value="medium">Medium Priority</option>
                   <option value="high">High Priority</option>
@@ -1119,8 +1119,8 @@ export default function ProjectsPage() {
                 </select>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <button type="button" onClick={() => setNewTaskModal(false)} style={{ padding: "8px 16px", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
-                <button type="submit" style={{ padding: "8px 18px", background: "#4f46e5", color: "#fff", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Add Task</button>
+                <button type="button" onClick={() => setNewTaskModal(false)} style={{ padding: "8px 16px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
+                <button type="submit" style={{ padding: "8px 18px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Add Task</button>
               </div>
             </form>
           </div>
@@ -1130,20 +1130,20 @@ export default function ProjectsPage() {
  {/* New Milestone Modal */}
  {newMilestoneModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, maxWidth: 460, width: "100%", padding: 28 }}>
-            <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 800, color: "#0f172a" }}>Add Delivery Milestone</h3>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, maxWidth: 460, width: "100%", padding: 28 }}>
+            <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>Add Delivery Milestone</h3>
             <form onSubmit={handleCreateMilestone}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Milestone Title</label>
-                <input required value={milestoneTitle} onChange={(e) => setMilestoneTitle(e.target.value)} placeholder="e.g. UAT Signoff & Pilot Launch" style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Milestone Title</label>
+                <input required value={milestoneTitle} onChange={(e) => setMilestoneTitle(e.target.value)} placeholder="e.g. UAT Signoff & Pilot Launch" style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
               </div>
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 4 }}>Target Due Date</label>
-                <input type="date" value={milestoneDueDate} onChange={(e) => setMilestoneDueDate(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }} />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 4 }}>Target Due Date</label>
+                <input type="date" value={milestoneDueDate} onChange={(e) => setMilestoneDueDate(e.target.value)} style={{ width: "100%", padding: "9px 12px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }} />
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <button type="button" onClick={() => setNewMilestoneModal(false)} style={{ padding: "8px 16px", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
-                <button type="submit" style={{ padding: "8px 18px", background: "#4f46e5", color: "#fff", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Add Milestone</button>
+                <button type="button" onClick={() => setNewMilestoneModal(false)} style={{ padding: "8px 16px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>Cancel</button>
+                <button type="submit" style={{ padding: "8px 18px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Add Milestone</button>
               </div>
             </form>
           </div>

@@ -219,7 +219,7 @@ def enroll_recipients(campaign_id: str, recipients: list[EnrollmentInput], sessi
         session.flush()
         ids.append(enrollment.id)
         num_steps = len(campaign.delays) + 1
-        initial_drafts = bedrock.build_denso_solwer_twms_sequence(
+        initial_drafts = bedrock.build_denso_insightpilots_twms_sequence(
             company=lead.company_name if lead else "your company",
             contact_first_name=contact_first,
             steps=num_steps,
@@ -258,7 +258,7 @@ def campaign_detail(
         empty_drafts = [m for m in messages if m.status == "draft" and (not m.subject.strip() or not m.body.strip())]
         if empty_drafts:
             contact_first = contact.name.split()[0] if contact and contact.name else None
-            draft_copies = bedrock.build_denso_solwer_twms_sequence(
+            draft_copies = bedrock.build_denso_insightpilots_twms_sequence(
                 company=lead.company_name if lead else "your company",
                 contact_first_name=contact_first,
                 steps=len(messages),
@@ -981,14 +981,14 @@ def generate_conversation_draft(
         subject = draft.get("subject") or f"Re: {orig_subject.replace('Re: ', '')}"
         body = draft.get("body") or (
             f"Hi {first_name},\n\nThank you for getting back to us.\n\n"
-            f"I would be glad to share how DENSO Solwer TWMS can help {company_name} optimize operations and provide end-to-end visibility.\n\n"
+            f"I would be glad to share how DENSO InsightPilots TWMS can help {company_name} optimize operations and provide end-to-end visibility.\n\n"
             f"How does next Tuesday at 2:00 PM work for a brief 15-minute introductory walkthrough?\n\nBest regards,\nDENSO Sales Team"
         )
     except Exception:
         subject = f"Re: {orig_subject.replace('Re: ', '')}"
         body = (
             f"Hi {first_name},\n\nThank you for getting back to us.\n\n"
-            f"I would be glad to share how DENSO Solwer TWMS can help {company_name} optimize operations and provide end-to-end visibility.\n\n"
+            f"I would be glad to share how DENSO InsightPilots TWMS can help {company_name} optimize operations and provide end-to-end visibility.\n\n"
             f"How does next Tuesday at 2:00 PM work for a brief 15-minute introductory walkthrough?\n\nBest regards,\nDENSO Sales Team"
         )
 

@@ -1,0 +1,272 @@
+@font-face {
+  font-family: Manrope;
+  src: url("./fonts/Manrope.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Fraunces;
+  src: url("./fonts/Fraunces.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+/* The Explorer - Atlantic Blue & Copper */
+/* ---------- Daylight — Atlantic Blue & Copper (The Explorer) ---------- */
+:root,
+[data-theme="light"] {
+  --ip-paper: #F0F2EF;
+  --ip-surface: #FCFDFB;
+  --ip-surface-2: #E7EDE9;
+  --ip-surface-3: #DDE8E6;
+  --ip-ink: #192E33;
+  --ip-muted: #5C7378;
+  --ip-faint: #7E949A;
+  --ip-line: #D7E2E0;
+  --ip-line-strong: #C0D2CF;
+
+  --ip-primary: #183C49;
+  --ip-primary-hover: #122F38;
+  --ip-primary-soft: #DDE8E6;
+  --ip-accent: #7D3E52;
+  --ip-accent-soft: #F3E7E3;
+  --ip-violet: #DDE8E6;
+  --ip-mint: #E4EFE9;
+  --ip-green: #41684F;
+
+  --ip-success: #41684F;
+  --ip-warning: #8F6420;
+  --ip-error: #A03E3E;
+  --ip-info: #4E7A80;
+
+  --ip-focus: #183C49;
+  --ip-on-primary: #FCFDFB;
+  --ip-on-ink: #FCFDFB;
+  --ip-chart-1: #7D3E52; --ip-chart-2: #AD7254; --ip-chart-3: #9FBFC2; --ip-chart-4: #183C49;
+  --ip-control-border: #C0D2CF; --ip-copper-text: #7D3E52;
+  --ip-editorial: "Fraunces", Georgia, "Times New Roman", serif;
+  --ip-elevated: #FCFDFB; --ip-secondary: #4E7A80;
+  --ip-secondary-soft: #E7EDE9; --ip-success-soft: #E4EFE7;
+  --ip-warning-soft: #F4EAD6; --ip-error-soft: #F6E3E1;
+  --ip-on-success: #FCFDFB; --ip-success-mark: #41684F;
+  --ip-font: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ip-motion: 160ms;
+  --ip-shadow-sm: 0 1px 2px rgba(19, 45, 53, .05), 0 1px 3px rgba(19, 45, 53, .04);
+  --ip-shadow-md: 0 4px 16px rgba(19, 45, 53, .09), 0 1px 4px rgba(19, 45, 53, .05);
+  --ip-shadow-lg: 0 18px 48px rgba(19, 45, 53, .14);
+  --ip-radius-sm: 8px;
+  --ip-radius-md: 12px;
+  --ip-radius-lg: 18px;
+
+  --ip-ease: cubic-bezier(.22, .75, .24, 1);
+  --ip-glow: radial-gradient(ellipse at 85% 0%, #DDE8E6 0%, transparent 55%), #F0F2EF;
+
+  color-scheme: light;
+}
+
+/* ---------- After Hours — deep ocean, copper accents ---------- */
+[data-theme="dark"] {
+  --ip-paper: #132D35;
+  --ip-surface: #193943;
+  --ip-surface-2: #21444E;
+  --ip-surface-3: #2A5059;
+  --ip-ink: #F0F2EF;
+  --ip-muted: #A6C0C2;
+  --ip-faint: #7E99A0;
+  --ip-line: #34515A;
+  --ip-line-strong: #47646D;
+
+  --ip-primary: #D0A187;
+  --ip-primary-hover: #DFC09F;
+  --ip-primary-soft: #2A3E46;
+  --ip-accent: #D98AA0;
+  --ip-accent-soft: #3A2530;
+  --ip-violet: #2A3E46;
+  --ip-mint: #1E3A35;
+  --ip-green: #8FB896;
+
+  --ip-success: #8FB896;
+  --ip-warning: #D9A85C;
+  --ip-error: #D98A8A;
+  --ip-info: #9FBFC2;
+
+  --ip-focus: #D0A187;
+  --ip-on-primary: #132D35;
+  --ip-on-ink: #132D35;
+  --ip-chart-1: #D98AA0; --ip-chart-2: #D0A187; --ip-chart-3: #9FBFC2; --ip-chart-4: #8FB896;
+  --ip-control-border: #47646D; --ip-copper-text: #D98AA0;
+  --ip-editorial: "Fraunces", Georgia, "Times New Roman", serif;
+  --ip-elevated: #21444E; --ip-secondary: #9FBFC2;
+  --ip-secondary-soft: #2A3E46; --ip-success-soft: #1E3A35;
+  --ip-warning-soft: #3A2E22; --ip-error-soft: #40262A;
+  --ip-on-success: #132D35; --ip-success-mark: #8FB896;
+  --ip-font: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ip-motion: 160ms;
+  --ip-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --ip-shadow-md: 0 4px 16px rgba(0, 0, 0, .45);
+  --ip-shadow-lg: 0 18px 48px rgba(0, 0, 0, .6);
+  --ip-glow: radial-gradient(ellipse at 85% 0%, #1E3E46 0%, transparent 55%), #132D35;
+
+  color-scheme: dark;
+}
+
+/* ---------- Density ---------- */
+:root { --ip-space-unit: 4px; --ip-control-h: 38px; --ip-card-pad: 18px; }
+[data-density="compact"] {
+  --ip-space-unit: 3px;
+  --ip-control-h: 32px;
+  --ip-card-pad: 12px;
+  font-size: 14px;
+}
+[data-density="compact"] .app-shell .nav-link,
+[data-density="compact"] .sidebar-guide a { padding-block: 5px; }
+
+/* ---------- Base polish ---------- */
+body { font-family: var(--ip-font, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif); }
+::selection { background: var(--ip-primary-soft); }
+
+/* tabular numerals for data */
+[data-numeric], .metric-value, td, .stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+
+.research-report > .journal-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(16px, 3vw, 30px);
+  border-block: 1px solid var(--ip-line);
+  border-inline-start: 2px solid var(--ip-secondary);
+  background: var(--ip-surface);
+}
+
+.journal-cover .eyebrow { color: var(--ip-copper-text); }
+.journal-geometry {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  width: min(34%, 345px);
+  opacity: .24;
+  color: var(--ip-copper-text);
+}
+
+.explorer-workflow-canvas {
+  display: grid;
+  gap: 15px;
+  padding: clamp(10px, 2vw, 24px);
+  background-color: var(--ip-paper);
+  background-image: radial-gradient(var(--ip-line-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 1px solid var(--ip-line);
+}
+
+.explorer-workflow-node {
+  position: relative;
+  padding: 14px;
+  border: 1px solid var(--ip-line-strong);
+  border-inline-start: 3px solid var(--ip-info);
+  border-radius: 5px;
+  background: var(--ip-elevated);
+}
+
+.explorer-workflow-node:is([data-node-type="condition"], [data-node-type="switch"]) {
+  border-inline-start-color: var(--ip-secondary);
+}
+.explorer-workflow-node[data-node-type="handoff"] {
+  border-inline-start-color: var(--ip-success-mark);
+}
+.explorer-node-index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 24px;
+  color: var(--ip-primary);
+  background: var(--ip-primary-soft);
+  border: 1px solid var(--ip-line);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.app-shell .nav-link,
+.workspace-context-links a { transition: color var(--ip-motion), background-color var(--ip-motion); }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .nav-link,
+  .workspace-context-links a { transition: none; }
+}
+
+.explorer-discovery-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 22px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--ip-line);
+}
+.explorer-discovery-header :is(h1, p) { margin: 0; }
+
+
+.observatory-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 26px;
+  overflow: hidden;
+  border: 1px solid var(--ip-line);
+  border-top: 2px solid var(--ip-secondary);
+  background: var(--ip-line);
+}
+
+.observatory-metrics > div {
+  min-width: 0;
+  padding: 16px clamp(12px, 2vw, 22px);
+  background: var(--ip-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.observatory-plot {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  background-color: var(--ip-surface-2);
+  background-image: linear-gradient(90deg, var(--ip-line-strong) 1px, transparent 1px);
+  background-size: 25% 100%;
+}
+
+@media (max-width: 1160px) {
+  .observatory-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .observatory-metrics { grid-template-columns: 1fr; }
+}
+
+.relationship-workspace .relationship-heading {
+  padding: 18px clamp(14px, 3vw, 28px);
+  border: 1px solid var(--ip-line);
+  border-inline-start: 2px solid var(--ip-secondary);
+  border-radius: 0;
+  background: var(--ip-surface);
+}
+.relationship-heading .eyebrow { color: var(--ip-copper-text); }
+.record-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 12px 0;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--ip-line);
+}
+.record-section-nav a {
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: var(--ip-muted);
+  font-size: 13px;
+}
+.record-section-nav a:hover { background: var(--ip-primary-soft); color: var(--ip-primary); }
+.relationship-actions { margin-bottom: 16px; }

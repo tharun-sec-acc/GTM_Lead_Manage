@@ -84,7 +84,7 @@ export default function AcceptInvitationPage() {
  if (loading) {
  return (
       <div style={{ textAlign: "center", padding: "100px 20px" }}>
-        <p style={{ color: "#64748b" }}>Verifying your invitation...</p>
+        <p style={{ color: "var(--ip-muted)" }}>Verifying your invitation...</p>
       </div>
  );
  }
@@ -100,31 +100,31 @@ export default function AcceptInvitationPage() {
       <div style={{
  width: "100%",
  maxWidth: 460,
- background: "var(--card-bg, #ffffff)",
- border: "1px solid var(--border-color, #e2e8f0)",
+ background: "var(--card-bg, var(--ip-surface))",
+ border: "1px solid var(--border-color, var(--ip-line))",
  borderRadius: 16,
  padding: "36px 32px",
  boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
  }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}><UiIcon name="users" size={16} /></div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 6px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
  Join {inviteData?.organization_name || "Team"}
           </h1>
-          <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>
  You've been invited as a <strong>{inviteData?.role.toUpperCase()}</strong> to join the sales intelligence workspace.
           </p>
         </div>
 
  {error && (
-          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+          <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
  {error}
           </div>
  )}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Email Address
             </label>
             <input
@@ -134,18 +134,18 @@ export default function AcceptInvitationPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  borderRadius: 8,
  fontSize: 14,
- color: "#64748b",
- background: "#f1f5f9",
+ color: "var(--ip-muted)",
+ background: "var(--ip-surface-2)",
  boxSizing: "border-box",
  }}
             />
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Your Full Name *
             </label>
             <input
@@ -157,18 +157,18 @@ export default function AcceptInvitationPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Create Password *
             </label>
             <input
@@ -180,18 +180,18 @@ export default function AcceptInvitationPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Confirm Password *
             </label>
             <input
@@ -203,11 +203,11 @@ export default function AcceptInvitationPage() {
  style={{
  width: "100%",
  padding: "10px 14px",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 8,
  fontSize: 14,
  outline: "none",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  boxSizing: "border-box",
  }}
             />
@@ -219,8 +219,8 @@ export default function AcceptInvitationPage() {
  style={{
  width: "100%",
  padding: "11px 16px",
- background: submitting ? "#94a3b8" : "#4f46e5",
- color: "#ffffff",
+ background: submitting ? "var(--ip-muted)" : "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 14,

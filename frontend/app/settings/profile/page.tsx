@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useAuth } from "../../../lib/auth-context";
 import { getApiBase } from "../../../lib/api-config";
+import ThemeToggle from "../../../components/theme-toggle";
 
 const API_BASE = getApiBase();
 
@@ -85,34 +86,34 @@ export default function UserProfileSettingsPage() {
  return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ marginBottom: 32 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+        <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
  User Profile
         </h1>
-        <p style={{ fontSize: 14, color: "#64748b", margin: 0 }}>
+        <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: 0 }}>
  Manage your personal account credentials and security settings.
         </p>
       </div>
 
  {statusMsg && (
-        <div style={{ background: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  ✓ {statusMsg}
         </div>
  )}
  {errorMsg && (
-        <div style={{ background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
+        <div style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", border: "1px solid var(--ip-error-soft)", padding: "12px 16px", borderRadius: 8, marginBottom: 20, fontSize: 14 }}>
  {errorMsg}
         </div>
  )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
  {/* Profile Card */}
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 600, color: "#1e293b", margin: "0 0 18px 0" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--ip-ink)", margin: "0 0 18px 0" }}>
  Personal Information
           </h2>
           <form onSubmit={handleUpdateProfile} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Full Name
               </label>
               <input
@@ -120,21 +121,21 @@ export default function UserProfileSettingsPage() {
  required
  value={fullName}
  onChange={(e) => setFullName(e.target.value)}
- style={{ width: "100%", padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
               />
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Email Address
               </label>
               <input
  type="email"
  disabled
  value={user?.email || ""}
- style={{ width: "100%", padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 14, color: "#64748b", background: "#f8fafc", boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--ip-line)", borderRadius: 8, fontSize: 14, color: "var(--ip-muted)", background: "var(--ip-paper)", boxSizing: "border-box" }}
               />
-              <span style={{ fontSize: 12, color: "#64748b", marginTop: 4, display: "block" }}>
+              <span style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 4, display: "block" }}>
  Primary sign-in identity.
               </span>
             </div>
@@ -145,8 +146,8 @@ export default function UserProfileSettingsPage() {
  style={{
  alignSelf: "flex-start",
  padding: "9px 18px",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 13,
@@ -160,14 +161,30 @@ export default function UserProfileSettingsPage() {
           </form>
         </div>
 
+ {/* Appearance Card */}
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
+ Appearance
+          </h2>
+          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: "0 0 18px 0" }}>
+ Choose how InsightPilots looks on this device. Saved automatically.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div>
+              <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 8 }}>Theme</span>
+              <ThemeToggle />
+            </div>
+          </div>
+        </div>
+
  {/* Change Password Card */}
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 600, color: "#1e293b", margin: "0 0 18px 0" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, color: "var(--ip-ink)", margin: "0 0 18px 0" }}>
  Change Password
           </h2>
           <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Current Password
               </label>
               <input
@@ -176,13 +193,13 @@ export default function UserProfileSettingsPage() {
  value={currentPassword}
  onChange={(e) => setCurrentPassword(e.target.value)}
  placeholder="••••••••••••"
- style={{ width: "100%", padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
               />
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
               <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  New Password
                 </label>
                 <input
@@ -191,11 +208,11 @@ export default function UserProfileSettingsPage() {
  value={newPassword}
  onChange={(e) => setNewPassword(e.target.value)}
  placeholder="Min 8 characters"
- style={{ width: "100%", padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
                 />
               </div>
               <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
  Confirm New Password
                 </label>
                 <input
@@ -204,7 +221,7 @@ export default function UserProfileSettingsPage() {
  value={confirmPassword}
  onChange={(e) => setConfirmPassword(e.target.value)}
  placeholder="Repeat new password"
- style={{ width: "100%", padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
+ style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 8, fontSize: 14, boxSizing: "border-box" }}
                 />
               </div>
             </div>
@@ -215,8 +232,8 @@ export default function UserProfileSettingsPage() {
  style={{
  alignSelf: "flex-start",
  padding: "9px 18px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  fontSize: 13,

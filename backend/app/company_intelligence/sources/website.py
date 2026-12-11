@@ -488,7 +488,7 @@ def _page_priority(url: str) -> tuple[int, str]:
         ("leadership", 2), ("management", 2), ("board", 2), ("director", 2), ("governance", 2),
         ("investor", 3), ("financial", 3), ("filing", 3), ("quarterly", 3), ("results", 3),
         (".pdf", 3),
-        # Prioritize core Solwer target operational areas:
+        # Prioritize core InsightPilots target operational areas:
         ("warehouse", 4), ("supply-chain", 4), ("logistics", 4), ("transport", 4), ("freight", 4),
         ("fleet", 4), ("manufacturing", 4), ("plant", 4), ("facility", 4), ("factory", 4),
         ("product", 5), ("service", 5), ("solution", 5), ("inspection", 5), ("workshop", 5),

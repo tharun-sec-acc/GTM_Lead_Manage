@@ -31,10 +31,10 @@ class SendingDomain(Base):
     status: Mapped[str] = mapped_column(String(30), default="pending", server_default="pending")
 
     spf_host: Mapped[str] = mapped_column(String(100), default="@")
-    spf_value: Mapped[str] = mapped_column(String(255), default="v=spf1 include:mail.solwergtm.com ~all")
+    spf_value: Mapped[str] = mapped_column(String(255), default="v=spf1 include:mail.insightpilots.com ~all")
     spf_verified: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    dkim_host: Mapped[str] = mapped_column(String(100), default="solwer._domainkey")
+    dkim_host: Mapped[str] = mapped_column(String(100), default="insightpilots._domainkey")
     dkim_value: Mapped[str] = mapped_column(String(255), default="k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQ...")
     dkim_verified: Mapped[bool] = mapped_column(Boolean, default=True)
 

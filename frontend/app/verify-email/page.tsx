@@ -85,8 +85,8 @@ export default function VerifyEmailPage() {
       <div style={{
         width: "100%",
         maxWidth: 460,
-        background: "var(--card-bg, #ffffff)",
-        border: "1px solid var(--border-color, #e2e8f0)",
+        background: "var(--card-bg, var(--ip-surface))",
+        border: "1px solid var(--border-color, var(--ip-line))",
         borderRadius: 16,
         padding: "36px 32px",
         boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
@@ -99,16 +99,16 @@ export default function VerifyEmailPage() {
             width: 48,
             height: 48,
             borderRadius: 12,
-            background: status === "verified" ? "#ecfdf5" : "#eef2ff",
-            color: status === "verified" ? "#047857" : "#4f46e5",
+            background: status === "verified" ? "var(--ip-success-soft)" : "var(--ip-primary-soft)",
+            color: status === "verified" ? "var(--ip-success)" : "var(--ip-primary)",
             marginBottom: 16,
           }}>
             <UiIcon name={status === "verified" ? "checkCircle" : "mail"} size={22} />
           </div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0f172a", margin: "0 0 8px 0" }}>
+          <h1 className="workspace-title" style={{ fontSize: 22, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 8px 0" }}>
             {status === "verified" ? "Email verified" : "Verify your email address"}
           </h1>
-          <p style={{ fontSize: 14, color: "#64748b", margin: 0, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 14, color: "var(--ip-muted)", margin: 0, lineHeight: 1.6 }}>
             {status === "verified"
               ? email
                 ? `${email} is confirmed. You can now sign in to your workspace.`
@@ -121,9 +121,9 @@ export default function VerifyEmailPage() {
 
         {status === "invalid" && message && (
           <div style={{
-            background: "#fffbeb",
-            border: "1px solid #fde68a",
-            color: "#92400e",
+            background: "var(--ip-warning-soft)",
+            border: "1px solid var(--ip-warning-soft)",
+            color: "var(--ip-warning)",
             padding: "12px 14px",
             borderRadius: 8,
             fontSize: 13,
@@ -146,8 +146,8 @@ export default function VerifyEmailPage() {
                 display: "block",
                 textAlign: "center",
                 padding: "11px 16px",
-                background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
-                color: "#ffffff",
+                background: "var(--ip-primary)",
+                color: "var(--ip-on-primary)",
                 borderRadius: 8,
                 fontSize: 14,
                 fontWeight: 600,
@@ -156,20 +156,20 @@ export default function VerifyEmailPage() {
             >
               Continue to sign in
             </Link>
-            <p style={{ fontSize: 12, color: "#94a3b8", textAlign: "center", margin: 0 }}>
+            <p style={{ fontSize: 12, color: "var(--ip-muted)", textAlign: "center", margin: 0 }}>
               For security, sign in again with your email and password.
             </p>
           </div>
         ) : (
           <>
             {status === "verifying" && (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "8px 0", color: "#64748b", fontSize: 13 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "8px 0", color: "var(--ip-muted)", fontSize: 13 }}>
                 <span style={{
                   width: 16,
                   height: 16,
                   borderRadius: "50%",
-                  border: "2px solid #cbd5e1",
-                  borderTopColor: "#4f46e5",
+                  border: "2px solid var(--ip-line-strong)",
+                  borderTopColor: "var(--ip-primary)",
                   display: "inline-block",
                   animation: "spinSlow 0.8s linear infinite",
                 }} />
@@ -179,7 +179,7 @@ export default function VerifyEmailPage() {
 
             {showResendForm && (
               <form onSubmit={handleResend} style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 4 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: "#1e293b" }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>
                   Need a new link?
                 </label>
                 <input
@@ -191,11 +191,11 @@ export default function VerifyEmailPage() {
                   style={{
                     width: "100%",
                     padding: "10px 14px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid var(--ip-line-strong)",
                     borderRadius: 8,
                     fontSize: 14,
                     outline: "none",
-                    background: "#f8fafc",
+                    background: "var(--ip-paper)",
                     boxSizing: "border-box",
                   }}
                 />
@@ -205,8 +205,8 @@ export default function VerifyEmailPage() {
                   style={{
                     width: "100%",
                     padding: "11px 16px",
-                    background: resendState === "sending" ? "#94a3b8" : "#4f46e5",
-                    color: "#ffffff",
+                    background: resendState === "sending" ? "var(--ip-muted)" : "var(--ip-primary)",
+                    color: "var(--ip-on-primary)",
                     border: "none",
                     borderRadius: 8,
                     fontSize: 14,
@@ -218,12 +218,12 @@ export default function VerifyEmailPage() {
                 </button>
 
                 {resendState === "sent" && (
-                  <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", padding: "10px 12px", borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
+                  <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", padding: "10px 12px", borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
                     If that address still needs verification, a new link is on its way.
                     {devToken && (
                       <>
                         {" "}
-                        <Link href={`/verify-email?token=${devToken}`} style={{ color: "#15803d", fontWeight: 600 }}>
+                        <Link href={`/verify-email?token=${devToken}`} style={{ color: "var(--ip-success)", fontWeight: 600 }}>
                           Development mode: verify now
                         </Link>
                       </>
@@ -234,7 +234,7 @@ export default function VerifyEmailPage() {
             )}
 
             <div style={{ marginTop: 24, textAlign: "center" }}>
-              <Link href="/login" style={{ fontSize: 13, color: "#4f46e5", fontWeight: 600, textDecoration: "none" }}>
+              <Link href="/login" style={{ fontSize: 13, color: "var(--ip-primary)", fontWeight: 600, textDecoration: "none" }}>
                 Back to sign in
               </Link>
             </div>

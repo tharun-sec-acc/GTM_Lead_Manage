@@ -272,15 +272,15 @@ export default function DirectOutreachPanel({
       <div className="detail" style={{ marginBottom: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: "17px", color: "#0f172a" }}>
+            <h3 style={{ margin: 0, fontSize: "17px", color: "var(--ip-ink)" }}>
  1. Select Recipients for {companyName}
             </h3>
-            <p style={{ margin: "2px 0 0", fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: "2px 0 0", fontSize: "13px", color: "var(--ip-muted)" }}>
  Check contacts to email. Each person receives an independent, 1-on-1 personalized outreach email thread.
             </p>
           </div>
           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: selectedContactIds.length > 0 ? "#0284c7" : "#64748b" }}>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: selectedContactIds.length > 0 ? "var(--ip-primary)" : "var(--ip-muted)" }}>
  {selectedContactIds.length} of {contacts.length} selected
             </span>
             <button type="button" className="secondary" style={{ padding: "4px 8px", fontSize: "12px" }} onClick={selectAll}>
@@ -302,7 +302,7 @@ export default function DirectOutreachPanel({
 
  {/* Inline Add Person Form */}
  {showAddContact && (
-          <form onSubmit={handleAddContactInline} style={{ background: "#f8fafc", padding: "12px", borderRadius: "6px", border: "1px solid #cbd5e1", marginBottom: "12px" }}>
+          <form onSubmit={handleAddContactInline} style={{ background: "var(--ip-paper)", padding: "12px", borderRadius: "6px", border: "1px solid var(--ip-line-strong)", marginBottom: "12px" }}>
             <strong style={{ fontSize: "13px" }}>Add person to {companyName}:</strong>
             <div className="grid" style={{ marginTop: "8px", gap: "10px" }}>
               <input
@@ -336,7 +336,7 @@ export default function DirectOutreachPanel({
 
  {/* Contact Checklist Cards */}
  {contacts.length === 0 ? (
-          <p style={{ color: "#64748b", fontSize: "14px" }}>
+          <p style={{ color: "var(--ip-muted)", fontSize: "14px" }}>
  No contacts recorded yet. Click &quot;+ Add Person&quot; above to add decision makers.
           </p>
  ) : (
@@ -352,8 +352,8 @@ export default function DirectOutreachPanel({
  alignItems: "flex-start",
  gap: "10px",
  padding: "10px 12px",
- background: isChecked ? "#f0fdf4" : "#ffffff",
- border: `1px solid ${isChecked ? "#86efac" : "#e2e8f0"}`,
+ background: isChecked ? "#f0fdf4" : "var(--ip-surface)",
+ border: `1px solid ${isChecked ? "#86efac" : "var(--ip-line)"}`,
  borderRadius: "6px",
  cursor: hasEmail ? "pointer" : "default",
  opacity: hasEmail ? 1 : 0.7,
@@ -368,15 +368,15 @@ export default function DirectOutreachPanel({
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: "14px", color: "#0f172a" }}>{c.name || "Unnamed"}</strong>
+                      <strong style={{ fontSize: "14px", color: "var(--ip-ink)" }}>{c.name || "Unnamed"}</strong>
  {c.is_key_decision_maker && (
                         <span className="status-pill positive" style={{ fontSize: "10px", padding: "1px 5px" }}>
  Decision Maker
                         </span>
  )}
                     </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", margin: "2px 0" }}>{c.title || "Title unavailable"}</div>
-                    <div style={{ fontSize: "12px", color: hasEmail ? "#0284c7" : "#ef4444", fontWeight: 500 }}>
+                    <div style={{ fontSize: "12px", color: "var(--ip-muted)", margin: "2px 0" }}>{c.title || "Title unavailable"}</div>
+                    <div style={{ fontSize: "12px", color: hasEmail ? "var(--ip-primary)" : "#ef4444", fontWeight: 500 }}>
  {c.email || "No email recorded"}
                     </div>
                   </div>
@@ -412,23 +412,23 @@ export default function DirectOutreachPanel({
 
  {showPreview ? (
           /* Personalized Preview Mode */
-          <div style={{ background: "#f8fafc", padding: "16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-            <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
+          <div style={{ background: "var(--ip-paper)", padding: "16px", borderRadius: "8px", border: "1px solid var(--ip-line-strong)" }}>
+            <p style={{ margin: 0, fontSize: "12px", color: "var(--ip-muted)" }}>
  Preview for recipient: <strong>{firstSelectedContact?.name || "Recipient"}</strong> ({firstSelectedContact?.email || "recipient@company.com"})
             </p>
             <div style={{ marginTop: "12px" }}>
-              <strong>Subject:</strong> <span style={{ color: "#0f172a" }}>{previewSubject}</span>
+              <strong>Subject:</strong> <span style={{ color: "var(--ip-ink)" }}>{previewSubject}</span>
             </div>
-            <hr style={{ margin: "12px 0", borderColor: "#e2e8f0" }} />
+            <hr style={{ margin: "12px 0", borderColor: "var(--ip-line)" }} />
             <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: "14px", lineHeight: "1.6", margin: 0, color: "#1e293b" }}>
  {previewBody}
             </pre>
  {attachments.length > 0 && (
-              <div style={{ marginTop: "14px", paddingTop: "10px", borderTop: "1px dashed #cbd5e1" }}>
-                <strong style={{ fontSize: "12px", color: "#475569" }}>Attached Collaterals ({attachments.length}):</strong>
+              <div style={{ marginTop: "14px", paddingTop: "10px", borderTop: "1px dashed var(--ip-line-strong)" }}>
+                <strong style={{ fontSize: "12px", color: "var(--ip-muted)" }}>Attached Collaterals ({attachments.length}):</strong>
                 <div style={{ display: "flex", gap: "8px", marginTop: "6px", flexWrap: "wrap" }}>
  {attachments.map(att => (
-                    <span key={att.id} style={{ fontSize: "12px", background: "#ffffff", padding: "4px 8px", borderRadius: "4px", border: "1px solid #cbd5e1" }}>
+                    <span key={att.id} style={{ fontSize: "12px", background: "var(--ip-surface)", padding: "4px 8px", borderRadius: "4px", border: "1px solid var(--ip-line-strong)" }}>
  {att.filename} ({Math.round(att.size_bytes / 1024)} KB)
                     </span>
  ))}
@@ -472,7 +472,7 @@ export default function DirectOutreachPanel({
  className="toolbar-btn"
  disabled={uploading}
  onClick={() => fileInputRef.current?.click()}
- style={{ color: "#0284c7" }}
+ style={{ color: "var(--ip-primary)" }}
  title="Attach Collateral (PDF, Deck, Document)"
  >
  {uploading ? "Uploading..." : "Attach File"}
@@ -499,8 +499,8 @@ export default function DirectOutreachPanel({
 
  {/* Uploaded Attachments Pill Area */}
  {attachments.length > 0 && (
-              <div style={{ marginTop: "12px", padding: "10px 14px", background: "#f8fafc", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
+              <div style={{ marginTop: "12px", padding: "10px 14px", background: "var(--ip-paper)", borderRadius: "6px", border: "1px solid var(--ip-line)" }}>
+                <span style={{ fontSize: "12px", color: "var(--ip-muted)", fontWeight: 600 }}>
  Collaterals attached to this send ({attachments.length}):
                 </span>
                 <div style={{ display: "flex", gap: "8px", marginTop: "6px", flexWrap: "wrap" }}>
@@ -511,15 +511,15 @@ export default function DirectOutreachPanel({
  display: "inline-flex",
  alignItems: "center",
  gap: "6px",
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: "4px",
  padding: "4px 8px",
  fontSize: "12px",
  }}
  >
                       <span> {att.filename}</span>
-                      <span style={{ color: "#94a3b8", fontSize: "11px" }}>({Math.round(att.size_bytes / 1024)} KB)</span>
+                      <span style={{ color: "var(--ip-faint)", fontSize: "11px" }}>({Math.round(att.size_bytes / 1024)} KB)</span>
                       <button
  type="button"
  onClick={() => removeAttachment(att.id)}
@@ -536,7 +536,7 @@ export default function DirectOutreachPanel({
 
  {/* Optional AI Prompt Grounding Details */}
             <details style={{ marginTop: "14px" }}>
-              <summary style={{ cursor: "pointer", fontSize: "13px", color: "#475569", fontWeight: 500 }}>
+              <summary style={{ cursor: "pointer", fontSize: "13px", color: "var(--ip-muted)", fontWeight: 500 }}>
  Bedrock AI Prompt Grounding (Claude 3.5 Sonnet context)
               </summary>
               <div style={{ marginTop: "10px", padding: "12px", background: "#faf5ff", borderRadius: "6px", border: "1px solid #e9d5ff" }}>
@@ -556,7 +556,7 @@ export default function DirectOutreachPanel({
 
  {/* Action Buttons */}
         <div style={{ marginTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-          <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--ip-muted)" }}>
  Sending sends 1-on-1 personalized emails to each of the{" "}
             <strong>{selectedContactIds.length}</strong> selected recipient(s) directly from your connected mailbox.
           </p>

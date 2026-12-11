@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { displayDate, intelligenceRequest as request, label, statusTone, type InferenceProfile, type JobSummary, type Page,
   type ResearchFact, type ResearchJob, type ResearchReport, type ResearchSource, type ResearchStatus } from "../lib/intelligence";
 import IntelligenceReport from "./intelligence-report";
+import { useRememberRecord } from "./recent-workspace-records";
 import UiIcon from "./ui-icon";
 
 type LeadContext = { id: string; company_name: string; domain: string | null };
@@ -67,6 +68,7 @@ export default function IntelligenceWorkspace({ lead, initialJobId }: { lead?: L
   const [loadingMore, setLoadingMore] = useState(false);
   const refreshVersion = useRef(0);
   const [pollVersion, setPollVersion] = useState(0);
+  const rememberRecord = useRememberRecord();
 
   const loadWorkspace = useCallback(async () => {
     const [configuration, history] = await Promise.all([
@@ -97,6 +99,7 @@ export default function IntelligenceWorkspace({ lead, initialJobId }: { lead?: L
         const detail = await request<ResearchJob>(`/intelligence/research/${encodeURIComponent(selectedId)}`);
         if (!active) return;
         setJob(detail); setJobError("");
+        rememberRecord({ title: `Research · ${detail.company_name}`, href: `/intelligence/jobs/${encodeURIComponent(detail.id)}` });
         setJobs(current => current.map(item => item.id === detail.id ? { ...item, status: detail.status,
           progress: detail.progress, report_id: detail.report_id, updated_at: detail.updated_at } : item));
         if (!terminal.has(detail.status)) timer = setTimeout(() => void poll(), 4000);
@@ -109,7 +112,7 @@ export default function IntelligenceWorkspace({ lead, initialJobId }: { lead?: L
     }
     void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [selectedId, pollVersion]);
+  }, [selectedId, pollVersion, rememberRecord]);
 
   useEffect(() => {
     if (!job) return;

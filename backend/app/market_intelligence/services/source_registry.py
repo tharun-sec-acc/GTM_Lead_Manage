@@ -8,17 +8,17 @@ from app.market_intelligence.models import MarketSource, ProductCatalog, Product
 logger = logging.getLogger(__name__)
 
 # -----------------------------------------------------------------------------
-# Official Solwer Product Portfolio (Verified against https://solwerindia.com/)
+# Official InsightPilots Product Portfolio (Verified against https://insightpilots.com/)
 # -----------------------------------------------------------------------------
-SOLWER_PRODUCTS = [
+INSIGHTPILOTS_PRODUCTS = [
     {
         "code": "TWMS",
         "name": "TWMS (Transport & Warehouse Management System)",
-        "official_url": "https://solwerindia.com/products/transport-warehouse-management/",
+        "official_url": "https://insightpilots.com/products/transport-warehouse-management/",
         "business_area": "Logistics & Supply Chain",
         "priority": 1,  # Strategic Priority #1
         "is_active": True,
-        "aliases": ["Transport and Warehouse Management System", "Solwer TWMS", "Warehouse Management", "Transport Management"],
+        "aliases": ["Transport and Warehouse Management System", "InsightPilots TWMS", "Warehouse Management", "Transport Management"],
         "description": "Comprehensive enterprise transport and warehouse management software optimizing inbound/outbound movements, multi-depot storage, picking, dispatch accuracy and freight costs.",
         "features": [
             "Multi-depot warehouse optimization",
@@ -93,11 +93,11 @@ SOLWER_PRODUCTS = [
     {
         "code": "LOSS_TRACKER_IM",
         "name": "Loss Tracker / IM (Integrated Manufacturing)",
-        "official_url": "https://solwerindia.com/products/loss-tracker/",
+        "official_url": "https://insightpilots.com/products/loss-tracker/",
         "business_area": "Manufacturing & Plant Operations",
         "priority": 1,  # Strategic Priority #2
         "is_active": True,
-        "aliases": ["Integrated Manufacturing", "Solwer IM", "Loss Tracker", "Manufacturing Loss Tracker", "Plant OEE"],
+        "aliases": ["Integrated Manufacturing", "InsightPilots IM", "Loss Tracker", "Manufacturing Loss Tracker", "Plant OEE"],
         "description": "Smart factory loss-reduction and Overall Equipment Effectiveness (OEE) tracking solution empowering plants to identify machine micro-stoppages, reduce scrap, and drive continuous KAIZEN improvements.",
         "features": [
             "Real-time machine uptime and downtime root cause tracking",
@@ -173,11 +173,11 @@ SOLWER_PRODUCTS = [
     {
         "code": "VDI",
         "name": "Vehicle Digital Inspection (VDI)",
-        "official_url": "https://solwerindia.com/products/vehicle-digital-inspection/",
+        "official_url": "https://insightpilots.com/products/vehicle-digital-inspection/",
         "business_area": "Automotive Inspection & Quality Assurance",
         "priority": 2,
         "is_active": True,
-        "aliases": ["VDI", "Solwer VDI", "Vehicle Inspection", "Digital Vehicle Inspection"],
+        "aliases": ["VDI", "InsightPilots VDI", "Vehicle Inspection", "Digital Vehicle Inspection"],
         "description": "AI-powered mobile inspection system providing standardized digital condition checklists, automatic scratch/dent detection, and transparent vehicle grading reports.",
         "features": [
             "AI-assisted body scratch and dent recognition",
@@ -241,11 +241,11 @@ SOLWER_PRODUCTS = [
     {
         "code": "FLEET_MGMT",
         "name": "Fleet Management",
-        "official_url": "https://solwerindia.com/products/fleet-management/",
+        "official_url": "https://insightpilots.com/products/fleet-management/",
         "business_area": "Fleet & Mobility",
         "priority": 2,
         "is_active": True,
-        "aliases": ["Fleet Management", "Solwer Fleet", "Fleet Digitalization"],
+        "aliases": ["Fleet Management", "InsightPilots Fleet", "Fleet Digitalization"],
         "description": "Comprehensive fleet digitalization platform managing driver pre/post-trip readiness, vehicle maintenance cycles, driver accountability, and telematics integration.",
         "features": [
             "Driver pre-trip and post-trip mobile inspection checklists",
@@ -306,11 +306,11 @@ SOLWER_PRODUCTS = [
     {
         "code": "MCE",
         "name": "Mobility Aftermarket SuperApp (MCE)",
-        "official_url": "https://solwerindia.com/products/mobility-aftermarket-superapp/",
+        "official_url": "https://insightpilots.com/products/mobility-aftermarket-superapp/",
         "business_area": "Automotive Aftermarket & Service Networks",
         "priority": 2,
         "is_active": True,
-        "aliases": ["MCE", "Solwer MCE", "Mobility Aftermarket", "Aftermarket SuperApp"],
+        "aliases": ["MCE", "InsightPilots MCE", "Mobility Aftermarket", "Aftermarket SuperApp"],
         "description": "Unified digital ecosystem connecting workshops, spare parts distributors, and vehicle owners for transparent maintenance, rapid spare parts ordering, and repair tracking.",
         "features": [
             "Multi-garage and workshop workflow digitization",
@@ -367,11 +367,11 @@ SOLWER_PRODUCTS = [
     {
         "code": "CARBON_MGMT",
         "name": "Carbon Footprint Management",
-        "official_url": "https://solwerindia.com/products/carbon-footprint-management/",
+        "official_url": "https://insightpilots.com/products/carbon-footprint-management/",
         "business_area": "ESG & Sustainable Mobility",
         "priority": 3,
         "is_active": True,
-        "aliases": ["Carbon Management", "Solwer Carbon", "ESG Carbon Footprint", "Green Logistics"],
+        "aliases": ["Carbon Management", "InsightPilots Carbon", "ESG Carbon Footprint", "Green Logistics"],
         "description": "Enterprise carbon accounting and emission management software tracking Scope 1, 2, and 3 emissions across transportation routes, factories, and supply chains.",
         "features": [
             "Automated Scope 1, 2, and 3 logistics emissions calculation",
@@ -511,11 +511,11 @@ INITIAL_SOURCES = [
 
 
 def seed_product_catalog(session: Session) -> dict[str, int]:
-    """Seeds the official Solwer products and their configurable match rules."""
+    """Seeds the official InsightPilots products and their configurable match rules."""
     created_products = 0
     created_rules = 0
 
-    for p_data in SOLWER_PRODUCTS:
+    for p_data in INSIGHTPILOTS_PRODUCTS:
         code = p_data["code"]
         existing = session.scalar(select(ProductCatalog).where(ProductCatalog.code == code))
         rules_data = p_data.get("rules", [])

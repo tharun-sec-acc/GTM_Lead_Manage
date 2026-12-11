@@ -174,8 +174,35 @@ class Invoice(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     payment_method: Mapped[str | None] = mapped_column(String(64), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
+    signature_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    signature_email: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    signature_consent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    signature_method: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    signature_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    signature_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class InvoiceDocumentEvent(Base):
+    """Append-only audit trail for shared invoice documents (view, sign, download, pay)."""
+
+    __tablename__ = "commerce_invoice_document_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    invoice_id: Mapped[str] = mapped_column(
+        ForeignKey("commerce_invoices.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)  # shared, viewed, signed, downloaded, payment_started
+    actor_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class PaymentLink(Base):

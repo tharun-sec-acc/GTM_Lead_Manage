@@ -98,6 +98,20 @@ class SecurityTraceLogFilter(logging.Filter):
         record.request_id = current_request_id.get() or "-"
         record.org_id = current_org_id.get() or "-"
         record.user_id = current_user_id.get() or "-"
+        try:
+            from opentelemetry import trace as _otel_trace
+
+            _span = _otel_trace.get_current_span()
+            if _span is not None and _span.is_recording():
+                _sc = _span.get_span_context()
+                record.otel_trace_id = format(_sc.trace_id, "032x")
+                record.otel_span_id = format(_sc.span_id, "016x")
+            else:
+                record.otel_trace_id = "-"
+                record.otel_span_id = "-"
+        except Exception:
+            record.otel_trace_id = "-"
+            record.otel_span_id = "-"
         return True
 
 
@@ -114,7 +128,7 @@ def configure_security_logging(level: int = logging.INFO) -> None:
         root_logger.addFilter(trace_filter)
 
     formatter = logging.Formatter(
-        fmt="%(asctime)s [%(levelname)s] [trace_id=%(trace_id)s request_id=%(request_id)s org_id=%(org_id)s] [%(name)s]: %(message)s",
+        fmt="%(asctime)s [%(levelname)s] [trace_id=%(trace_id)s request_id=%(request_id)s org_id=%(org_id)s otel_trace=%(otel_trace_id)s] [%(name)s]: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 

@@ -246,7 +246,7 @@ class AiAssistRequest(BaseModel):
     audience_role: str = "Decision Maker"
     tone: str = "executive"  # professional, conversational, executive, concise
     company_name: str | None = None
-    product_name: str | None = "Solwer TWMS"
+    product_name: str | None = "InsightPilots TWMS"
     key_benefits: list[str] = Field(default_factory=list)
     current_subject: str | None = None
     current_body: str | None = None
@@ -268,7 +268,7 @@ def ai_assist_template(
 ):
     """Generate high-converting, grounded subject lines and email copy using AI."""
     comp = data.company_name or "{{company_name}}"
-    prod = data.product_name or "Solwer TWMS"
+    prod = data.product_name or "InsightPilots TWMS"
     benefits = data.key_benefits or ["20-30% transport cost reduction", "Real-time dispatch & e-POD visibility"]
 
     benefits_text = "\n• " + "\n• ".join(benefits)

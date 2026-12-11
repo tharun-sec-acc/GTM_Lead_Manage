@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 const AUTH_PROFILE = {
   id: "qa-admin-1",
@@ -7,20 +7,24 @@ const AUTH_PROFILE = {
   is_active: true,
   is_verified: true,
   is_superadmin: false,
-  organization: {
+  active_organization: {
     id: "org-qa-1",
     name: "QA Enterprise",
     slug: "qa-enterprise",
     plan: "enterprise",
+    status: "active",
+    role: "owner",
   },
-  role: "owner",
 };
 
 async function setupAuthenticatedMocks(page: Page) {
   // Catch-all fallbacks registered FIRST (Playwright matches routes LIFO: last registered wins)
-  // Never intercept Next.js static bundles under /_next/
-  const jsonOk = (body: any) => (route: any) => {
-    if (route.request().url().includes("/_next/")) return route.continue();
+  // Document requests and React Server Component payloads must reach Next.js.
+  const jsonOk = (body: unknown) => (route: Route) => {
+    const request = route.request();
+    if (!["fetch", "xhr"].includes(request.resourceType()) || request.headers().rsc) {
+      return route.continue();
+    }
     return route.fulfill({ status: 200, json: body });
   };
   await page.route("**/api/**", jsonOk([]));
@@ -295,6 +299,9 @@ test("all core SaaS routes render without console or runtime errors", async ({ p
     const resp = await page.goto(r, { waitUntil: "domcontentloaded" });
     expect(resp?.status(), `Route ${r} HTTP status`).toBeLessThan(500);
     await expect(page.locator("body")).toBeVisible();
+    if (!["/", "/login", "/register"].includes(r)) {
+      await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    }
   }
 
   expect(errors, `Unexpected JS/console errors: ${errors.join(" | ")}`).toEqual([]);

@@ -34,7 +34,7 @@ SUPPORTED_PROVIDERS = [
         "category": "voice_and_calling",
         "description": "India's premier cloud telephony platform: 10-digit virtual business numbers, outbound click-to-call, parallel agent ringing, and DND compliance.",
         "fields": [
-            {"key": "exotel_sid", "label": "Exotel Account SID", "type": "text", "placeholder": "solwerenterprises"},
+            {"key": "exotel_sid", "label": "Exotel Account SID", "type": "text", "placeholder": "insightpilotsenterprises"},
             {"key": "exotel_token", "label": "API Key / Token", "type": "password", "placeholder": "••••••••"},
             {"key": "caller_id", "label": "Virtual Caller ID / Landline Number", "type": "text", "placeholder": "080-47192834"},
             {"key": "subdomain", "label": "API Subdomain", "type": "text", "placeholder": "api.exotel.com"},
@@ -412,7 +412,7 @@ def get_tenant_credential(session: Session, org_id: str, provider: str) -> Dict[
             "access_token": getattr(settings, "whatsapp_access_token", "") or "",
             "phone_number_id": getattr(settings, "whatsapp_phone_number_id", "") or "",
             "waba_id": getattr(settings, "whatsapp_business_account_id", "") or "",
-            "verify_token": getattr(settings, "whatsapp_webhook_verify_token", "") or "solwer_verify",
+            "verify_token": getattr(settings, "whatsapp_webhook_verify_token", "") or "insightpilots_verify",
         }
     elif provider == "sarvam_ai":
         return {

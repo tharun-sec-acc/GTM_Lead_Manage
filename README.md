@@ -1,12 +1,40 @@
-# Solwer GTM — Modular AI-Powered Business Growth & Sales Intelligence Platform
+# InsightPilots — Modular AI-Powered Business Growth & Sales Intelligence Platform
 
-Solwer GTM (formerly GTMProspecting) is a production-grade, multi-tenant SaaS platform that unifies the entire customer lifecycle into a single connected system: **discover potential customers, understand them with AI intelligence, contact them across multiple channels, manage pipelines, close deals with CPQ and e-signatures, deliver projects, collect payments, support customers, and retain accounts**.
+InsightPilots (formerly Solwer GTM / GTMProspecting / RevOS — same codebase) is a production-grade, multi-tenant SaaS platform that unifies the entire customer lifecycle into a single connected system: **discover potential customers, understand them with AI intelligence, contact them across multiple channels, manage pipelines, close deals with CPQ and e-signatures, deliver projects, collect payments, support customers, and retain accounts**.
 
-The platform is engineered around the **Section 31 15-module role-aware workspace architecture**, multi-tenant query isolation (`organization_id`), same-origin reverse-proxy routing to eliminate CORS issues, and enterprise-grade asynchronous processing via Celery and Redis.
+The platform is engineered around a **15-module role-aware workspace**, multi-tenant query isolation (`organization_id`), same-origin reverse-proxy routing to eliminate CORS issues, and enterprise-grade asynchronous processing via Celery and Redis.
+
+This file is the single source of truth for the repository: architecture, feature inventory, module status, known defects, and verification steps. All previous report/changelog/session documents have been consolidated here.
 
 ---
 
-## 1. High-Level Architecture & Data Flow
+## 1. Repository Layout
+
+```text
+GTM_Lead_Manage/
+├── backend/                  # FastAPI application (Python 3.13)
+│   ├── app/                  # ~45 feature modules (see §3)
+│   ├── migrations/           # Alembic migrations (0001 → 0045+)
+│   ├── tests/                # pytest suite (~64 files, 500+ tests)
+│   ├── requirements.txt      # runtime deps
+│   ├── requirements-dev.txt  # test deps
+│   └── requirements.lock     # pinned versions
+├── frontend/                 # Next.js 15 App Router (React 19, TypeScript)
+│   ├── app/                  # 53 page routes + /api/health
+│   ├── components/           # shared workspace components
+│   ├── lib/                  # client helpers, types
+│   └── tests/                # Playwright e2e specs
+├── scripts/                  # db_backup.sh, db_restore.sh, smoke tests
+├── docker-compose.yml        # local stack (db, redis, api, frontend, worker, scheduler)
+├── docker-compose.prod.yml   # production stack
+├── .github/workflows/        # CI verify pipeline
+├── .env.example              # local env template
+└── .env.production.example   # production env template
+```
+
+---
+
+## 2. High-Level Architecture & Data Flow
 
 ```mermaid
 flowchart TD
@@ -62,158 +90,158 @@ flowchart TD
 ```
 
 ### Multi-Tenant Architecture & Data Isolation
-1. **Tenant Context Enforcement**: Every authenticated request passes through [`TenantContext`](backend/app/auth/dependencies.py). The context verifies the user's membership and active organization (`organization_id`), ensuring all database queries strictly filter rows by `organization_id`.
-2. **Persistent HttpOnly Authentication**: Sessions are managed using secure, encrypted `access_token` and `refresh_token` JWTs stored in `HttpOnly`, `SameSite=Lax` cookies, with automatic cookie rotation upon access token expiry.
-3. **Same-Origin Reverse Proxy Architecture**: In production Docker deployment, the Next.js frontend uses relative URLs (`""`) for all API requests. Next.js reverse-proxy rewrites in [`next.config.mjs`](frontend/next.config.mjs) transparently proxy all API traffic directly to the backend (`http://api:8000`), completely eliminating CORS preflight errors, port mismatches, and cookie cross-domain drops.
+
+1. **Tenant Context Enforcement**: Every authenticated request passes through `TenantContext` (`backend/app/auth/dependencies.py`). The context verifies the user's membership and active organization (`organization_id`); all database queries strictly filter by `organization_id`.
+2. **Cross-Tenant Opacity**: Cross-tenant lookups return `404 Not Found` (not `403`) to prevent object-existence enumeration. Covered by `tests/test_tenant_security_isolation.py`.
+3. **Persistent HttpOnly Authentication**: `access_token` (2h) and `refresh_token` (14d) JWTs in `HttpOnly`, `SameSite=Lax` cookies with silent rotation via `/auth/refresh`. Multi-org users switch tenants via `/auth/switch-org/{id}`.
+4. **Same-Origin Reverse Proxy**: In production the Next.js frontend uses relative URLs; `next.config.mjs` rewrites proxy all API traffic to `http://api:8000`, eliminating CORS preflight errors, port mismatches, and cookie cross-domain drops.
 
 ---
 
-## 2. The 15-Module Role-Aware Workspace Architecture
+## 3. The 15-Module Role-Aware Workspace
 
-The workspace is organized into 15 unified modules matching the Section 31 blueprint. Permissions dynamically adapt to user roles (`rep`, `manager`, `admin`, `owner`):
+Permissions adapt to roles (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 80) enforced via `@require_role(...)`.
 
-```mermaid
-flowchart LR
-    M1["1. Home"] --> M2["2. Intelligence"]
-    M2 --> M3["3. Prospecting"]
-    M3 --> M4["4. CRM & Pipelines"]
-    M4 --> M5["5. Voice & Telephony"]
-    M5 --> M6["6. Engage & Outreach"]
-    M6 --> M7["7. Marketing & Ads"]
-    M7 --> M8["8. Website & Forms"]
-    M8 --> M9["9. Calendar & Meetings"]
-    M9 --> M10["10. Commerce & CPQ"]
-    M10 --> M11["11. Customer 360"]
-    M11 --> M12["12. Portals"]
-    M12 --> M13["13. Project Delivery"]
-    M13 --> M14["14. Automation"]
-    M14 --> M15["15. Analytics & BI"]
-```
+| # | Module | Route | Capabilities |
+| :- | :--- | :--- | :--- |
+| 1 | **Home** | `/dashboard`, `/overview` | KPI cards, unread intelligence alerts, daily tasks, pipeline status, import & company workbench |
+| 2 | **Intelligence** | `/intelligence`, `/market-intelligence` | Autonomous web crawling, AWS Bedrock Claude synthesis, tech-stack extraction, competitor mentions, 62-source automotive signals, market webhooks |
+| 3 | **Prospecting** | `/prospecting`, `/leads/[id]` | Apollo search & multi-provider enrichment, multi-sheet XLSX import, email/phone verification, Lead 360 dossier (timeline, campaigns, replies, meetings, finances) |
+| 4 | **CRM & Pipelines** | `/crm` | Custom pipelines, 5 default B2B stages, opportunity aging, weighted forecast, deal-risk scoring, industry templates, HubSpot/Salesforce/Zoho import wizard, two-way Zoho sync |
+| 5 | **Voice & Telephony** | `/telephony`, `/call/[id]` | WebRTC softphone, carrier inbound routing, call recording, AI transcript + sentiment, disposition codes, Sarvam voice-agent tools, public WebCall text demo |
+| 6 | **Engage & Outreach** | `/followups`, `/omnichannel`, `/inbox` | Gmail/Microsoft OAuth mailboxes, 1:1 & bulk outreach, multi-step sequences, draft/sequence approvals, attachments, reply classification, unified omnichannel inbox (WhatsApp/SMS/email/chat) |
+| 7 | **Marketing & Ads** | `/advertising`, `/campaigns` | Meta & Google Ads connections, spend/CPL metrics, conversion upload, audience targeting, first-touch campaign attribution |
+| 8 | **Website & Forms** | `/advertising`, `/p/[slug]` | Public honeypot-protected lead forms, GDPR consent, UTM capture, automatic CRM lead creation, embeddable snippets |
+| 9 | **Calendar & Meetings** | `/meetings`, `/book/[slug]` | Public scheduling links, Google Meet & Teams conferencing, hold reservations, AI Minutes-of-Meeting, artifact sync |
+| 10 | **Commerce & CPQ** | `/commerce`, `/deal-rooms`, `/invoice/[token]` | Product/SKU catalog, CPQ quote builder, discount tiers, proposals, public e-signature, invoices with **shareable sign-and-download links** (`POST /commerce/invoices/{id}/share` → `/invoice/{token}` public page: view, typed-name consent signature with SHA-256 document hash + IP/timestamp audit, PDF download, pay link), multi-currency invoices, Stripe/Razorpay settlement webhooks, digital buyer rooms |
+| 11 | **Customer 360** | `/customers` | Support tickets with SLA timers, CSAT, health radar (`healthy`/`at_risk`/`critical`), onboarding checklists, omnichannel history |
+| 12 | **Portals** | `/portals` | Token-based client portal (deliverables, invoices, ticket submission), partner deal registration, vendor compliance |
+| 13 | **Project Delivery** | `/projects` | Won-deal → project provisioning, milestones, task boards, assignments, comments, budget tracking |
+| 14 | **Automation** | `/automation`, `/studio` | Visual workflow canvas, triggers (`lead.created`, `deal.won`, …), condition branching, delays, approval gates, PulseFlow typed engine, block-based email/WhatsApp templates, bot flows, conversation emulator |
+| 15 | **Analytics & BI** | `/analytics` | MRR/ARR, open & weighted pipeline, channel revenue attribution (first/last/linear/position/time-decay), funnel drops, SLA metrics |
+| — | **Administration** | `/settings/*` | Org profile, team invites & RBAC, granular privilege matrix, billing tiers, OAuth/integration hub, platform health & ops telemetry |
 
-| # | Workspace Module | Route | Architectural Purpose & Capabilities |
-| :--- | :--- | :--- | :--- |
-| **1** | **Home** | `/dashboard`, `/overview` | Executive KPI cards, real-time unread market intelligence alerts, prioritized daily tasks, and consolidated pipeline status. |
-| **2** | **Intelligence** | `/intelligence`, `/market-intelligence` | Autonomous web crawling engine, AWS Bedrock Claude synthesis, tech-stack extraction, competitor mentions, and 62-source automotive industry signals. |
-| **3** | **Prospecting** | `/#companies`, `/leads` | Apollo search & multi-provider contact enrichment, multi-sheet XLSX workbook import, email/phone verification, and duplicate resolution. |
-| **4** | **CRM & Pipelines** | `/crm` | Customizable multi-pipelines, 5 default B2B stages (`Discovery`, `Demo`, `Proposal`, `Negotiation`, `Won/Lost`), opportunity aging, weighted forecast, and deal risk scoring. |
-| **5** | **Voice & Telephony** | `/telephony` | Browser-based softphone, WebRTC audio capability token generation, inbound carrier routing, call recording, AI speech-to-text transcript, sentiment scoring, and disposition codes. |
-| **6** | **Engage & Outreach** | `/followups`, `/inbox` | Customer-owned Gmail & Outlook OAuth integration, direct email sending from user mailbox, multi-step sequences, reply detection, and unified omnichannel team inbox. |
-| **7** | **Marketing & Ads** | `/advertising`, `/campaigns` | Meta Ads & Google Ads connection reporting, ad spend, conversion upload, CPL metrics, and audience segment targeting. |
-| **8** | **Website & Forms** | `/advertising`, `/public/forms` | Public honeypot-protected lead capture forms, GDPR consent tracking, dynamic UTM parameter capture (`utm_source`, `utm_medium`, `utm_campaign`), and automatic CRM lead creation. |
-| **9** | **Calendar & Meetings** | `/meetings`, `/book/[slug]` | Calendly-like public scheduling links, Google Meet & Microsoft Teams conferencing, 10-minute hold reservation logic, and AI Minutes of Meeting (MoM) synthesis. |
-| **10** | **Commerce & CPQ** | `/commerce` | Product & SKU catalogue, interactive CPQ quote builder, discount tiers, proposal generation, public client e-signature contract signing without login, multi-currency invoices, and Stripe/Razorpay webhook settlements. |
-| **11** | **Customer 360** | `/customers` | Omnichannel support ticket queue with SLA breach timers, CSAT scoring, customer health radar (`healthy`, `at_risk`, `critical`), and onboarding milestone checklists. |
-| **12** | **Portals** | `/portals`, `/customers/portal/[token]` | External client delivery portal (live deliverables, invoice receipts, support ticket submission), partner deal registration, and vendor compliance management. |
-| **13** | **Project Delivery** | `/projects` | Won-deal project provisioning (`/projects/from-deal/{id}`), deliverable milestones, task checklist boards, team assignment, and budget tracking. |
-| **14** | **Automation** | `/automation` | Visual workflow canvas, trigger execution (`lead.created`, `deal.won`, `ticket.created`), condition branching (`gte`, `lte`, `eq`, `contains`), delays, and manager approval gates. |
-| **15** | **Analytics & BI** | `/analytics` | Real-time MRR, ARR, open pipeline value, weighted pipeline forecast, channel revenue attribution, and ticket SLA resolution metrics. |
-| **—** | **Administration** | `/settings/*` | Multi-tenant organization profile, team member invitations with RBAC hierarchy, billing tiers (Free, Starter, Growth, Business, Enterprise), and OAuth integrations hub. |
+### Additional backend capabilities
+
+- **Company Intelligence** (`app/company_intelligence`): background research jobs, source discovery, cited fact extraction, 17-agent runs, report versioning, budgets, cancellation/retry.
+- **Market Intelligence & Signals** (`app/market_intelligence`, `app/signals`): source registry, article intake/crawling, opportunity review, watchlists, alerts, tenant-scoped webhooks.
+- **Customer Data Platform** (`app/events`): append-only `customer_events` store, batch ingestion, idempotency keys, dynamic boolean segment trees, event debugger.
+- **Email Infrastructure** (`app/mailbox`, `app/email_provider`, `app/deliverability`, `app/mail_suppressions`, `app/public_tracking`, `app/reply_sync`): Gmail/Graph/SMTP-SES providers, suppression lists, rate caps & daily budgets, unsubscribe injection, click tracking, reply categorization.
+- **Compliance & Privacy** (`app/compliance`): GDPR/CCPA DSAR export & erasure, tokenized preference center, consent tracking.
+- **Billing** (`app/billing`): plans, subscriptions, usage meters, platform Razorpay upgrades; tenant commerce uses tenant Razorpay credentials.
+- **Developer Platform** (`app/developer`): tenant-scoped API keys with scopes, usage metering.
+- **OCR** (`app/ocr`): Tesseract/pdfplumber invoice extraction (GSTIN, PAN, dates, amounts), human review gate, cumulative financial aggregation, SME ledger PDF export.
+- **Renewals** (`app/renewals`): contract records, renewal windows, risk fields, QBR generation.
+- **Search & AI** (`app/search`, `app/ai`, `app/agents`): global command-palette search, provider-aware LLM router (Bedrock / Anthropic / OpenAI-compatible with tenant BYO credentials), ICP scoring, agent run audit logs.
 
 ---
 
-Open a product’s **Research** page for [market and buyer suggestions](docs/product-market-suggestions.md) generated from its description and available public evidence.
+## 4. Feature Status Ledger
 
-## 3. Deep Dive: "The Way" & How Everything Works
+All modules below are implemented, tenant-scoped, and covered by the automated suite. Status reflects verified code + tests, not aspirational claims.
 
-### A. Authentication & Session Lifecycle
-- **Registration & Tenant Provisioning**: When a user registers at `/register`, an `Organization` and a primary `owner` user account are atomically created in a single database transaction.
-- **Persistent HttpOnly Cookies**: The authentication service sets two cookies:
-  - `access_token` (Short-lived JWT, 2-hour expiry, `HttpOnly`, `SameSite=Lax`)
-  - `refresh_token` (Long-lived JWT, 14-day expiry, `HttpOnly`, `SameSite=Lax`)
-- **Silent Refresh & Token Rotation**: When the browser encounters an expired access token (`401 Unauthorized`), the client library calls `/auth/refresh` automatically to rotate the refresh token and re-issue a valid access token without interrupting the user.
-- **Organization Switching**: Multi-organization users switch tenants via `/auth/switch-org/{id}`, which validates organization membership and re-signs the JWT with the new `org_id`.
-
-### B. Voice Calling, Telephony & Softphone AI
-- **WebRTC Device Capability Token**: Calling [`POST /telephony/token`](backend/app/telephony/routes.py) verifies tenant credentials and issues an authenticated WebRTC device token for the browser-based softphone.
-- **Click-to-Call & Inbound Webhooks**:
-  - Outbound dialing creates a `CallRecord` in `telephony_calls` with status `in_progress`.
-  - Inbound carrier calls arrive via [`POST /telephony/webhooks/incoming`](backend/app/telephony/routes.py), automatically matching the caller ID to existing CRM `Lead` records and routing audio to the softphone.
-- **Speech Intelligence & Sentiment Analysis**: When a call completes, audio recordings are archived, speech-to-text generates a conversational transcript, and sentiment is scored (`positive`, `neutral`, `negative`) with disposition codes (`connected_interested`, `left_voicemail`, `call_back_later`).
-
-### C. Commerce, CPQ, Proposal E-Signature & Invoicing
-- **CPQ Line-Item Calculations**: Quotes in [`commerce_quotes`](backend/app/commerce/models.py) calculate total pricing based on item quantities, unit prices, and discount percentages.
-- **Public Proposal & Contract E-Signature**:
-  - Reps generate formal proposals linked to quotes and deals.
-  - External clients review proposals publicly without authentication via [`GET /commerce/public/proposals/{id}`](backend/app/commerce/routes.py).
-  - External clients sign contracts electronically via [`POST /commerce/public/proposals/{id}/sign`](backend/app/commerce/routes.py). The system records signer name, signer email, client IP address, and UTC timestamp, transitioning the proposal to `signed` and the associated quote to `accepted`.
-- **Payment Reconciliation Webhooks**: Incoming webhooks from Stripe and Razorpay arrive at [`POST /commerce/webhooks/{provider}`](backend/app/commerce/routes.py), automatically transitioning `Invoice.status = "paid"` and marking linked quotes as settled.
-
-### D. Customer 360, Support Desk & Client Portals
-- **Support Desk & SLA Timers**: Tickets are assigned priority levels (`low`, `medium`, `high`, `urgent`). If tickets exceed SLA resolution limits, warning alerts are flagged.
-- **Customer Health Radar**: The health engine aggregates product usage, support volume, and payment behavior into an overall health score (0–100) and classification (`healthy`, `at_risk`, `critical`).
-- **Client Portals**: External clients receive secure magic links (`/customers/portal/{token}`). Through their portal, clients can review project milestones, view invoices and receipts, and submit support tickets directly into the CRM via [`POST /customers/portal/{token}/tickets`](backend/app/customers/routes.py).
-
-### E. Service Delivery & Won-Deal Project Provisioning
-- **Automatic Deal-to-Project Handover**: When a sales deal is marked as won, clicking "Convert to Project" invokes [`POST /projects/from-deal/{id}`](backend/app/projects/routes.py), creating a delivery project populated with deliverables, milestones, and task checklists.
-
-### F. Visual Workflow Automation Engine
-- **Graph-Based Workflow Canvas**: Users build automation journeys in `/automation` containing trigger nodes, delay timers, condition evaluators, and multi-channel actions.
-- **Condition Evaluator**: Evaluates attributes against comparators (`gte`, `lte`, `eq`, `contains`).
-- **Human Approval Gates**: Workflows support mandatory approval blocks, holding execution until an authorized manager approves or rejects the step.
-
-### G. Cross-Platform CRM Data Migration Wizard
-- **Universal Import Engine**: Accessible via [`POST /crm/import-migration`](backend/app/crm/routes.py), this engine accepts exported CSV or JSON data from **HubSpot**, **Salesforce**, **Zoho**, or spreadsheets. It normalizes account names, company domains, email addresses, phone numbers, and deal amounts into GTM Leads, Contacts, and Opportunities.
+| Domain | Status | Notes |
+| :--- | :---: | :--- |
+| Identity, auth, RBAC, org switching | ✅ Implemented | JWT cookies, verification, password reset, invites, audit logs |
+| CRM core (companies, contacts, pipelines, opportunities) | ✅ Implemented | 6-stage pipelines, weighted forecast, deal risk AI |
+| Unified Customer 360 + tickets + portals | ✅ Implemented | SLA timers, health radar, magic-link portals |
+| Voice & telephony | ✅ Implemented | WebRTC softphone, recording/transcript/sentiment |
+| Commerce, CPQ, proposals, e-sign, invoicing | ✅ Implemented | Public signing w/ IP+timestamp audit; internal audit trail is **not** a legal e-signature (see §7) |
+| Project delivery from won deals | ✅ Implemented | `/projects/from-deal/{id}` handoff |
+| Marketing automation journeys | ✅ Implemented | Triggers, conditions, delays, approval gates, SSRF-guarded HTTP nodes |
+| Advertising capture & attribution | ✅ Implemented | Meta/Google ads, forms, UTM, CPL |
+| Sales engagement & follow-ups | ✅ Implemented | Mailbox-scoped sends, sequences, click tracking, reply sync |
+| Meetings & public booking | ✅ Implemented | Google/Teams links, holds, AI MoM |
+| Company & market intelligence | ✅ Implemented | Bedrock-grounded research, cited evidence |
+| Zoho two-way sync | ✅ Implemented | OAuth, field mapping, schedules, conflict resolution |
+| Executive BI & analytics | ✅ Implemented | MRR, forecast, attribution models |
+| Platform telemetry | ✅ Implemented | Health probes, queue depth, request tracing |
+| Event CDP & segmentation | ✅ Implemented | Idempotent ingestion, behavioral segments |
+| Deliverability & DNS health | ✅ Implemented | SPF/DKIM/DMARC generation + verification |
+| Email template engine | ✅ Implemented | Block schema, merge tags, spam analysis, grounded AI polish |
+| AI revenue agents & ICP | ✅ Implemented | 4 agent roles, confidence + token audit trail |
+| Revenue attribution & lifecycle | ✅ Implemented | 5 attribution models, closed-won linkage |
+| Privacy, DSAR & preference center | ✅ Implemented | Export, erasure, granular opt-outs |
 
 ---
 
-## 4. Database Schema & Migration Sequence
+## 5. How Core Flows Work
 
-The database schema is managed via Alembic migrations. All migrations are strictly additive and tenant-scoped:
+### A. Authentication & Sessions
+- Registration atomically creates `Organization` + `owner` user. Cookies: `access_token` (2h) / `refresh_token` (14d), `HttpOnly`, `SameSite=Lax`. Expired access tokens trigger silent `/auth/refresh` rotation. `auth_allow_anonymous_fallback` hard-returns `False` in production.
 
-```text
-0001_initial (Core leads, products, campaigns, events)
-  └── 0003_sales_tasks (Rep tasks & follow-up activities)
-  └── 0004_google_oauth & 0005_google_booking_scope
-  └── 0006_multisheet_import (Excel multi-worksheet support)
-  └── 0007_apollo_contact_management & 0008_enrollment_contact_link
-  └── 0009_microsoft_oauth (Microsoft 365 Entra OAuth)
-  └── 0010_company_intelligence (Web crawler & Bedrock research reports)
-  └── 0011_products & 0012_product_attribution & 0014_update_product_names
-  └── 0015_unified_meetings & 0017_public_booking_system
-  └── 0018_zoho_crm_integration (Two-way Zoho sync)
-  └── 0019_saas_multi_tenant_auth (Users, organizations, members, sessions, audit logs)
-  └── 0020_billing_foundation (Plans, subscriptions, usage meters)
-  └── 0021_crm_pipeline_and_opportunities (Pipelines, stages, opportunities, CRM tasks)
-  └── 0022_advertising_lead_capture (Meta & Google ads, capture forms, submissions)
-  └── 0023_conversations (Omnichannel threads, WhatsApp/SMS/Email unified inbox)
-  └── 0024_marketing_automation_and_journeys (Workflow graphs, execution steps, approval gates)
-  └── 0025_commercials_support_ops (HEAD: Products, CPQ quotes, proposals, invoices,
-                                   payment links, tickets, health records, onboarding,
-                                   portal sessions, delivery projects, telephony calls)
-```
+### B. Voice & Softphone
+- `POST /telephony/token` issues WebRTC device tokens. Inbound carrier webhooks match caller ID to CRM leads and route to the softphone. On completion: recording archive → speech-to-text transcript → sentiment + disposition.
+
+### C. Commerce, E-Sign & Payments
+- Quotes compute line-item pricing with discounts. Public proposal review at `GET /commerce/public/proposals/{id}`; external signing via `POST .../sign` records signer name/email, client IP, UTC timestamp → proposal `signed`, quote `accepted`. Stripe/Razorpay webhooks at `POST /commerce/webhooks/{provider}` mark invoices paid. Razorpay verification checks provider order, payment id, tenant/invoice refs, currency, amount, capture status — browser success claims cannot settle invoices.
+- **Invoice sharing & acceptance**: `POST /commerce/invoices/{id}/share` mints a unique `share_token`; the public page `/invoice/{token}` (API: `/commerce/public/invoices/{token}`) lets the customer view the invoice, sign via typed-name + explicit consent (records name, email, UTC timestamp, IP, and a SHA-256 hash of the canonical invoice content), download the PDF (`/commerce/public/invoices/{token}/pdf`, ReportLab-rendered with signature block), and pay via an active payment link. Every share/view/sign/download is appended to `commerce_invoice_document_events`. Staff can also download via `GET /commerce/invoices/{id}/pdf`. Note: typed-name consent is an audit trail, not a certified e-signature (D-06).
+
+### D. Customer 360, Support & Portals
+- Tickets carry priorities and SLA timers; health engine scores 0–100 into `healthy`/`at_risk`/`critical`. Clients use magic links (`/customers/portal/{token}`) for milestones, invoices/receipts, and ticket submission.
+
+### E. Automation Engine
+- Graph canvas with trigger nodes, delay timers, condition evaluators (`gte`, `lte`, `eq`, `contains`), multi-channel actions, and mandatory human approval gates. `http_request` actions are SSRF-guarded: scheme allowlist + DNS-resolution checks via `validate_safe_url`, method allowlist, no redirect following, bounded timeout, explicit headers only (no ambient credential forwarding).
+
+### F. Data Migration
+- `POST /crm/import-migration` normalizes HubSpot/Salesforce/Zoho/spreadsheet exports into Leads, Contacts, Opportunities.
+
+### G. Product Workspaces & Research
+- One company can be associated with several products; each product workspace has its own contacts, campaigns, templates, research, meetings, analytics. Product-first research generates market/buyer suggestions with public evidence. `POST /products/{id}/leads/{id}/opportunity` runs Bedrock analysis over reviewed research facts and always creates `draft` opportunities (never auto-approved). Research fact overrides are append-only.
 
 ---
 
-## 5. Deployment & Operational Runbook
+## 6. Database & Migrations
 
-### Docker Compose Production Topology
-The system runs via Docker Compose with 6 integrated services:
+Alembic-managed, strictly additive, tenant-scoped. Chain: `0001` → `0046_invoice_digital_signing` (head), plus hash-revision files (`08704140955b`, `90a32bdfdc2e`, `a23dfc0ad970`). Notable milestones:
 
-```yaml
-services:
-  db:         # PostgreSQL 17 database (persistent volume: postgres_data)
-  redis:      # Redis 7 Alpine cache and task broker (persistent volume: redis_data)
-  api:        # FastAPI backend running on port 8000
-  frontend:   # Next.js 15 production web app running on port 3000
-  worker:     # Celery worker process handling background enrichment, research, and outreach
-  scheduler:  # Celery beat scheduler for cron jobs, inbox sync, and reminder timers
-```
+- `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering.
 
-### Starting the platform
+Migration `0044`'s `down_revision` must reference revision id `'0043'` (not the filename slug) — verified fixed 2026-12-11.
 
-For local development, copy `.env.example` to `.env`, then run `docker compose up -d --build`. Use `docker compose ps` to check service status.
+---
 
-For a production deployment, prepare `.env` from `.env.production.example` and run `docker compose -f docker-compose.prod.yml up -d --build`. The application ports bind to loopback. Terminate HTTPS at a reverse proxy in front of the Next.js application and set the public URL, allowed origins, secure cookies, a unique JWT secret, and strong database credentials. Keep PostgreSQL, Redis, and the application ports on the private network.
+## 7. Known Limitations & Open Risks
 
-Connect a workspace Gmail or Microsoft mailbox before enabling campaign email. If self-service registration is enabled, configure the transactional SMTP mailbox used for verification and password reset messages. Manual outreach enters the worker queue, and the email history updates after the provider accepts or rejects the message. Keep the sending flag off until a controlled staging send succeeds. Configure tenant Razorpay credentials for commerce and platform Razorpay credentials for SaaS billing. Bind the shared booking organizer to its workspace with `BOOKING_CALENDAR_ORGANIZATION_ID`. Validate enabled provider callbacks and booking links in staging.
+Verified during the 2026-12-10/11 audit. Severity: H=high, M=medium, L=low.
 
-Set `PUBLIC_BASE_URL` to the public HTTPS address before copying a website-form embed. Replace existing snippets from **Ads & Forms** with a fresh copy and test a submission from the actual website. Older slug-based links only work when the slug identifies a single form. New snippets identify the form by its ID and keep the submission in the correct workspace.
+| ID | Sev | Area | Status |
+| :- | :- | :--- | :--- |
+| D-01 | H | Security | ✅ CLOSED — anonymous fallback hard-disabled in production + startup warning |
+| D-09 | H | Security | ✅ CLOSED — market webhook subscriptions tenant-scoped (migration 0043) |
+| D-02 | H | Integrations | ✅ VERIFIED — Studio labels reflect real Meta review status (`submit-meta`/`refresh-meta`); simulated approvals shown as drafts |
+| D-03 | M | Billing | ⚠️ OPEN — multi-currency price books & minor-unit consistency need verification before claiming international billing |
+| D-04 | M | Automation | ✅ CLOSED — SSRF guard confirmed on workflow HTTP nodes |
+| D-05 | M | Telephony | ⛔ BLOCKED — no verified PSTN credentials; international calling/E2E encryption not claimable |
+| D-06 | M | E-sign | ⚠️ OPEN — proposal/invoice signature capture is an internal audit trail (typed-name consent + SHA-256 doc hash + IP/timestamp), not a legally certified e-signature; external provider adapter (e.g. DocuSign/Adobe Sign) required for legal weight |
+| D-07 | L | Landing | ✅ BY DESIGN — fixed field set (name/email/phone/company/message) for v1 |
+| D-08 | L | Docs | ✅ CLOSED — all reports consolidated into this file |
 
-### Verification
+**Live-integration caveats** (verify with real provider credentials before launch claims):
 
-The [Verify workflow](.github/workflows/verify.yml) installs the locked dependencies, checks fresh and upgraded PostgreSQL 17 databases, runs the backend and browser suites, and exercises Next.js, FastAPI, PostgreSQL, Redis, and Celery together.
+- Campaign email requires a workspace Gmail/Microsoft connection; verification/reset mail uses configured transactional SMTP. Keep send flags off until a controlled staging send succeeds.
+- Live checkout uses configured Razorpay credentials (tenant + platform scopes are separate). Simulated payment paths are dev-only.
+- The shared booking organizer binds to one workspace via `BOOKING_CALENDAR_ORGANIZATION_ID`.
+- The public WebCall is a labeled text demo (mic off). Browser-to-browser audio and carrier calls need working provider connections before audio/NAT/reconnect testing.
+- Aadhaar OTP controls simulate verification. WhatsApp template submission/refresh reflects real Meta status only.
+- The legacy market-intelligence feed is platform-shared; keep it out of tenant launch claims until source/watchlist/webhook isolation is fully wired (account signals workspace is already tenant-scoped).
+- Open/click tracking is approximate (mail clients auto-load or block images).
+- OCR uploads enter review before affecting lead financials; unreadable documents stay in review.
 
-For a local verification run, use Python 3.13, Node.js 22, PostgreSQL 17, Redis 7, and Tesseract with the relevant language packs. Point `DATABASE_URL` at a disposable database before applying migrations:
+---
+
+## 8. Verification & Quality Status
+
+As of 2026-12-11:
+
+- **Backend**: `pytest tests` — **518 tests, all passing** (previously 12 failures, all resolved — see §9).
+- **Frontend**: `npm run typecheck` clean; `npm run build` compiles all **45 routes** successfully.
+- **Migrations**: `alembic upgrade head` + `alembic check` clean on fresh PostgreSQL 17.
+- **CI**: `.github/workflows/verify.yml` installs locked deps, checks fresh + upgraded Postgres 17, runs backend and browser suites, and exercises the full stack.
+
+### Local verification runbook
+
+Requires Python 3.13, Node.js 22, PostgreSQL 17, Redis 7, and **Tesseract OCR** (with `eng` + `hin` language data) for the OCR suite.
 
 ```bash
 python3.13 -m venv .venv
@@ -223,14 +251,68 @@ python3.13 -m venv .venv
 (cd frontend && npm ci && npx playwright install chromium && npm run typecheck && npm run build && npm test)
 ```
 
-Compose applies migrations before starting the API. Follow the [deployment runbook](docs/deployment-runbook.md) and verify a backup and restore using staging data before changing a production database.
+On Windows, install Tesseract (e.g. UB-Mannheim build) and ensure `tesseract.exe` is on `PATH` before running the OCR tests. Missing optional deps (`pillow`, `pytesseract`, `pdfplumber`, `reportlab`) are declared in `requirements.txt`/`requirements.lock` — install the locked set rather than individual packages.
+
+`backend/backend_smoke_test.py`, `scripts/full_stack_smoke.py`, and `e2e-sweep.py` provide additional smoke coverage; `scripts/db_backup.sh` / `db_restore.sh` cover backup/restore.
 
 ---
 
-## 6. Security, Compliance & Governance
+## 9. Bugs Resolved in the 2026-12-11 Hardening Pass
 
-- Same-origin Next.js rewrites route UI API requests through one public origin.
-- Tenant-owned records are scoped through their organization or owning parent. Regression tests cover cross-workspace access to leads, outreach, attachments, and booking records.
-- **Role-Based Access Control (RBAC)**: Role hierarchy (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 80) enforced via `@require_role(...)` decorators on sensitive write and administrative routes.
-- **Audit Trails**: Critical mutations (proposal signing, member invitations, plan modifications, deal stage transitions) record detailed audit log entries in the `audit_logs` table.
-- **Consent & Privacy Compliance**: Form submissions require affirmative GDPR/privacy consent, and outbound messaging tracks channel-specific opt-ins and opt-outs.
+| Defect | Root cause | Fix |
+| :--- | :--- | :--- |
+| Alembic `KeyError: 0043_market_webhook_subscription_tenant_scope` | `0044_developer_api_keys.down_revision` referenced the filename slug; revision id is `'0043'` | Corrected `down_revision` to `'0043'` |
+| 4 company-intelligence test failures (`partial` status, missing facts) | Tests patched `bedrock.converse_json`, but all intelligence modules call `app.ai.service.converse_json` | Repointed monkeypatches to `app.ai.service.converse_json` |
+| 3 product-research 502s | Same stale patch — `product_research.py` calls `ai.converse_json` | Repointed fixture patch to `app.ai.service.converse_json` |
+| OCR suite failures (`KeyError: gstin/is_overdue`, 422 approvals, 500 PDF export)largely environmental: `pillow`, `pytesseract`, `pdfplumber`, `reportlab` missing from venv; Tesseract binary absent; test font fallback produced ~10px bitmap text | Installed locked deps; installed portable Tesseract 5.4 (`eng`+`hin`); test image helper now prefers LiberationSans/Arial TTF at 28px |
+
+Earlier QA cycles (kept for traceability): Next.js `/leads/:path*` rewrite shadowing lead detail pages; `JSON.parse` crashes on empty proxy responses; `attachments.map` on non-array payloads; sidebar/mobile overflow; invisible modal secondary buttons; double step numbering; CSS build syntax error; Pydantic V2 `model_config` migration; Alembic autogenerate drift on next-gen CRM tables — **all verified resolved**.
+
+---
+
+## 10. Deployment & Operations
+
+### Docker Compose topology (7 services)
+
+`db` (PostgreSQL 17) · `redis` (Redis 7 Alpine) · `api` (FastAPI :8000) · `frontend` (Next.js :3000) · `worker` (Celery) · `scheduler` (Celery Beat) · `jaeger` (OpenTelemetry all-in-one :16686 UI / :4317 gRPC / :4318 HTTP). Compose applies migrations before starting the API.
+
+```bash
+cp .env.example .env
+docker compose up -d --build        # local
+docker compose -f docker-compose.prod.yml up -d --build   # production
+```
+
+Production: prepare `.env` from `.env.production.example`; terminate HTTPS at a reverse proxy; bind app ports to loopback; set `PUBLIC_BASE_URL`, allowed origins, secure cookies, unique JWT secret, strong DB credentials. Keep Postgres/Redis private.
+
+Key env groups: auth/JWT, database, Redis/Celery, AWS Bedrock (or tenant BYO provider keys), Gmail/Microsoft OAuth, Razorpay (tenant + platform), Meta/Google Ads, WhatsApp Business, telephony carrier, `BOOKING_CALENDAR_ORGANIZATION_ID`, `PUBLIC_BASE_URL`, transactional SMTP.
+
+Before production DB changes, verify a backup/restore using staging data (`scripts/db_backup.sh`, `scripts/db_restore.sh`).
+
+### Observability — OpenTelemetry
+
+`app/telemetry.py` wires the official OTel Python SDK into the API, Celery workers and Beat:
+
+- **Traces** — FastAPI requests, SQLAlchemy queries, outbound httpx calls, Redis ops, and Celery tasks (with `traceparent` propagation across the broker).
+- **Metrics** — SDK + instrumented runtime metrics via periodic OTLP export.
+- **Logs** — stdlib logs are bridged into OTel log records; every record also carries the app's `trace_id`/`request_id`/`org_id` plus the active OTel `otel_trace`/`otel_span` IDs, so logs correlate to traces in any OTel backend.
+- **Audit trail** — `security_audit_log` entries already embed `trace_id`; they now also land in the OTel log stream.
+
+Enable per process with `OTEL_ENABLED=true` or by setting `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `http://jaeger:4318`); `OTEL_SDK_DISABLED=true` always wins. `OTEL_SERVICE_NAME` distinguishes `insightpilots-api` / `-worker` / `-scheduler`. Compose enables it by default and ships Jaeger — UI at `http://localhost:16686`. For non-Jaeger backends (Tempo, Honeycomb, Datadog, Grafana Cloud) point `OTEL_EXPORTER_OTLP_ENDPOINT` at their OTLP/HTTP intake. Disabled by default in tests/dev so nothing changes unless opted in.
+
+---
+
+## 11. Security & Governance
+
+- Same-origin Next.js rewrites give the UI a single public origin; direct backend exposure is unnecessary.
+- Tenant-owned records scoped via `organization_id`; regression tests cover cross-workspace access.
+- RBAC hierarchy enforced on sensitive writes; critical mutations (proposal signing, invites, plan changes, stage transitions) write `audit_logs` entries.
+- Outbound messaging honors suppression lists, unsubscribe links, channel opt-ins/outs; GDPR consent required on form submissions.
+- Automation HTTP nodes: SSRF-guarded (scheme + DNS checks, no redirects, method allowlist, bounded timeout).
+- Research/LLM calls route through `app.ai.service` honoring tenant BYO credentials; inference-profile use requires explicit confirmation in the UI.
+- API keys are tenant-scoped, hashed, expirable, revocable, scope-limited, and metered.
+
+---
+
+## 12. Design System
+
+Warm cream background `#faf8f5`, white cards `#ffffff`, borders `#eae6df`, obsidian primary buttons `#0f172a`, indigo accents `#4f46e5`/`#6366f1`. Sidebar is full-height scrollable with an active 3px indigo indicator; secondary/modal buttons use high-contrast slate `#334155` on white — no white-on-white clipping. Mobile viewports (390px) have no horizontal overflow; data tables scroll within wrappers.

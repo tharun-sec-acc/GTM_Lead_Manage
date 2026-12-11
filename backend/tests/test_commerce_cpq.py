@@ -207,3 +207,98 @@ def test_invoice_and_payment_link(comm_db, monkeypatch):
     )
     assert res_pay.status_code == 200
     assert res_pay.json()["status"] == "paid"
+
+
+def test_invoice_share_sign_and_pdf_flow(comm_db):
+    client = TestClient(app)
+    token, _, _ = create_access_token("user-comm-owner", "org-comm-a", "owner")
+    headers = auth_headers(token, "org-comm-a")
+
+    res_inv = client.post(
+        "/commerce/invoices",
+        headers=headers,
+        json={
+            "customer_name": "Acme Corp",
+            "customer_email": "billing@acme.com",
+            "amount": 1200.0,
+            "tax_amount": 180.0,
+            "currency": "USD",
+        },
+    )
+    assert res_inv.status_code == 201
+    inv = res_inv.json()
+
+    res_share = client.post(f"/commerce/invoices/{inv['id']}/share", headers=headers)
+    assert res_share.status_code == 200
+    share = res_share.json()
+    assert share["share_path"].startswith("/invoice/")
+    share_token = share["share_token"]
+
+    res_share2 = client.post(f"/commerce/invoices/{inv['id']}/share", headers=headers)
+    assert res_share2.json()["share_token"] == share_token
+
+    user_b = User(
+        id="user-comm-b",
+        email="owner-b@commerce.com",
+        hashed_password=hash_password("password123"),
+        full_name="Commerce Owner B",
+    )
+    with comm_db() as session:
+        session.add_all([
+            user_b,
+            OrganizationMember(organization_id="org-comm-b", user_id=user_b.id, role="owner", status="active"),
+        ])
+        session.commit()
+    token_b, _, _ = create_access_token("user-comm-b", "org-comm-b", "owner")
+    headers_b = auth_headers(token_b, "org-comm-b")
+    assert client.post(f"/commerce/invoices/{inv['id']}/share", headers=headers_b).status_code == 404
+
+    assert client.get("/commerce/public/invoices/bogus-token").status_code == 404
+
+    pub = client.get(f"/commerce/public/invoices/{share_token}")
+    assert pub.status_code == 200
+    body = pub.json()
+    assert body["invoice_number"] == inv["invoice_number"]
+    assert body["organization_name"] == "Commerce Org A"
+    assert body["is_signed"] is False
+    assert body["total_amount"] == 1380.0
+
+    assert client.post(
+        f"/commerce/public/invoices/{share_token}/sign",
+        json={"signature_name": "Jane Buyer", "signature_email": "jane@acme.com", "consent": False},
+    ).status_code == 400
+
+    signed = client.post(
+        f"/commerce/public/invoices/{share_token}/sign",
+        json={"signature_name": "Jane Buyer", "signature_email": "jane@acme.com", "consent": True},
+    )
+    assert signed.status_code == 200
+    sbody = signed.json()
+    assert sbody["is_signed"] is True
+    assert sbody["signature_name"] == "Jane Buyer"
+    assert sbody["signature_hash"]
+
+    again = client.post(
+        f"/commerce/public/invoices/{share_token}/sign",
+        json={"signature_name": "Someone Else", "signature_email": "x@x.com", "consent": True},
+    ).json()
+    assert again["signature_name"] == "Jane Buyer"
+
+    staff_pdf = client.get(f"/commerce/invoices/{inv['id']}/pdf", headers=headers)
+    assert staff_pdf.status_code == 200
+    assert staff_pdf.headers["content-type"] == "application/pdf"
+    assert staff_pdf.content.startswith(b"%PDF")
+
+    pub_pdf = client.get(f"/commerce/public/invoices/{share_token}/pdf")
+    assert pub_pdf.status_code == 200
+    assert pub_pdf.content.startswith(b"%PDF")
+
+    from app.commerce.models import InvoiceDocumentEvent
+    from sqlalchemy import select as sa_select
+
+    with comm_db() as session:
+        events = session.scalars(
+            sa_select(InvoiceDocumentEvent).where(InvoiceDocumentEvent.invoice_id == inv["id"])
+        ).all()
+        kinds = {e.event_type for e in events}
+        assert {"shared", "viewed", "signed", "downloaded"} <= kinds

@@ -151,7 +151,7 @@ export default function DealRoomsPage() {
     <main style={{ padding: "28px 36px", maxWidth: 1400, margin: "0 auto" }}>
  {/* Header */}
       <div style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%)",
+ background: "#183C49",
  borderRadius: 16,
  padding: "28px 32px",
  color: "#ffffff",
@@ -187,7 +187,7 @@ export default function DealRoomsPage() {
           </Link>
           <Link
  href="/commerce"
- style={{ padding: "9px 18px", borderRadius: 8, background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)", color: "#ffffff", fontWeight: 750, fontSize: 13, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, boxShadow: "0 4px 12px rgba(79, 70, 229, 0.4)" }}
+ style={{ padding: "9px 18px", borderRadius: 8, background: "var(--ip-primary)", color: "var(--ip-on-primary)", fontWeight: 750, fontSize: 13, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, boxShadow: "0 4px 12px rgba(79, 70, 229, 0.4)" }}
  >
  CPQ Quotes &amp; Pricing <UiIcon name="arrow" size={13} />
           </Link>
@@ -196,24 +196,24 @@ export default function DealRoomsPage() {
 
  {/* KPI Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Active Deal Rooms</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{rooms.length}</div>
-          <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600 }}>Proposal / Negotiation</span>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Active Deal Rooms</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>{rooms.length}</div>
+          <span style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 600 }}>Proposal / Negotiation</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Pipeline in Deal Rooms</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>₹{(totalValue / 100).toLocaleString()}</div>
-          <span style={{ fontSize: 12, color: "#64748b" }}>Contracted value</span>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Pipeline in Deal Rooms</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>₹{(totalValue / 100).toLocaleString()}</div>
+          <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>Contracted value</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Signed Contracts</small>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Signed Contracts</small>
           <div style={{ fontSize: 24, fontWeight: 800, color: "#059669", marginTop: 4 }}>{signedCount}</div>
           <span style={{ fontSize: 12, color: "#059669", fontWeight: 600 }}>e-Signatures verified</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Buyer Dwell Telemetry</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Buyer Dwell Telemetry</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {rooms[0]?.pricing_dwell_seconds ? `${rooms[0].pricing_dwell_seconds}s` : "--"}
           </div>
           <span style={{ fontSize: 12, color: "#059669" }}>Feeds into Engagement (E) score</span>
@@ -224,9 +224,9 @@ export default function DealRoomsPage() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 1fr) minmax(450px, 1.6fr)", gap: 20 }}>
  {/* Left Column: Deal Rooms List */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <h2 style={{ margin: "0 0 6px 0", fontSize: 16, fontWeight: 700, color: "#0f172a" }}>Active Deal Rooms</h2>
+          <h2 style={{ margin: "0 0 6px 0", fontSize: 16, fontWeight: 700, color: "var(--ip-ink)" }}>Active Deal Rooms</h2>
  {loading ? (
-            <div style={{ padding: 40, color: "#64748b" }}>Loading deal rooms...</div>
+            <div style={{ padding: 40, color: "var(--ip-muted)" }}>Loading deal rooms...</div>
  ) : rooms.map((r) => {
  const isSelected = selectedRoom?.id === r.id;
  return (
@@ -244,7 +244,7 @@ export default function DealRoomsPage() {
  }}
  >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <strong style={{ fontSize: 15, color: "#0f172a" }}>{r.company_name}</strong>
+                  <strong style={{ fontSize: 15, color: "var(--ip-ink)" }}>{r.company_name}</strong>
                   <span
  style={{
  fontSize: 11,
@@ -259,9 +259,9 @@ export default function DealRoomsPage() {
  {r.e_signature_status === "signed" ? "Signed ✓" : "e-Sign Pending"}
                   </span>
                 </div>
-                <div style={{ fontSize: 13, color: "#475569", marginBottom: 8 }}>{r.title}</div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#64748b" }}>
-                  <span>Value: <strong style={{ color: "#0f172a" }}>₹{(r.contract_value_cents / 100).toLocaleString()}</strong></span>
+                <div style={{ fontSize: 13, color: "var(--ip-muted)", marginBottom: 8 }}>{r.title}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "var(--ip-muted)" }}>
+                  <span>Value: <strong style={{ color: "var(--ip-ink)" }}>₹{(r.contract_value_cents / 100).toLocaleString()}</strong></span>
                   <span>Target Go-Live: {r.target_go_live_date || "30 days"}</span>
                 </div>
               </div>
@@ -271,17 +271,17 @@ export default function DealRoomsPage() {
 
  {/* Right Column: Selected Room Workspace */}
  {selectedRoom ? (
-          <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 14, padding: "24px 28px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, padding: "24px 28px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
               <div>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#4f46e5", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
  Digital Sales Room #{selectedRoom.slug}
                 </span>
-                <h2 style={{ margin: "4px 0", fontSize: 20, fontWeight: 800, color: "#0f172a" }}>
+                <h2 style={{ margin: "4px 0", fontSize: 20, fontWeight: 800, color: "var(--ip-ink)" }}>
  {selectedRoom.title}
                 </h2>
-                <span style={{ fontSize: 13, color: "#64748b" }}>
- Account: <strong style={{ color: "#0f172a" }}>{selectedRoom.company_name}</strong> · Contract Value: <strong style={{ color: "#0f172a" }}>₹{(selectedRoom.contract_value_cents / 100).toLocaleString()}</strong>
+                <span style={{ fontSize: 13, color: "var(--ip-muted)" }}>
+ Account: <strong style={{ color: "var(--ip-ink)" }}>{selectedRoom.company_name}</strong> · Contract Value: <strong style={{ color: "var(--ip-ink)" }}>₹{(selectedRoom.contract_value_cents / 100).toLocaleString()}</strong>
                 </span>
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -312,7 +312,7 @@ export default function DealRoomsPage() {
  style={{
  padding: "8px 16px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  background: copiedSlug === selectedRoom.slug ? "#ecfdf5" : "#ffffff",
  color: copiedSlug === selectedRoom.slug ? "#065f46" : "#1e293b",
  fontWeight: 650,
@@ -348,13 +348,13 @@ export default function DealRoomsPage() {
             </div>
 
  {/* Buyer Telemetry Banner */}
-            <div style={{ background: "#faf8f5", border: "1px solid #f1ede6", borderRadius: 10, padding: "12px 16px", marginBottom: 20, display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+            <div style={{ background: "var(--ip-paper)", border: "1px solid #f1ede6", borderRadius: 10, padding: "12px 16px", marginBottom: 20, display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
               <div>
-                <small style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>Pricing Page Dwell</small>
-                <div style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}>{selectedRoom.pricing_dwell_seconds ? `${selectedRoom.pricing_dwell_seconds} seconds` : "--"}</div>
+                <small style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>Pricing Page Dwell</small>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)" }}>{selectedRoom.pricing_dwell_seconds ? `${selectedRoom.pricing_dwell_seconds} seconds` : "--"}</div>
               </div>
               <div>
-                <small style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>e-Signature Status</small>
+                <small style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>e-Signature Status</small>
                 <div style={{ fontSize: 16, fontWeight: 700, color: selectedRoom.e_signature_status === "signed" ? "#059669" : "#d97706" }}>
  {selectedRoom.e_signature_status === "signed" ? `Signed by ${selectedRoom.signer_name || "Buyer"}` : "Awaiting Execution"}
                 </div>
@@ -362,7 +362,7 @@ export default function DealRoomsPage() {
             </div>
 
  {/* Mutual Action Plan Checklist */}
-            <h3 style={{ margin: "0 0 12px 0", fontSize: 16, fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "center", gap: 8 }}>
+            <h3 style={{ margin: "0 0 12px 0", fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", display: "flex", alignItems: "center", gap: 8 }}>
               <span><UiIcon name="clipboard" size={16} /></span> Mutual Action Plan (MAP) Milestones
             </h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -375,7 +375,7 @@ export default function DealRoomsPage() {
  justifyContent: "space-between",
  padding: "12px 16px",
  background: m.is_completed ? "#f8fafc" : "#ffffff",
- border: "1px solid #eae6df",
+ border: "1px solid var(--ip-line)",
  borderRadius: 8,
  gap: 12,
  }}
@@ -391,7 +391,7 @@ export default function DealRoomsPage() {
                       <div style={{ fontSize: 14, fontWeight: 600, color: m.is_completed ? "#94a3b8" : "#0f172a", textDecoration: m.is_completed ? "line-through" : "none" }}>
  {m.title}
                       </div>
-                      <span style={{ fontSize: 11.5, color: "#64748b" }}>
+                      <span style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  Owner: <strong>{m.owner_name || m.owner_type}</strong> ({m.owner_type}) · Due: {m.due_date || "Standard"}
                       </span>
                     </div>

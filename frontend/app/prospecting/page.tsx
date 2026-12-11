@@ -261,73 +261,21 @@ export default function ProspectingHubPage() {
 
  return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
- {/* Page Header */}
-      <div
- style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%)",
- borderRadius: 16,
- padding: "28px 32px",
- color: "#ffffff",
- marginBottom: 28,
- boxShadow: "0 10px 30px -5px rgba(15, 23, 42, 0.25)",
- }}
- >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-              <div
- style={{
- width: 42,
- height: 42,
- borderRadius: 10,
- background: "linear-gradient(135deg, #4f46e5 0%, #a855f7 100%)",
- display: "flex",
- alignItems: "center",
- justifyContent: "center",
- fontSize: 22,
- boxShadow: "0 4px 14px rgba(79, 70, 229, 0.4)",
- }}
- ><UiIcon name="tag" size={16} /></div>
-              <h1 style={{ fontSize: 24, fontWeight: 800, color: "#ffffff", margin: 0, letterSpacing: "-0.02em" }}>
- Multi-Source Autonomous Prospector &amp; Lead Radar
-              </h1>
-                          </div>
-            <p style={{ fontSize: 14, color: "#cbd5e1", margin: 0, maxWidth: 820, lineHeight: 1.5 }}>
-              Search live sources for real companies and buying committees. Results come only from Google Places and Apollo; nothing is sampled or pre-seeded.
-            </p>
-          </div>
-
-          <div style={{ display: "flex", gap: 10 }}>
-            <Link
- href="/crm"
- style={{
- display: "inline-flex",
- alignItems: "center",
- gap: 8,
- padding: "10px 18px",
- borderRadius: 8,
- background: "rgba(255, 255, 255, 0.12)",
- color: "#ffffff",
- border: "1px solid rgba(255, 255, 255, 0.25)",
- fontSize: 13,
- fontWeight: 700,
- textDecoration: "none",
- }}
- >
-              <span><UiIcon name="briefcase" size={16} /></span>
-              <span>Open CRM Pipeline</span>
-            </Link>
-          </div>
+      <header className="explorer-discovery-header">
+        <div>
+          <h1>Prospecting</h1>
+          <p>Discover companies with Google Places and find decision-makers with Apollo.</p>
         </div>
-      </div>
+        <Link href="/crm" className="secondary button-link"><UiIcon name="briefcase" size={16} /> Open CRM Pipeline</Link>
+      </header>
 
  {/* Import Notification Banner */}
  {importSuccessMsg && (
         <div
  style={{
- background: "#f0fdf4",
+ background: "var(--ip-success-soft)",
  border: "1.5px solid #86efac",
- color: "#166534",
+ color: "var(--ip-success)",
  padding: "14px 20px",
  borderRadius: 10,
  marginBottom: 24,
@@ -344,7 +292,7 @@ export default function ProspectingHubPage() {
           <button
  type="button"
  onClick={() => setImportSuccessMsg(null)}
- style={{ background: "none", border: "none", color: "#166534", fontSize: 16, cursor: "pointer" }}
+ style={{ background: "none", border: "none", color: "var(--ip-success)", fontSize: 16, cursor: "pointer" }}
  >
  ✕
           </button>
@@ -354,9 +302,9 @@ export default function ProspectingHubPage() {
       {searchError && (
         <div
           style={{
-            background: "#fef2f2",
-            border: "1.5px solid #fecaca",
-            color: "#991b1b",
+            background: "var(--ip-error-soft)",
+            border: "1.5px solid var(--ip-error-soft)",
+            color: "var(--ip-error)",
             padding: "14px 20px",
             borderRadius: 10,
             marginBottom: 24,
@@ -369,7 +317,7 @@ export default function ProspectingHubPage() {
           <button
             type="button"
             onClick={() => setSearchError(null)}
-            style={{ background: "none", border: "none", color: "#991b1b", fontSize: 16, cursor: "pointer" }}
+            style={{ background: "none", border: "none", color: "var(--ip-error)", fontSize: 16, cursor: "pointer" }}
           >
             ✕
           </button>
@@ -382,10 +330,10 @@ export default function ProspectingHubPage() {
  display: "flex",
  alignItems: "center",
  gap: 10,
- background: "#faf8f5",
+ background: "var(--ip-paper)",
  padding: 8,
  borderRadius: 12,
- border: "1px solid #eae6df",
+ border: "1px solid var(--ip-line)",
  marginBottom: 24,
  overflowX: "auto",
  }}
@@ -408,8 +356,8 @@ export default function ProspectingHubPage() {
  fontSize: 13,
  fontWeight: 700,
  cursor: "pointer",
- background: activeTab === tab.id ? "#0f172a" : "transparent",
- color: activeTab === tab.id ? "#ffffff" : "#475569",
+ background: activeTab === tab.id ? "var(--ip-primary)" : "transparent",
+ color: activeTab === tab.id ? "var(--ip-on-primary)" : "var(--ip-muted)",
  transition: "all 0.15s ease",
  whiteSpace: "nowrap",
  }}
@@ -420,8 +368,8 @@ export default function ProspectingHubPage() {
  fontSize: 11,
  padding: "2px 8px",
  borderRadius: 999,
- background: activeTab === tab.id ? "rgba(255, 255, 255, 0.2)" : "#e2e8f0",
- color: activeTab === tab.id ? "#ffffff" : "#334155",
+ background: activeTab === tab.id ? "color-mix(in srgb, var(--ip-on-primary) 12%, transparent)" : "var(--ip-surface-2)",
+ color: activeTab === tab.id ? "var(--ip-on-primary)" : "var(--ip-ink)",
  }}
  >
  {tab.badge}
@@ -438,8 +386,8 @@ export default function ProspectingHubPage() {
  {/* Controls Card */}
           <div
  style={{
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 12,
  padding: 24,
  marginBottom: 24,
@@ -448,10 +396,10 @@ export default function ProspectingHubPage() {
  >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
-                <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                <h3 style={{ fontSize: 17, fontWeight: 800, color: "var(--ip-ink)", margin: 0 }}>
  Hyperlocal Google Maps B2B Establishment Radar
                 </h3>
-                <p style={{ fontSize: 13, color: "#475569", margin: "4px 0 0 0" }}>
+                <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: "4px 0 0 0" }}>
  Discover real businesses around any targeted area, industrial corridor, or postal radius using Google Places.
                 </p>
               </div>
@@ -480,7 +428,7 @@ export default function ProspectingHubPage() {
  {/* Inputs Grid */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 16 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 6 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
  Target Industry or Search Term:
                 </label>
                 <input
@@ -492,16 +440,16 @@ export default function ProspectingHubPage() {
  width: "100%",
  padding: "9px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13.5,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  outline: "none",
  }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 6 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
  Target Locality, Industrial Area or City:
                 </label>
                 <input
@@ -513,26 +461,27 @@ export default function ProspectingHubPage() {
  width: "100%",
  padding: "9px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13.5,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  outline: "none",
  }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 6 }}>
- Search Radius: <strong style={{ color: "#4f46e5" }}>{mapsRadius} km</strong>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
+ Search Radius: <strong style={{ color: "var(--ip-primary)" }}>{mapsRadius} km</strong>
                 </label>
                 <input
  type="range"
+ aria-label="Search radius in kilometers"
  min="5"
  max="50"
  step="5"
  value={mapsRadius}
  onChange={(e) => setMapsRadius(Number(e.target.value))}
- style={{ width: "100%", marginTop: 6, accentColor: "#4f46e5" }}
+ style={{ width: "100%", marginTop: 6, accentColor: "var(--ip-primary)" }}
                 />
               </div>
 
@@ -545,8 +494,8 @@ export default function ProspectingHubPage() {
  width: "100%",
  padding: "10px 16px",
  borderRadius: 8,
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontSize: 13,
  fontWeight: 700,
@@ -560,7 +509,7 @@ export default function ProspectingHubPage() {
 
  {/* Quick Locality Presets */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid #f1f5f9" }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase" }}>
  Industrial Corridor Presets:
               </span>
  {[
@@ -581,11 +530,11 @@ export default function ProspectingHubPage() {
  style={{
  padding: "4px 10px",
  borderRadius: 999,
- background: "#f1f5f9",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface-2)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 11.5,
  fontWeight: 600,
- color: "#1e293b",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  }}
  >
@@ -598,7 +547,7 @@ export default function ProspectingHubPage() {
  {/* Results List */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {!mapsLoading && mapsResults.length === 0 && (
-              <div style={{ background: "#ffffff", border: "1px dashed #cbd5e1", borderRadius: 12, padding: 32, textAlign: "center", color: "#64748b", fontSize: 13.5 }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px dashed var(--ip-line-strong)", borderRadius: 12, padding: 32, textAlign: "center", color: "var(--ip-muted)", fontSize: 13.5 }}>
                 No companies loaded yet. Enter a category and location, then search Google Places.
               </div>
             )}
@@ -608,7 +557,7 @@ export default function ProspectingHubPage() {
                 <div
  key={place.place_id}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: isSelected ? "1.5px solid #6366f1" : "1px solid #cbd5e1",
  borderRadius: 12,
  padding: 20,
@@ -622,26 +571,26 @@ export default function ProspectingHubPage() {
  type="checkbox"
  checked={isSelected}
  onChange={() => togglePlaceSelect(place.place_id)}
- style={{ width: 18, height: 18, marginTop: 4, cursor: "pointer", accentColor: "#4f46e5" }}
+ style={{ width: 18, height: 18, marginTop: 4, cursor: "pointer", accentColor: "var(--ip-primary)" }}
                       />
                       <div>
                         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <h4 style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                          <h4 style={{ fontSize: 16, fontWeight: 800, color: "var(--ip-ink)", margin: 0 }}>
  {place.name}
                           </h4>
                                                     {place.rating != null && (
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "#fef3c7", color: "#92400e" }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "var(--ip-warning-soft)", color: "var(--ip-warning)" }}>
                               {place.rating} ({place.user_ratings_total ?? 0} reviews)
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 13, color: "#475569", marginTop: 4 }}>
+                        <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>
  {place.formatted_address}
                         </div>
-                                                <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 12.5, color: "#64748b", marginTop: 6, flexWrap: "wrap" }}>
+                                                <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 12.5, color: "var(--ip-muted)", marginTop: 6, flexWrap: "wrap" }}>
                           {place.phone_number && <span> <strong>{place.phone_number}</strong></span>}
                           {place.website && (
-                            <a href={place.website} target="_blank" rel="noopener noreferrer" style={{ color: "#4f46e5", fontWeight: 600 }}>
+                            <a href={place.website} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ip-primary)", fontWeight: 600 }}>
                               {place.domain || place.website}
                             </a>
                           )}
@@ -658,7 +607,7 @@ export default function ProspectingHubPage() {
  borderRadius: 6,
  background: isSelected ? "#eef2ff" : "#ffffff",
  color: isSelected ? "#4338ca" : "#334155",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 700,
  cursor: "pointer",
@@ -674,7 +623,7 @@ export default function ProspectingHubPage() {
                     <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #f1f5f9" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                         <span style={{ fontSize: 13 }}><UiIcon name="bolt" size={16} /></span>
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: "#4f46e5", textTransform: "uppercase" }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-primary)", textTransform: "uppercase" }}>
  Discovered Decision Makers (Apollo + OSINT Registry Cascade)
                         </span>
                       </div>
@@ -683,8 +632,8 @@ export default function ProspectingHubPage() {
                           <div
  key={idx}
  style={{
- background: "#faf8f5",
- border: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 8,
  padding: "10px 14px",
  display: "flex",
@@ -693,10 +642,10 @@ export default function ProspectingHubPage() {
  }}
  >
                             <div>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>
- {person.name} <span style={{ fontSize: 10.5, fontWeight: 600, color: "#64748b" }}>({person.seniority})</span>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)" }}>
+ {person.name} <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--ip-muted)" }}>({person.seniority})</span>
                               </div>
-                              <div style={{ fontSize: 11.5, color: "#475569" }}>{person.title}</div>
+                              <div style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>{person.title}</div>
                               <div style={{ fontSize: 11, color: "#059669", marginTop: 2, fontWeight: 600 }}>
  {person.email} • {person.phone}
                               </div>
@@ -734,17 +683,17 @@ export default function ProspectingHubPage() {
  ========================================================================= */}
  {activeTab === "apollo" && (
         <div>
-          <div style={{ background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: 12, padding: 24, marginBottom: 24 }}>
-            <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 12, padding: 24, marginBottom: 24 }}>
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: "var(--ip-ink)", margin: "0 0 6px 0" }}>
                Apollo.io People &amp; Buying Committees
             </h3>
-            <p style={{ fontSize: 13, color: "#475569", margin: "0 0 16px 0" }}>
+            <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: "0 0 16px 0" }}>
               Search Apollo's people database by company or domain. Emails and phone numbers are shown only when Apollo returns them for your plan.
             </p>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 14 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 6 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
  Target Company Name:
                 </label>
                 <input
@@ -752,11 +701,11 @@ export default function ProspectingHubPage() {
  value={apolloCompany}
  onChange={(e) => setApolloCompany(e.target.value)}
  placeholder="e.g. VRL Logistics, Apex Precision, Bharat Forge"
- style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13.5, color: "#0f172a" }}
+ style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13.5, color: "var(--ip-ink)" }}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 6 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 6 }}>
  Corporate Domain:
                 </label>
                 <input
@@ -764,7 +713,7 @@ export default function ProspectingHubPage() {
  value={apolloDomain}
  onChange={(e) => setApolloDomain(e.target.value)}
  placeholder="e.g. vrllogistics.com"
- style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13.5, color: "#0f172a" }}
+ style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13.5, color: "var(--ip-ink)" }}
                 />
               </div>
               <div style={{ display: "flex", alignItems: "flex-end" }}>
@@ -772,7 +721,7 @@ export default function ProspectingHubPage() {
  type="button"
  onClick={handleApolloSearch}
  disabled={apolloLoading}
- style={{ width: "100%", padding: "10px 16px", borderRadius: 8, background: "#4f46e5", color: "#ffffff", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ width: "100%", padding: "10px 16px", borderRadius: 8, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  {apolloLoading ? "Searching Apollo..." : " Query Apollo Buying Committees"}
                 </button>
@@ -783,7 +732,7 @@ export default function ProspectingHubPage() {
  {/* Apollo Cards Grid */}
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
             {!apolloLoading && apolloResults.length === 0 && (
-              <div style={{ background: "#ffffff", border: "1px dashed #cbd5e1", borderRadius: 12, padding: 32, textAlign: "center", color: "#64748b", fontSize: 13.5 }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px dashed var(--ip-line-strong)", borderRadius: 12, padding: 32, textAlign: "center", color: "var(--ip-muted)", fontSize: 13.5 }}>
                 No people loaded yet. Enter a company or domain, then query Apollo.
               </div>
             )}
@@ -791,8 +740,8 @@ export default function ProspectingHubPage() {
               <div
  key={person.id}
  style={{
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 12,
  padding: 20,
  boxShadow: "0 2px 6px rgba(15, 23, 42, 0.04)",
@@ -804,14 +753,14 @@ export default function ProspectingHubPage() {
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#4f46e5", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--ip-primary)", color: "var(--ip-on-primary)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13 }}>
  {person.name.split(" ").map((n) => n[0]).join("")}
                       </div>
                       <div>
-                        <h4 style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                        <h4 style={{ fontSize: 15, fontWeight: 800, color: "var(--ip-ink)", margin: 0 }}>
  {person.name}
                         </h4>
-                        <div style={{ fontSize: 12, color: "#64748b" }}>{person.title}</div>
+                        <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>{person.title}</div>
                       </div>
                     </div>
                                         <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: person.email_status === "verified" ? "#dcfce7" : "#f1f5f9", color: person.email_status === "verified" ? "#166534" : "#475569" }}>
@@ -819,22 +768,22 @@ export default function ProspectingHubPage() {
                     </span>
                   </div>
 
-                  <div style={{ fontSize: 13, color: "#334155", margin: "10px 0" }}>
+                  <div style={{ fontSize: 13, color: "var(--ip-ink)", margin: "10px 0" }}>
                     <strong>{person.organization_name || "Company not provided"}</strong>
                     {person.city ? ` • ${person.city}` : ""}
                   </div>
 
-                  <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: 8, fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ background: "var(--ip-paper)", padding: "10px 12px", borderRadius: 8, fontSize: 12, display: "flex", flexDirection: "column", gap: 4 }}>
                     {person.email ? (
-                      <div> <span style={{ color: "#0f172a", fontWeight: 600 }}>{person.email}</span></div>
+                      <div> <span style={{ color: "var(--ip-ink)", fontWeight: 600 }}>{person.email}</span></div>
                     ) : (
-                      <div style={{ color: "#64748b" }}>Email not returned by Apollo</div>
+                      <div style={{ color: "var(--ip-muted)" }}>Email not returned by Apollo</div>
                     )}
                     {person.phone_numbers[0] && (
-                      <div> <span style={{ color: "#0f172a", fontWeight: 600 }}>{person.phone_numbers[0]}</span></div>
+                      <div> <span style={{ color: "var(--ip-ink)", fontWeight: 600 }}>{person.phone_numbers[0]}</span></div>
                     )}
  {person.annual_revenue && (
-                      <div> ARR: <strong style={{ color: "#0f172a" }}>{person.annual_revenue}</strong></div>
+                      <div> ARR: <strong style={{ color: "var(--ip-ink)" }}>{person.annual_revenue}</strong></div>
  )}
                   </div>
                 </div>
@@ -847,8 +796,8 @@ export default function ProspectingHubPage() {
  flex: 1,
  padding: "8px 14px",
  borderRadius: 6,
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontSize: 12.5,
  fontWeight: 700,
@@ -884,21 +833,21 @@ export default function ProspectingHubPage() {
 
       {/* Product-Aware ICP Targeting & Continuous Account Monitors */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginTop: 24 }}>
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 18 }}>
           <h3 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 8px 0" }}>Product-Aware ICP Targeting</h3>
           <input
             type="text"
             value={icpProduct}
             onChange={(e) => setIcpProduct(e.target.value)}
             placeholder="Product name (e.g. Digital Vehicle Inspection)..."
-            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 8 }}
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, marginBottom: 8 }}
           />
           <input
             type="text"
             value={icpDesc}
             onChange={(e) => setIcpDesc(e.target.value)}
             placeholder="Target use case / industry keywords..."
-            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 8 }}
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, marginBottom: 8 }}
           />
           <button
             type="button"
@@ -914,12 +863,12 @@ export default function ProspectingHubPage() {
                 setIcpMatches(body.matched_accounts || []);
               }
             }}
-            style={{ padding: "7px 14px", borderRadius: 6, background: "#4f46e5", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            style={{ padding: "7px 14px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
           >
             Find Matching Accounts
           </button>
           {icpMatches.length > 0 && (
-            <ul style={{ margin: "10px 0 0", padding: "0 0 0 18px", fontSize: 12.5, color: "#334155" }}>
+            <ul style={{ margin: "10px 0 0", padding: "0 0 0 18px", fontSize: 12.5, color: "var(--ip-ink)" }}>
               {icpMatches.slice(0, 5).map((m) => (
                 <li key={m.lead_id}><strong>{m.company_name}</strong> ({m.fit_score}% fit) — {m.fit_reasons.join(", ")}</li>
               ))}
@@ -927,7 +876,7 @@ export default function ProspectingHubPage() {
           )}
         </div>
 
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18 }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 18 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Continuous Account Monitors</h3>
             <button
@@ -936,7 +885,8 @@ export default function ProspectingHubPage() {
                 const res = await fetchWithAuth(`${API_BASE}/prospecting/monitors`);
                 if (res.ok) setMonitors(await res.json());
               }}
-              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+              className="secondary"
+              style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, color: "var(--ip-ink)" }}
             >
               Load
             </button>
@@ -947,7 +897,7 @@ export default function ProspectingHubPage() {
               value={monitorDomain}
               onChange={(e) => setMonitorDomain(e.target.value)}
               placeholder="Domain to watch (e.g. acme.com)..."
-              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
             />
             <button
               type="button"
@@ -969,9 +919,9 @@ export default function ProspectingHubPage() {
               Watch
             </button>
           </div>
-          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "#475569" }}>
+          <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 13, color: "var(--ip-muted)" }}>
             {monitors.map((m) => <li key={m.id}>{m.domain} ({m.is_active ? "active" : "paused"})</li>)}
-            {monitors.length === 0 && <li style={{ color: "#94a3b8" }}>No domains on watchlist yet.</li>}
+            {monitors.length === 0 && <li style={{ color: "var(--ip-faint)" }}>No domains on watchlist yet.</li>}
           </ul>
         </div>
       </div>

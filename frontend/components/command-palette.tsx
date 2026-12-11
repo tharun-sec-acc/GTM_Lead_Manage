@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../lib/auth-context";
 import { getApiBase } from "../lib/api-config";
-import UiIcon from "./ui-icon";
+import { workspaces } from "../lib/workspace-nav";
+import UiIcon, { type IconName } from "./ui-icon";
+import ExplorerGeometry from "./explorer-geometry";
 
 interface SearchResultItem {
  type: "lead" | "contact" | "deal" | "ticket" | "project" | "task" | "invoice" | "bot_flow" | "ad_campaign";
@@ -22,7 +24,7 @@ interface QuickAction {
  title: string;
  subtitle: string;
  url: string;
- icon: string;
+ icon: IconName;
  badge: string;
 }
 
@@ -168,7 +170,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Multi-Source Lead Generator & Radar",
  subtitle: "Google Maps, Apollo, Clay waterfall, Tracxn & OSINT corporate radar",
  url: "/prospecting",
- icon: "",
+ icon: "target",
  badge: "Prospector",
  },
  {
@@ -177,7 +179,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Central Privilege Allocation & RBAC Hub",
  subtitle: "Allocate user module permissions, role presets & tenant data scope",
  url: "/settings/privileges",
- icon: "",
+ icon: "shield",
  badge: "Security",
  },
  {
@@ -186,7 +188,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Omnichannel Unified Inbox (Lead 360)",
  subtitle: "Unified WhatsApp, Instagram, LinkedIn, Email & Organization 360",
  url: "/omnichannel",
- icon: "",
+ icon: "inbox",
  badge: "Omnichannel",
  },
  {
@@ -195,7 +197,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Signal Radar (24/7 Moat)",
  subtitle: "Real-time trigger surveillance, MCA/GST filings & closed-lost resurrection",
  url: "/signals",
- icon: "",
+ icon: "radio",
  badge: "Signals",
  },
  {
@@ -204,7 +206,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Autonomous Deal Rooms & MAPs",
  subtitle: "Mutual action plans, buyer dwell telemetry & native e-Signatures",
  url: "/deal-rooms",
- icon: "",
+ icon: "folder",
  badge: "Deal Rooms",
  },
  {
@@ -213,7 +215,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Renewals & Expansion Pipeline",
  subtitle: "Automated 90/60/30-day countdowns, upsell triggers & QBR generator",
  url: "/renewals",
- icon: "",
+ icon: "refresh",
  badge: "Renewals",
  },
  {
@@ -222,7 +224,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "Prospecting & Accounts",
  subtitle: "Search verified companies, domains, and buying committees",
  url: "/dashboard#companies",
- icon: "",
+ icon: "companies",
  badge: "Leads",
  },
  {
@@ -231,9 +233,34 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
  title: "CRM & Pipelines",
  subtitle: "Manage active deals, stages, close dates, and predictive deal risk",
  url: "/crm",
- icon: "",
+ icon: "briefcase",
  badge: "CRM",
  },
+];
+
+const NAV_PAGES: QuickAction[] = workspaces.flatMap((ws) =>
+ ws.subItems.map((sub) => ({
+  type: "quick_action" as const,
+  id: `nav-${ws.id}-${sub.href}`,
+  title: sub.label,
+  subtitle: `${ws.label} — ${sub.description}`,
+  url: sub.href,
+  icon: ws.icon,
+  badge: ws.label,
+ }))
+);
+
+const SETTINGS_PAGES: QuickAction[] = [
+ { type: "quick_action", id: "set-profile", title: "Profile Settings", subtitle: "Personal information, appearance and password", url: "/settings/profile", icon: "user", badge: "Settings" },
+ { type: "quick_action", id: "set-organization", title: "Organization Settings", subtitle: "Workspace profile, security policy and data export", url: "/settings/organization", icon: "companies", badge: "Settings" },
+ { type: "quick_action", id: "set-team", title: "Team & Roles", subtitle: "Invite members and manage workspace roles", url: "/settings/team", icon: "users", badge: "Settings" },
+ { type: "quick_action", id: "set-privileges", title: "Access Permissions", subtitle: "Role-based access control and module privileges", url: "/settings/privileges", icon: "key", badge: "Settings" },
+ { type: "quick_action", id: "set-integrations", title: "Integrations", subtitle: "Connected tools, credentials vault and provider status", url: "/settings/integrations", icon: "plug", badge: "Settings" },
+ { type: "quick_action", id: "set-email-accounts", title: "Email Accounts", subtitle: "Gmail and Outlook sender configuration", url: "/settings/email-accounts", icon: "mail", badge: "Settings" },
+ { type: "quick_action", id: "set-billing", title: "Billing & Plan", subtitle: "Subscription, usage and invoices", url: "/settings/billing", icon: "card", badge: "Settings" },
+ { type: "quick_action", id: "set-health", title: "System Health", subtitle: "Runtime diagnostics and integration status", url: "/settings/health", icon: "cpu", badge: "Settings" },
+ { type: "quick_action", id: "set-quality", title: "Quality Registry", subtitle: "Automated feature verification registry", url: "/admin/quality", icon: "checkCircle", badge: "Admin" },
+ { type: "quick_action", id: "set-zoho", title: "Zoho CRM Sync", subtitle: "Two-way Zoho CRM synchronization", url: "/zoho", icon: "link", badge: "Admin" },
 ];
 
 const QUICK_SUGGESTIONS = [
@@ -277,11 +304,18 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  return r.type === selectedCategory;
  });
 
+ const searchQuery = query.trim().toLowerCase();
+ const pageMatches = [...NAV_PAGES, ...SETTINGS_PAGES].filter((p) =>
+ `${p.title} ${p.subtitle} ${p.badge}`.toLowerCase().includes(searchQuery)
+ );
  const items: PaletteItem[] =
- query.trim().length >= 2 && activeTab === "search" ? filteredResults : DEFAULT_QUICK_ACTIONS;
+ query.trim().length >= 2 && activeTab === "search"
+ ? [...pageMatches, ...filteredResults]
+ : DEFAULT_QUICK_ACTIONS;
 
  useEffect(() => {
  if (isOpen) {
+ const trigger = document.activeElement;
  setQuery("");
  setResults([]);
  setAiSearch(null);
@@ -290,7 +324,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  setAiResult(null);
  setSelectedIndex(0);
  setWhatsappSent(false);
- setTimeout(() => inputRef.current?.focus(), 50);
+ inputRef.current?.focus();
+ return () => {
+   if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+ };
  }
  }, [isOpen]);
 
@@ -362,7 +399,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  setAiResult(null);
  try {
  const apiUrl = getApiBase();
- const res = await fetchWithAuth(`${apiUrl}/api/analytics/ask-solwer`, {
+ const res = await fetchWithAuth(`${apiUrl}/api/analytics/ask-insightpilots`, {
  method: "POST",
  headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ prompt: text }),
@@ -402,6 +439,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  );
 
  const handleKeyDown = (e: React.KeyboardEvent) => {
+ if (e.target !== inputRef.current) return;
  if (e.key === "ArrowDown") {
  e.preventDefault();
  setSelectedIndex((prev) => (prev < items.length - 1 ? prev + 1 : 0));
@@ -415,8 +453,6 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  } else if (items[selectedIndex]) {
  handleSelect(items[selectedIndex]);
  }
- } else if (e.key === "Escape") {
- onClose();
  }
  };
 
@@ -445,28 +481,28 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
  if (!isOpen) return null;
 
- const getTypeBadge = (type: string) => {
+ const getTypeBadge = (type: string): { label: string; bg: string; text: string; icon: IconName } => {
  switch (type) {
  case "lead":
- return { label: "Organization", bg: "#e0e7ff", text: "#3730a3", icon: "" };
+ return { label: "Organization", bg: "var(--ip-primary-soft)", text: "var(--ip-primary)", icon: "companies" };
  case "contact":
- return { label: "Stakeholder", bg: "#fef3c7", text: "#92400e", icon: "" };
+ return { label: "Stakeholder", bg: "var(--ip-warning-soft)", text: "var(--ip-warning)", icon: "user" };
  case "deal":
- return { label: "Deal", bg: "#dcfce7", text: "#166534", icon: "" };
+ return { label: "Deal", bg: "var(--ip-success-soft)", text: "var(--ip-success)", icon: "briefcase" };
  case "ticket":
- return { label: "Support", bg: "#fee2e2", text: "#991b1b", icon: "" };
+ return { label: "Support", bg: "var(--ip-error-soft)", text: "var(--ip-error)", icon: "alert" };
  case "project":
- return { label: "Project", bg: "#f3e8ff", text: "#6b21a8", icon: "" };
+ return { label: "Project", bg: "var(--ip-secondary-soft)", text: "var(--ip-secondary)", icon: "folder" };
  case "task":
- return { label: "Sprint Task", bg: "#e0f2fe", text: "#0369a1", icon: "" };
+ return { label: "Sprint Task", bg: "var(--ip-primary-soft)", text: "var(--ip-info)", icon: "checkCircle" };
  case "invoice":
- return { label: "Invoice", bg: "#fef2f2", text: "#991b1b", icon: "" };
+ return { label: "Invoice", bg: "var(--ip-error-soft)", text: "var(--ip-error)", icon: "card" };
  case "bot_flow":
- return { label: "PulseBot", bg: "#dcfce7", text: "#15803d", icon: "" };
+ return { label: "PulseBot", bg: "var(--ip-success-soft)", text: "var(--ip-success)", icon: "bolt" };
  case "ad_campaign":
- return { label: "Ad Form", bg: "#ffedd5", text: "#c2410c", icon: "" };
+ return { label: "Ad Form", bg: "var(--ip-accent-soft)", text: "var(--ip-copper-text)", icon: "tag" };
  default:
- return { label: "Item", bg: "#f1f5f9", text: "#334155", icon: "" };
+ return { label: "Item", bg: "var(--ip-surface-2)", text: "var(--ip-ink)", icon: "file" };
  }
  };
 
@@ -497,16 +533,20 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  width: "100%",
  maxWidth: lead360 ? 1120 : 760,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 16,
  boxShadow: "0 25px 60px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08)",
  overflow: "hidden",
  display: "flex",
  flexDirection: "column",
  maxHeight: "88vh",
+ position: "relative",
  transition: "max-width 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
  }}
  >
+      <div className="palette-geometry" aria-hidden="true">
+        <ExplorerGeometry />
+      </div>
  {/* Top Tab Mode Switcher */}
         <div
  style={{
@@ -514,8 +554,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  alignItems: "center",
  justifyContent: "space-between",
  padding: "10px 18px",
- background: "#faf8f5",
- borderBottom: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-line)",
  }}
  >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -529,8 +569,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontSize: 13,
  fontWeight: 700,
  cursor: "pointer",
- background: activeTab === "search" ? "#0f172a" : "#f1f5f9",
- color: activeTab === "search" ? "#ffffff" : "#475569",
+ background: activeTab === "search" ? "var(--ip-ink)" : "var(--ip-surface-2)",
+ color: activeTab === "search" ? "var(--ip-on-ink)" : "var(--ip-muted)",
  transition: "all 0.15s ease",
  }}
  >
@@ -546,8 +586,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontSize: 13,
  fontWeight: 700,
  cursor: "pointer",
- background: activeTab === "ask" ? "#4f46e5" : "#f1f5f9",
- color: activeTab === "ask" ? "#ffffff" : "#475569",
+ background: activeTab === "ask" ? "var(--ip-primary)" : "var(--ip-surface-2)",
+ color: activeTab === "ask" ? "var(--ip-on-primary)" : "var(--ip-muted)",
  transition: "all 0.15s ease",
  }}
  >
@@ -562,9 +602,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontWeight: 700,
  padding: "3px 8px",
  borderRadius: 6,
- background: lead360.lead.is_customer ? "#dcfce7" : "#e0e7ff",
- color: lead360.lead.is_customer ? "#166534" : "#3730a3",
- border: lead360.lead.is_customer ? "1px solid #bbf7d0" : "1px solid #c7d2fe",
+ background: lead360.lead.is_customer ? "#dcfce7" : "var(--ip-primary-soft)",
+ color: lead360.lead.is_customer ? "#166534" : "var(--ip-primary)",
+ border: lead360.lead.is_customer ? "1px solid #bbf7d0" : "1px solid var(--ip-line-strong)",
  }}
  >
  {lead360.lead.entity_type}
@@ -574,12 +614,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  onClick={onClose}
  style={{
  padding: "3px 8px",
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 6,
  fontSize: 11,
  fontWeight: 700,
- color: "#475569",
- border: "1px solid #cbd5e1",
+ color: "var(--ip-muted)",
+ border: "1px solid var(--ip-line-strong)",
  cursor: "pointer",
  }}
  >
@@ -594,12 +634,28 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  display: "flex",
  alignItems: "center",
  padding: "16px 20px",
- borderBottom: "1px solid #e2e8f0",
+ borderBottom: "1px solid var(--ip-line)",
  gap: 14,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  }}
  >
-          
+          <div
+ title="See further. Move smarter."
+ style={{
+ width: 36,
+ height: 36,
+ borderRadius: 10,
+ background: "var(--ip-accent-soft)",
+ color: "var(--ip-accent)",
+ border: "1px solid color-mix(in srgb, var(--ip-accent) 30%, transparent)",
+ display: "flex",
+ alignItems: "center",
+ justifyContent: "center",
+ flexShrink: 0,
+ }}
+ >
+            <UiIcon name="spark" size={17} />
+          </div>
           <input
  ref={inputRef}
  type="text"
@@ -616,7 +672,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  outline: "none",
  fontSize: 16,
  fontWeight: 500,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  background: "transparent",
  }}
           />
@@ -628,8 +684,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "7px 16px",
  borderRadius: 8,
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontSize: 12.5,
  fontWeight: 700,
@@ -644,7 +700,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
               <span
  style={{
  fontSize: 12,
- color: "#6366f1",
+ color: "var(--ip-primary)",
  fontWeight: 700,
  display: "inline-flex",
  alignItems: "center",
@@ -665,12 +721,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  alignItems: "center",
  gap: 8,
  padding: "8px 18px",
- background: "#faf8f5",
- borderBottom: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-line)",
  overflowX: "auto",
  }}
  >
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", whiteSpace: "nowrap" }}>
  Quick 360 Targets:
             </span>
  {QUICK_SUGGESTIONS.map((sug, idx) => (
@@ -684,22 +740,22 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "3px 10px",
  borderRadius: 999,
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 600,
- color: "#1e293b",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  whiteSpace: "nowrap",
  transition: "all 0.1s ease",
  }}
  onMouseEnter={(e) => {
- e.currentTarget.style.borderColor = "#6366f1";
- e.currentTarget.style.color = "#4f46e5";
+ e.currentTarget.style.borderColor = "var(--ip-primary)";
+ e.currentTarget.style.color = "var(--ip-primary)";
  }}
  onMouseLeave={(e) => {
- e.currentTarget.style.borderColor = "#cbd5e1";
- e.currentTarget.style.color = "#1e293b";
+ e.currentTarget.style.borderColor = "var(--ip-line-strong)";
+ e.currentTarget.style.color = "var(--ip-ink)";
  }}
  >
  {sug.label}
@@ -715,7 +771,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
           <div style={{ overflowY: "auto", padding: 20, maxHeight: "65vh" }}>
  {!aiResult && !aiLoading && (
               <div>
-                <p style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 10px 0" }}>
+                <p style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 10px 0" }}>
  Suggested RevOps Queries
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -735,10 +791,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  textAlign: "left",
  padding: "10px 14px",
  borderRadius: 8,
- background: "#faf8f5",
- border: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ border: "1px solid var(--ip-line)",
  fontSize: 13,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  }}
  >
@@ -750,36 +806,36 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  )}
 
  {aiLoading && (
-              <div style={{ padding: "40px 20px", textAlign: "center", color: "#64748b" }}>
+              <div style={{ padding: "40px 20px", textAlign: "center", color: "var(--ip-muted)" }}>
                 <div style={{ fontSize: 32, marginBottom: 12 }}><UiIcon name="bolt" size={16} /></div>
-                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: 16 }}>
+                <div style={{ fontWeight: 700, color: "var(--ip-ink)", fontSize: 16 }}>
  Synthesizing InsightPilots Revenue Intelligence...
                 </div>
-                <p style={{ fontSize: 13, marginTop: 4, color: "#475569" }}>
+                <p style={{ fontSize: 13, marginTop: 4, color: "var(--ip-muted)" }}>
  Auditing CRM stages, buyer telemetry, MEDDIC meeting transcripts, and verified citations.
                 </p>
               </div>
  )}
 
  {aiResult && !aiLoading && (
-              <div style={{ background: "#faf8f5", border: "1px solid #eae6df", borderRadius: 12, padding: 20 }}>
+              <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 10 }}>
-                  <h3 style={{ fontSize: 17, fontWeight: 700, color: "#0f172a", margin: 0 }}>
+                  <h3 style={{ fontSize: 17, fontWeight: 700, color: "var(--ip-ink)", margin: 0 }}>
  {aiResult.title}
                   </h3>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#e0e7ff", color: "#3730a3", textTransform: "uppercase" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", textTransform: "uppercase" }}>
  {aiResult.query_type}
                   </span>
                 </div>
-                <p style={{ fontSize: 13.5, color: "#334155", lineHeight: 1.5, margin: "0 0 16px 0" }}>
+                <p style={{ fontSize: 13.5, color: "var(--ip-ink)", lineHeight: 1.5, margin: "0 0 16px 0" }}>
  {aiResult.summary}
                 </p>
  {aiResult.recommendations && aiResult.recommendations.length > 0 && (
                   <div style={{ marginBottom: 16 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
  Autonomous Action Recommendations
                     </span>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#334155", lineHeight: 1.6 }}>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--ip-ink)", lineHeight: 1.6 }}>
  {aiResult.recommendations.map((rec, idx) => (
                         <li key={idx}>{rec}</li>
  ))}
@@ -787,7 +843,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                   </div>
  )}
  {aiResult.action_link && (
-                  <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10, borderTop: "1px solid #eae6df" }}>
+                  <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10, borderTop: "1px solid var(--ip-line)" }}>
                     <button
  type="button"
  onClick={() => {
@@ -796,8 +852,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  }}
  style={{
  padding: "8px 16px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  borderRadius: 6,
  border: "none",
  fontSize: 12.5,
@@ -821,8 +877,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             <div
  style={{
  padding: "16px 22px",
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%)",
- color: "#ffffff",
+ background: "linear-gradient(135deg, var(--ip-ink) 0%, #1e1b4b 60%, var(--ip-ink) 100%)",
+ color: "var(--ip-on-primary)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
@@ -833,7 +889,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
                   <span style={{ fontSize: 22 }}><UiIcon name="companies" size={16} /></span>
-                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "#ffffff", margin: 0, letterSpacing: "-0.02em" }}>
+                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--ip-on-primary)", margin: 0, letterSpacing: "-0.02em" }}>
  {lead360.lead.company_name}
                   </h2>
                   <span
@@ -842,44 +898,44 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontWeight: 700,
  padding: "2px 8px",
  borderRadius: 999,
- background: lead360.lead.is_customer ? "rgba(16, 185, 129, 0.2)" : "rgba(99, 102, 241, 0.2)",
+ background: lead360.lead.is_customer ? "rgba(16, 185, 129, 0.2)" : "color-mix(in srgb, var(--ip-primary) 20%, transparent)",
  color: lead360.lead.is_customer ? "#34d399" : "#a5b4fc",
- border: lead360.lead.is_customer ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid rgba(99, 102, 241, 0.4)",
+ border: lead360.lead.is_customer ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid color-mix(in srgb, var(--ip-primary) 40%, transparent)",
  textTransform: "uppercase",
  }}
  >
  {lead360.lead.entity_type}
                   </span>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "rgba(255, 255, 255, 0.1)", color: "#f8fafc" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "rgba(255, 255, 255, 0.1)", color: "var(--ip-paper)" }}>
  Score: {lead360.lead.score}
                   </span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12.5, color: "#cbd5e1", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12.5, color: "var(--ip-line-strong)", flexWrap: "wrap" }}>
                   <span> {lead360.lead.location}</span>
                   <span>•</span>
                   <span> {lead360.lead.industry}</span>
  {lead360.commercials.cin && (
                     <>
                       <span>•</span>
-                      <span> CIN: <strong style={{ color: "#ffffff" }}>{lead360.commercials.cin}</strong></span>
+                      <span> CIN: <strong style={{ color: "var(--ip-on-primary)" }}>{lead360.commercials.cin}</strong></span>
                     </>
  )}
  {lead360.commercials.gstin && (
                     <>
                       <span>•</span>
-                      <span> GSTIN: <strong style={{ color: "#ffffff" }}>{lead360.commercials.gstin}</strong></span>
+                      <span> GSTIN: <strong style={{ color: "var(--ip-on-primary)" }}>{lead360.commercials.gstin}</strong></span>
                     </>
  )}
  {lead360.commercials.fleet_size && (
                     <>
                       <span>•</span>
-                      <span> Fleet: <strong style={{ color: "#ffffff" }}>{lead360.commercials.fleet_size.toLocaleString()}+ Trucks</strong></span>
+                      <span> Fleet: <strong style={{ color: "var(--ip-on-primary)" }}>{lead360.commercials.fleet_size.toLocaleString()}+ Trucks</strong></span>
                     </>
  )}
  {lead360.commercials.erp && (
                     <>
                       <span>•</span>
-                      <span> ERP: <strong style={{ color: "#ffffff" }}>{lead360.commercials.erp}</strong></span>
+                      <span> ERP: <strong style={{ color: "var(--ip-on-primary)" }}>{lead360.commercials.erp}</strong></span>
                     </>
  )}
                 </div>
@@ -900,12 +956,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  gap: 8,
  }}
  >
-                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#4f46e5", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
+                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "var(--ip-primary)", color: "var(--ip-on-primary)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
  {c.name.split(" ").map((n) => n[0]).join("")}
                     </div>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: "#ffffff" }}>{c.name}</div>
-                      <div style={{ fontSize: 10.5, color: "#94a3b8" }}>{c.title}</div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-on-primary)" }}>{c.name}</div>
+                      <div style={{ fontSize: 10.5, color: "var(--ip-faint)" }}>{c.title}</div>
                     </div>
                   </div>
  ))}
@@ -919,8 +975,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  alignItems: "center",
  justifyContent: "space-between",
  padding: "8px 20px",
- background: "#faf8f5",
- borderBottom: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-line)",
  }}
  >
               <div style={{ display: "flex", gap: 8 }}>
@@ -942,8 +998,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontSize: 12.5,
  fontWeight: 700,
  cursor: "pointer",
- background: lead360Tab === t.id ? "#0f172a" : "transparent",
- color: lead360Tab === t.id ? "#ffffff" : "#475569",
+ background: lead360Tab === t.id ? "var(--ip-ink)" : "transparent",
+ color: lead360Tab === t.id ? "var(--ip-surface)" : "var(--ip-muted)",
  transition: "all 0.15s ease",
  }}
  >
@@ -953,7 +1009,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontSize: 10.5,
  opacity: 0.85,
  marginLeft: 4,
- background: lead360Tab === t.id ? "rgba(255, 255, 255, 0.2)" : "#e2e8f0",
+ background: lead360Tab === t.id ? "rgba(255, 255, 255, 0.2)" : "var(--ip-line)",
  padding: "1px 6px",
  borderRadius: 999,
  }}
@@ -970,7 +1026,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  background: "transparent",
  border: "none",
- color: "#64748b",
+ color: "var(--ip-muted)",
  fontSize: 12,
  fontWeight: 600,
  cursor: "pointer",
@@ -984,14 +1040,14 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             </div>
 
  {/* Sub-Tab Contents */}
-            <div style={{ flex: 1, overflowY: "auto", padding: 22, background: "#ffffff" }}>
+            <div style={{ flex: 1, overflowY: "auto", padding: 22, background: "var(--ip-surface)" }}>
  {/* TAB 1: JOURNEY TIMELINE */}
  {lead360Tab === "journey" && (
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 14px 0" }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 14px 0" }}>
  End-to-End Customer Journey &amp; Milestones
                   </h3>
-                  <div style={{ position: "relative", paddingLeft: 24, borderLeft: "2px solid #e2e8f0", display: "flex", flexDirection: "column", gap: 18 }}>
+                  <div style={{ position: "relative", paddingLeft: 24, borderLeft: "2px solid var(--ip-line)", display: "flex", flexDirection: "column", gap: 18 }}>
  {lead360.timeline.map((event, idx) => (
                       <div key={event.id || idx} style={{ position: "relative" }}>
                         <div
@@ -1002,21 +1058,21 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  width: 14,
  height: 14,
  borderRadius: "50%",
- background: idx === 0 ? "#10b981" : "#4f46e5",
- border: "3px solid #ffffff",
- boxShadow: "0 0 0 2px #cbd5e1",
+ background: idx === 0 ? "#10b981" : "var(--ip-primary)",
+ border: "3px solid var(--ip-surface)",
+ boxShadow: "0 0 0 2px var(--ip-line-strong)",
  }}
                         />
-                        <div style={{ background: "#faf8f5", border: "1px solid #eae6df", borderRadius: 10, padding: 14 }}>
+                        <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 14 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                            <strong style={{ fontSize: 14, color: "#0f172a", fontWeight: 700 }}>
+                            <strong style={{ fontSize: 14, color: "var(--ip-ink)", fontWeight: 700 }}>
  {event.subject}
                             </strong>
-                            <span style={{ fontSize: 11.5, color: "#64748b" }}>
+                            <span style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  {event.occurred_at ? new Date(event.occurred_at).toLocaleString() : "Recent"}
                             </span>
                           </div>
-                          <p style={{ fontSize: 13, color: "#475569", margin: 0, lineHeight: 1.5 }}>
+                          <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0, lineHeight: 1.5 }}>
  {event.body}
                           </p>
                         </div>
@@ -1030,7 +1086,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  {lead360Tab === "messages" && (
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: 0 }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: 0 }}>
  WhatsApp Direct Thread • {lead360.contacts[0]?.name} ({lead360.contacts[0]?.phone || "+91 99801 77889"})
                     </h3>
                     <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "#dcfce7", color: "#166534" }}>
@@ -1038,7 +1094,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                     </span>
                   </div>
 
-                  <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+                  <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 16, maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
  {lead360.messages.map((m, i) => {
  const isInbound = m.direction === "inbound";
  return (
@@ -1047,12 +1103,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  alignSelf: isInbound ? "flex-start" : "flex-end",
  maxWidth: "80%",
- background: isInbound ? "#ffffff" : "#4f46e5",
- color: isInbound ? "#0f172a" : "#ffffff",
+ background: isInbound ? "var(--ip-surface)" : "var(--ip-primary)",
+ color: isInbound ? "var(--ip-ink)" : "var(--ip-on-primary)",
  padding: "10px 14px",
  borderRadius: 10,
  boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
- border: isInbound ? "1px solid #e2e8f0" : "none",
+ border: isInbound ? "1px solid var(--ip-line)" : "none",
  }}
  >
                           <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85, marginBottom: 4 }}>
@@ -1078,10 +1134,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  flex: 1,
  padding: "10px 14px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13.5,
  outline: "none",
- color: "#0f172a",
+ color: "var(--ip-ink)",
  }}
                     />
                     <button
@@ -1091,7 +1147,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  padding: "10px 20px",
  borderRadius: 8,
  background: "#059669",
- color: "#ffffff",
+ color: "var(--ip-on-primary)",
  border: "none",
  fontWeight: 700,
  fontSize: 13,
@@ -1107,17 +1163,17 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  {/* TAB 3: MEETINGS & MEDDIC */}
  {lead360Tab === "meetings" && (
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 14px 0" }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 14px 0" }}>
  Executive Meetings &amp; AI MEDDIC Intelligence
                   </h3>
  {lead360.meetings.map((m) => (
-                    <div key={m.id} style={{ background: "#faf8f5", border: "1px solid #eae6df", borderRadius: 12, padding: 18, marginBottom: 16 }}>
+                    <div key={m.id} style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 18, marginBottom: 16 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, flexWrap: "wrap", gap: 10 }}>
                         <div>
-                          <h4 style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", margin: "0 0 4px 0" }}>
+                          <h4 style={{ fontSize: 15, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 4px 0" }}>
  {m.title}
                           </h4>
-                          <span style={{ fontSize: 12, color: "#64748b" }}>
+                          <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  {m.scheduled_start ? new Date(m.scheduled_start).toLocaleString() : "Completed"} • Status: <strong style={{ color: "#166534" }}>{m.status.toUpperCase()}</strong>
                           </span>
                         </div>
@@ -1129,8 +1185,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "6px 12px",
  borderRadius: 6,
- background: "#e0e7ff",
- color: "#3730a3",
+ background: "var(--ip-primary-soft)",
+ color: "var(--ip-primary)",
  fontSize: 12,
  fontWeight: 700,
  textDecoration: "none",
@@ -1141,20 +1197,20 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  )}
                       </div>
 
-                      <p style={{ fontSize: 13, color: "#334155", margin: "0 0 14px 0", lineHeight: 1.5 }}>
+                      <p style={{ fontSize: 13, color: "var(--ip-ink)", margin: "0 0 14px 0", lineHeight: 1.5 }}>
  {m.summary || m.description}
                       </p>
 
  {/* MEDDIC Analysis Matrix */}
  {m.structured_analysis?.meddic && (
-                        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 14 }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: "#4f46e5", textTransform: "uppercase", display: "block", marginBottom: 8 }}>
+                        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 14 }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-primary)", textTransform: "uppercase", display: "block", marginBottom: 8 }}>
  Auto-Extracted MEDDIC Matrix (Zero Rep Entry)
                           </span>
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}>
  {Object.entries(m.structured_analysis.meddic).map(([k, v]) => (
-                              <div key={k} style={{ fontSize: 12, color: "#0f172a", background: "#f8fafc", padding: "8px 10px", borderRadius: 6 }}>
-                                <strong style={{ color: "#475569", textTransform: "uppercase", fontSize: 10.5, display: "block" }}>
+                              <div key={k} style={{ fontSize: 12, color: "var(--ip-ink)", background: "var(--ip-paper)", padding: "8px 10px", borderRadius: 6 }}>
+                                <strong style={{ color: "var(--ip-muted)", textTransform: "uppercase", fontSize: 10.5, display: "block" }}>
  {k.replace(/_/g, " ")}:
                                 </strong>
                                 <span style={{ fontWeight: 600 }}>{v}</span>
@@ -1171,7 +1227,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  {/* TAB 4: SCHEDULED FOLLOW-UPS */}
  {lead360Tab === "followups" && (
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 14px 0" }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 14px 0" }}>
  Actionable Follow-up Cadence &amp; Next Actions
                   </h3>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1186,8 +1242,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  justifyContent: "space-between",
  padding: "12px 16px",
  borderRadius: 10,
- background: isDone ? "#f8fafc" : "#ffffff",
- border: isDone ? "1px solid #e2e8f0" : "1px solid #cbd5e1",
+ background: isDone ? "var(--ip-paper)" : "var(--ip-surface)",
+ border: isDone ? "1px solid var(--ip-line)" : "1px solid var(--ip-line-strong)",
  boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
  opacity: isDone ? 0.65 : 1,
  }}
@@ -1200,10 +1256,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{ width: 18, height: 18, cursor: "pointer", accentColor: "#059669" }}
                             />
                             <div>
-                              <div style={{ fontSize: 13.5, fontWeight: 700, color: isDone ? "#64748b" : "#0f172a", textDecoration: isDone ? "line-through" : "none" }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 700, color: isDone ? "var(--ip-muted)" : "var(--ip-ink)", textDecoration: isDone ? "line-through" : "none" }}>
  {task.title}
                               </div>
-                              <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>
+                              <div style={{ fontSize: 11.5, color: "var(--ip-muted)", marginTop: 2 }}>
  {task.contact_name ? ` Stakeholder: ${task.contact_name} • ` : ""}
  Due: {task.due_at ? new Date(task.due_at).toLocaleDateString() : "Today"} • Priority: <strong style={{ color: task.priority === "high" ? "#dc2626" : "#2563eb", textTransform: "uppercase" }}>{task.priority}</strong>
                               </div>
@@ -1217,9 +1273,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "6px 12px",
  borderRadius: 6,
- background: isDone ? "#f1f5f9" : "#eef2ff",
- color: isDone ? "#475569" : "#4338ca",
- border: "1px solid #cbd5e1",
+ background: isDone ? "var(--ip-surface-2)" : "var(--ip-primary-soft)",
+ color: isDone ? "var(--ip-muted)" : "var(--ip-primary)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 700,
  cursor: "pointer",
@@ -1238,42 +1294,42 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  {/* TAB 5: COMMERCIALS & DEAL ROOM */}
  {lead360Tab === "commercials" && (
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: "0 0 14px 0" }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", margin: "0 0 14px 0" }}>
  Commercial Pricing, Digital Sales Room &amp; Legal Signatures
                   </h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-                    <div style={{ background: "#faf8f5", border: "1px solid #eae6df", borderRadius: 10, padding: 16 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block", marginBottom: 4 }}>
+                    <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", display: "block", marginBottom: 4 }}>
  Annual Contract Value (ARR)
                       </span>
-                      <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a" }}>
+                      <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)" }}>
  {lead360.commercials.arr}
                       </div>
-                      <p style={{ fontSize: 12, color: "#475569", margin: "4px 0 0 0" }}>
+                      <p style={{ fontSize: 12, color: "var(--ip-muted)", margin: "4px 0 0 0" }}>
  Active 5,500 Pan-India fleet vehicle telematics subscription.
                       </p>
                     </div>
 
-                    <div style={{ background: "#faf8f5", border: "1px solid #eae6df", borderRadius: 10, padding: 16 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", display: "block", marginBottom: 4 }}>
+                    <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", display: "block", marginBottom: 4 }}>
  Statutory IT Act Section 10A e-Sign
                       </span>
                       <div style={{ fontSize: 14, fontWeight: 700, color: "#166534", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                         
                         <span>{lead360.commercials.aadhaar_esign_status}</span>
                       </div>
-                      <p style={{ fontSize: 12, color: "#475569", margin: "6px 0 0 0" }}>
+                      <p style={{ fontSize: 12, color: "var(--ip-muted)", margin: "6px 0 0 0" }}>
  Countersigned by Tharun J S and MD Anand Sankeshwar.
                       </p>
                     </div>
                   </div>
 
-                  <div style={{ marginTop: 16, padding: 16, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                  <div style={{ marginTop: 16, padding: 16, background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                     <div>
-                      <strong style={{ fontSize: 14, color: "#0f172a", display: "block" }}>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)", display: "block" }}>
  Interactive Digital Sales Room #Q-VRL-2026-01
                       </strong>
-                      <span style={{ fontSize: 12, color: "#64748b" }}>
+                      <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  Mutual Action Plan (MAP), buyer dwell telemetry &amp; live SAP connector status.
                       </span>
                     </div>
@@ -1285,8 +1341,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  }}
  style={{
  padding: "8px 16px",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  borderRadius: 6,
  border: "none",
  fontSize: 12.5,
@@ -1305,8 +1361,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             <div
  style={{
  padding: "12px 22px",
- background: "#faf8f5",
- borderTop: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ borderTop: "1px solid var(--ip-line)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
@@ -1326,7 +1382,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  padding: "7px 14px",
  borderRadius: 6,
  background: "#059669",
- color: "#ffffff",
+ color: "var(--ip-on-primary)",
  fontSize: 12.5,
  fontWeight: 700,
  textDecoration: "none",
@@ -1343,9 +1399,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  gap: 6,
  padding: "7px 14px",
  borderRadius: 6,
- background: "#ffffff",
- color: "#1e293b",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12.5,
  fontWeight: 700,
  textDecoration: "none",
@@ -1362,9 +1418,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  gap: 6,
  padding: "7px 14px",
  borderRadius: 6,
- background: "#ffffff",
- color: "#1e293b",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12.5,
  fontWeight: 700,
  textDecoration: "none",
@@ -1383,8 +1439,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  }}
  style={{
  padding: "8px 18px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  borderRadius: 6,
  border: "none",
  fontSize: 12.5,
@@ -1407,15 +1463,15 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  margin: "12px 16px 8px 16px",
  padding: "12px 16px",
- background: "linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)",
- border: "1px solid #c7d2fe",
+ background: "linear-gradient(135deg, var(--ip-paper) 0%, var(--ip-primary-soft) 100%)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 10,
- boxShadow: "0 1px 3px rgba(99, 102, 241, 0.08)",
+ boxShadow: "0 1px 3px color-mix(in srgb, var(--ip-primary) 8%, transparent)",
  }}
  >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: "#3730a3", display: "flex", alignItems: "center", gap: 5 }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: "var(--ip-primary)", display: "flex", alignItems: "center", gap: 5 }}>
  AI Search Intelligence
                     </span>
                     <span
@@ -1424,8 +1480,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontWeight: 700,
  padding: "2px 7px",
  borderRadius: 999,
- background: "#e0e7ff",
- color: "#4338ca",
+ background: "var(--ip-primary-soft)",
+ color: "var(--ip-primary)",
  textTransform: "uppercase",
  }}
  >
@@ -1435,16 +1491,16 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  fontSize: 11,
  fontWeight: 600,
- color: "#475569",
+ color: "var(--ip-muted)",
  }}
  >
- Intent: <strong style={{ color: "#1e293b" }}>{aiSearch.intent.replace(/_/g, " ")}</strong>
+ Intent: <strong style={{ color: "var(--ip-ink)" }}>{aiSearch.intent.replace(/_/g, " ")}</strong>
                     </span>
                   </div>
-                  <span style={{ fontSize: 11, color: "#6366f1", fontWeight: 700 }}>Lightweight Semantic Engine</span>
+                  <span style={{ fontSize: 11, color: "var(--ip-primary)", fontWeight: 700 }}>Lightweight Semantic Engine</span>
                 </div>
 
-                <p style={{ margin: "0 0 8px 0", fontSize: 12.5, color: "#1e293b", lineHeight: 1.45, fontWeight: 500 }}>
+                <p style={{ margin: "0 0 8px 0", fontSize: 12.5, color: "var(--ip-ink)", lineHeight: 1.45, fontWeight: 500 }}>
  {aiSearch.summary}
                 </p>
 
@@ -1476,7 +1532,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                     </span>
  )}
  {aiSearch.extracted_filters.min_amount && (
-                    <span style={{ fontSize: 11, fontWeight: 700, background: "#f1f5f9", color: "#334155", padding: "2px 8px", borderRadius: 6, border: "1px solid #cbd5e1" }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-surface-2)", color: "var(--ip-ink)", padding: "2px 8px", borderRadius: 6, border: "1px solid var(--ip-line-strong)" }}>
  ≥ ₹{aiSearch.extracted_filters.min_amount.toLocaleString()}
                     </span>
  )}
@@ -1484,8 +1540,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
  {/* 1-Click Quick Action Recommendation Pills */}
  {aiSearch.suggested_actions && aiSearch.suggested_actions.length > 0 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", paddingTop: 6, borderTop: "1px dashed #c7d2fe" }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: "#6366f1", textTransform: "uppercase" }}>Recommended:</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", paddingTop: 6, borderTop: "1px dashed var(--ip-line-strong)" }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ip-primary)", textTransform: "uppercase" }}>Recommended:</span>
  {aiSearch.suggested_actions.map((act, i) => (
                       <button
  key={i}
@@ -1500,9 +1556,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontWeight: 700,
  padding: "3px 9px",
  borderRadius: 6,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  border: "1px solid #a5b4fc",
- color: "#3730a3",
+ color: "var(--ip-primary)",
  cursor: "pointer",
  display: "inline-flex",
  alignItems: "center",
@@ -1511,12 +1567,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  transition: "all 0.15s ease",
  }}
  onMouseEnter={(e) => {
- e.currentTarget.style.background = "#4f46e5";
- e.currentTarget.style.color = "#ffffff";
+ e.currentTarget.style.background = "var(--ip-primary)";
+ e.currentTarget.style.color = "var(--ip-surface)";
  }}
  onMouseLeave={(e) => {
- e.currentTarget.style.background = "#ffffff";
- e.currentTarget.style.color = "#3730a3";
+ e.currentTarget.style.background = "var(--ip-surface)";
+ e.currentTarget.style.color = "var(--ip-primary)";
  }}
  >
                         <span>{act.icon}</span>
@@ -1539,12 +1595,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  alignItems: "center",
  gap: 6,
  padding: "6px 18px",
- background: "#faf8f5",
- borderBottom: "1px solid #eae6df",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-line)",
  overflowX: "auto",
  }}
  >
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", whiteSpace: "nowrap", marginRight: 4 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", whiteSpace: "nowrap", marginRight: 4 }}>
  Filter Dimension:
                 </span>
  {[
@@ -1569,9 +1625,9 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "3px 10px",
  borderRadius: 999,
- background: selectedCategory === cat.id ? "#0f172a" : "#ffffff",
- border: selectedCategory === cat.id ? "1px solid #0f172a" : "1px solid #cbd5e1",
- color: selectedCategory === cat.id ? "#ffffff" : "#334155",
+ background: selectedCategory === cat.id ? "var(--ip-ink)" : "var(--ip-surface)",
+ border: selectedCategory === cat.id ? "1px solid var(--ip-ink)" : "1px solid var(--ip-line-strong)",
+ color: selectedCategory === cat.id ? "var(--ip-surface)" : "var(--ip-ink)",
  fontSize: 11.5,
  fontWeight: 700,
  cursor: "pointer",
@@ -1589,8 +1645,8 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  fontSize: 10,
  padding: "1px 5px",
  borderRadius: 999,
- background: selectedCategory === cat.id ? "rgba(255,255,255,0.25)" : "#f1f5f9",
- color: selectedCategory === cat.id ? "#ffffff" : "#475569",
+ background: selectedCategory === cat.id ? "rgba(255,255,255,0.25)" : "var(--ip-surface-2)",
+ color: selectedCategory === cat.id ? "var(--ip-surface)" : "var(--ip-muted)",
  }}
  >
  {cat.count}
@@ -1603,13 +1659,13 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             <div
  style={{
  padding: "8px 18px",
- background: "#f8fafc",
- borderBottom: "1px solid #f1f5f9",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-surface-2)",
  fontSize: 11,
  fontWeight: 700,
  textTransform: "uppercase",
  letterSpacing: "0.05em",
- color: "#64748b",
+ color: "var(--ip-muted)",
  display: "flex",
  justifyContent: "space-between",
  }}
@@ -1634,15 +1690,15 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  padding: "36px 16px",
  textAlign: "center",
- color: "#64748b",
+ color: "var(--ip-muted)",
  }}
  >
-                  <div style={{ fontSize: 32, marginBottom: 8 }}><UiIcon name="search" size={16} /></div>
-                  <div style={{ fontWeight: 700, color: "#0f172a", fontSize: 14 }}>
- No matching results found for &ldquo;{query}&rdquo;
+                  <ExplorerGeometry className="palette-empty-geo" />
+                  <div style={{ fontWeight: 700, color: "var(--ip-ink)", fontSize: 14, marginTop: 10 }}>
+ Nothing on the horizon for &ldquo;{query}&rdquo;
                   </div>
-                  <p style={{ fontSize: 13, marginTop: 4, color: "#475569" }}>
- Try searching by contact name (e.g. Tharun J S), company (VRL Logistics), domain, or deal.
+                  <p style={{ fontSize: 13, marginTop: 4, color: "var(--ip-muted)" }}>
+ Try a company, contact, deal — or a module like &ldquo;inbox&rdquo;, &ldquo;billing&rdquo; or &ldquo;signals&rdquo;.
                   </p>
                 </div>
  )}
@@ -1651,7 +1707,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  const isSelected = idx === selectedIndex;
  const badgeMeta =
  item.type === "quick_action"
- ? { label: item.badge, bg: "#f1f5f9", text: "#334155", icon: item.icon }
+ ? { label: item.badge, bg: "var(--ip-surface-2)", text: "var(--ip-ink)", icon: item.icon }
  : getTypeBadge(item.type);
 
  return (
@@ -1668,9 +1724,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  padding: "10px 14px",
  borderRadius: 8,
  cursor: "pointer",
- background: isSelected ? "rgba(99, 102, 241, 0.08)" : "transparent",
- border: isSelected ? "1px solid rgba(99, 102, 241, 0.25)" : "1px solid transparent",
- transition: "background 0.1s ease",
+ background: isSelected ? "color-mix(in srgb, var(--ip-primary) 8%, transparent)" : "transparent",
+ border: isSelected ? "1px solid color-mix(in srgb, var(--ip-primary) 25%, transparent)" : "1px solid transparent",
+ boxShadow: isSelected ? "inset 3px 0 0 var(--ip-accent)" : "none",
+ transition: "background 0.12s ease, box-shadow 0.12s ease",
  }}
  >
                     <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
@@ -1684,11 +1741,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  display: "flex",
  alignItems: "center",
  justifyContent: "center",
- fontSize: 15,
  flexShrink: 0,
  }}
  >
- {badgeMeta.icon}
+ <UiIcon name={badgeMeta.icon} size={16} />
                       </div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1696,7 +1752,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  style={{
  fontWeight: 700,
  fontSize: 14,
- color: isSelected ? "#4338ca" : "#0f172a",
+ color: isSelected ? "var(--ip-primary)" : "var(--ip-ink)",
  overflow: "hidden",
  textOverflow: "ellipsis",
  whiteSpace: "nowrap",
@@ -1721,7 +1777,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                         <div
  style={{
  fontSize: 12,
- color: "#475569",
+ color: "var(--ip-muted)",
  overflow: "hidden",
  textOverflow: "ellipsis",
  whiteSpace: "nowrap",
@@ -1739,7 +1795,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
  alignItems: "center",
  gap: 6,
  fontSize: 12,
- color: isSelected ? "#4338ca" : "#94a3b8",
+ color: isSelected ? "var(--ip-primary)" : "var(--ip-faint)",
  flexShrink: 0,
  fontWeight: 600,
  }}
@@ -1757,29 +1813,29 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
         <div
  style={{
  padding: "9px 18px",
- background: "#faf8f5",
- borderTop: "1px solid #e2e8f0",
+ background: "var(--ip-paper)",
+ borderTop: "1px solid var(--ip-line)",
  display: "flex",
  alignItems: "center",
  justifyContent: "space-between",
  fontSize: 12,
- color: "#64748b",
+ color: "var(--ip-muted)",
  }}
  >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span>
-              <kbd style={{ background: "#ffffff", padding: "1px 5px", borderRadius: 4, border: "1px solid #cbd5e1", color: "#0f172a", fontWeight: 700 }}>
+              <kbd style={{ background: "var(--ip-surface)", padding: "1px 5px", borderRadius: 4, border: "1px solid var(--ip-line-strong)", color: "var(--ip-ink)", fontWeight: 700 }}>
  Ctrl
               </kbd>{" "}
  +{" "}
-              <kbd style={{ background: "#ffffff", padding: "1px 5px", borderRadius: 4, border: "1px solid #cbd5e1", color: "#0f172a", fontWeight: 700 }}>
+              <kbd style={{ background: "var(--ip-surface)", padding: "1px 5px", borderRadius: 4, border: "1px solid var(--ip-line-strong)", color: "var(--ip-ink)", fontWeight: 700 }}>
  K
               </kbd>{" "}
  to open anywhere
             </span>
           </div>
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#334155" }}>
- Autonomous multi-tenant InsightPilots
+          <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-accent)", fontStyle: "italic", fontFamily: "var(--ip-editorial)" }}>
+ InsightPilots · See further. Move smarter.
           </span>
         </div>
       </div>

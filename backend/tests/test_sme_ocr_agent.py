@@ -90,11 +90,20 @@ def create_test_invoice_image(
     outstanding_amount: str = "Rs. 45000.00",
 ) -> bytes:
     """Renders a clean synthetic invoice image using LiberationSans TrueType font for reliable Tesseract testing."""
-    font_path = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
-    if os.path.exists(font_path):
-        font = ImageFont.truetype(font_path, 28)
-    else:
-        font = ImageFont.load_default()
+    font = None
+    for font_path in (
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/calibri.ttf",
+    ):
+        if os.path.exists(font_path):
+            font = ImageFont.truetype(font_path, 28)
+            break
+    if font is None:
+        try:
+            font = ImageFont.load_default(28)
+        except TypeError:
+            font = ImageFont.load_default()
 
     img = Image.new("RGB", (900, 500), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)

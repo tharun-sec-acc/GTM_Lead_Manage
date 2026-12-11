@@ -181,6 +181,15 @@ class Settings(BaseSettings):
     celery_worker_concurrency: int = 4
     celery_max_tasks_per_child: int = 1000
 
+    # OpenTelemetry observability — traces, metrics and logs exported over OTLP/HTTP.
+    # Disabled by default; enable with OTEL_ENABLED=true or by setting
+    # OTEL_EXPORTER_OTLP_ENDPOINT. Standard OTEL_SDK_DISABLED=true always wins.
+    otel_enabled: bool = False
+    otel_exporter_otlp_endpoint: str = "http://localhost:4318"
+    otel_service_name: str = "insightpilots-api"
+    otel_metrics_enabled: bool = True
+    otel_logs_enabled: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     def __init__(self, **values):

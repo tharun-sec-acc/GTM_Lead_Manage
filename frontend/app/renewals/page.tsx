@@ -144,23 +144,23 @@ export default function RenewalsPage() {
 
  {/* KPI Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 24 }}>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Total ARR Up for Renewal</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>₹{(totalARR / 100).toLocaleString()}</div>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Total ARR Up for Renewal</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>₹{(totalARR / 100).toLocaleString()}</div>
           <span style={{ fontSize: 12, color: "#059669", fontWeight: 600 }}>Active customer contracts</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Identified Expansion Potential</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>₹{(totalExpansion / 100).toLocaleString()}</div>
-          <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 600 }}>Upsell &amp; plant additions</span>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Identified Expansion Potential</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-primary)", marginTop: 4 }}>₹{(totalExpansion / 100).toLocaleString()}</div>
+          <span style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 600 }}>Upsell &amp; plant additions</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Average Health Score</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>86.3/100</div>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Average Health Score</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>86.3/100</div>
           <span style={{ fontSize: 12, color: "#059669" }}>Low churn probability</span>
         </div>
-        <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
-          <small style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.06em" }}>Critical 30-Day Window</small>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: "16px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+          <small style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Critical 30-Day Window</small>
           <div style={{ fontSize: 24, fontWeight: 800, color: "#e11d48", marginTop: 4 }}>
  {contracts.filter((c) => c.renewal_stage === "30_days").length}
           </div>
@@ -169,7 +169,7 @@ export default function RenewalsPage() {
       </div>
 
  {/* Filter Tabs */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 20, borderBottom: "1px solid #eae6df", paddingBottom: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, borderBottom: "1px solid var(--ip-line)", paddingBottom: 10, flexWrap: "wrap" }}>
  {[
  { id: "all", label: "All Renewal Contracts" },
  { id: "90_days", label: "90 Days Out" },
@@ -199,10 +199,10 @@ export default function RenewalsPage() {
       </div>
 
  {/* Contracts Table */}
-      <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+      <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13.5 }}>
           <thead>
-            <tr style={{ background: "#faf8f5", borderBottom: "1px solid #eae6df", color: "#475569", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", color: "var(--ip-muted)", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
               <th style={{ padding: "14px 20px" }}>Customer &amp; Contract</th>
               <th style={{ padding: "14px 16px" }}>Annual Contract Value</th>
               <th style={{ padding: "14px 16px" }}>Renewal Countdown</th>
@@ -213,17 +213,17 @@ export default function RenewalsPage() {
           </thead>
           <tbody>
  {loading ? (
-              <tr><td colSpan={6} style={{ padding: 40, textAlign: "center", color: "#64748b" }}>Loading renewals...</td></tr>
+              <tr><td colSpan={6} style={{ padding: 40, textAlign: "center", color: "var(--ip-muted)" }}>Loading renewals...</td></tr>
  ) : filtered.length === 0 ? (
-              <tr><td colSpan={6} style={{ padding: 40, textAlign: "center", color: "#64748b" }}>No contracts in this renewal window.</td></tr>
+              <tr><td colSpan={6} style={{ padding: 40, textAlign: "center", color: "var(--ip-muted)" }}>No contracts in this renewal window.</td></tr>
  ) : (
  filtered.map((c) => (
                 <tr key={c.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                   <td style={{ padding: "16px 20px" }}>
-                    <strong style={{ display: "block", color: "#0f172a", fontSize: 14.5 }}>{c.company_name}</strong>
-                    <span style={{ fontSize: 12, color: "#64748b" }}>{c.contract_name}</span>
+                    <strong style={{ display: "block", color: "var(--ip-ink)", fontSize: 14.5 }}>{c.company_name}</strong>
+                    <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>{c.contract_name}</span>
                   </td>
-                  <td style={{ padding: "16px 16px", fontWeight: 700, color: "#0f172a" }}>
+                  <td style={{ padding: "16px 16px", fontWeight: 700, color: "var(--ip-ink)" }}>
  ₹{(c.annual_value_cents / 100).toLocaleString()}
                   </td>
                   <td style={{ padding: "16px 16px" }}>
@@ -248,16 +248,16 @@ export default function RenewalsPage() {
                       <span style={{ fontWeight: 800, color: c.health_score >= 80 ? "#059669" : "#d97706" }}>
  {c.health_score}/100
                       </span>
-                      <span style={{ fontSize: 11, color: "#64748b" }}>
+                      <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>
  {c.health_score >= 80 ? "Thriving" : "Attention"}
                       </span>
                     </div>
                   </td>
                   <td style={{ padding: "16px 16px" }}>
-                    <strong style={{ color: "#4f46e5", fontSize: 13 }}>
+                    <strong style={{ color: "var(--ip-primary)", fontSize: 13 }}>
  +₹{(c.expansion_potential_cents / 100).toLocaleString()}
                     </strong>
-                    <div style={{ fontSize: 11.5, color: "#64748b", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--ip-muted)", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {c.expansion_notes || "Multi-location expansion"}
                     </div>
                   </td>
@@ -269,9 +269,9 @@ export default function RenewalsPage() {
  style={{
  padding: "7px 14px",
  borderRadius: 7,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#0f172a",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  fontSize: 12.5,
  fontWeight: 650,
  cursor: "pointer",
@@ -293,29 +293,29 @@ export default function RenewalsPage() {
  {/* Modal: QBR Deck Outline */}
  {selectedQBR && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 20 }}>
-          <div style={{ background: "#ffffff", borderRadius: 16, width: "100%", maxWidth: 680, maxHeight: "90vh", overflowY: "auto", padding: 28, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}>
+          <div style={{ background: "var(--ip-surface)", borderRadius: 16, width: "100%", maxWidth: 680, maxHeight: "90vh", overflowY: "auto", padding: 28, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.25)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
               <div>
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: "#059669", textTransform: "uppercase" }}>Automated Executive QBR Generator</span>
-                <h2 style={{ margin: "4px 0", fontSize: 20, fontWeight: 800, color: "#0f172a" }}>{selectedQBR.qbr_title}</h2>
+                <h2 style={{ margin: "4px 0", fontSize: 20, fontWeight: 800, color: "var(--ip-ink)" }}>{selectedQBR.qbr_title}</h2>
               </div>
               <button
  type="button"
  onClick={() => setSelectedQBR(null)}
- style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "#64748b" }}
+ style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "var(--ip-muted)" }}
  >
  ✕
               </button>
             </div>
 
-            <div style={{ background: "#faf8f5", border: "1px solid #f1ede6", borderRadius: 10, padding: "14px 18px", marginBottom: 18 }}>
-              <strong style={{ fontSize: 13, color: "#0f172a", display: "block", marginBottom: 4 }}>Executive Summary</strong>
-              <p style={{ margin: 0, fontSize: 13.5, color: "#475569", lineHeight: 1.6 }}>{selectedQBR.executive_summary}</p>
+            <div style={{ background: "var(--ip-paper)", border: "1px solid #f1ede6", borderRadius: 10, padding: "14px 18px", marginBottom: 18 }}>
+              <strong style={{ fontSize: 13, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>Executive Summary</strong>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--ip-muted)", lineHeight: 1.6 }}>{selectedQBR.executive_summary}</p>
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <strong style={{ fontSize: 13.5, color: "#0f172a", display: "block", marginBottom: 8 }}>Delivered Value &amp; ROI Highlights</strong>
-              <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13.5, color: "#334155", lineHeight: 1.6 }}>
+              <strong style={{ fontSize: 13.5, color: "var(--ip-ink)", display: "block", marginBottom: 8 }}>Delivered Value &amp; ROI Highlights</strong>
+              <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13.5, color: "var(--ip-ink)", lineHeight: 1.6 }}>
  {selectedQBR.value_delivered_highlights.map((h, i) => (
                   <li key={i} style={{ marginBottom: 4 }}>{h}</li>
  ))}
@@ -323,15 +323,15 @@ export default function RenewalsPage() {
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <strong style={{ fontSize: 13.5, color: "#0f172a", display: "block", marginBottom: 8 }}>Recommended Expansion Tiers</strong>
+              <strong style={{ fontSize: 13.5, color: "var(--ip-ink)", display: "block", marginBottom: 8 }}>Recommended Expansion Tiers</strong>
               <div style={{ display: "grid", gap: 8 }}>
  {selectedQBR.recommended_expansion_tiers.map((t, i) => (
-                  <div key={i} style={{ border: "1px solid #eae6df", borderRadius: 8, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div key={i} style={{ border: "1px solid var(--ip-line)", borderRadius: 8, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <strong style={{ fontSize: 13.5, color: "#0f172a" }}>{t.tier_name}</strong>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>{t.value_prop}</div>
+                      <strong style={{ fontSize: 13.5, color: "var(--ip-ink)" }}>{t.tier_name}</strong>
+                      <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>{t.value_prop}</div>
                     </div>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: "#4f46e5" }}>{t.annual_add_on}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-primary)" }}>{t.annual_add_on}</span>
                   </div>
  ))}
               </div>
@@ -342,7 +342,7 @@ export default function RenewalsPage() {
  type="button"
  className="secondary"
  onClick={() => setSelectedQBR(null)}
- style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#ffffff", color: "#1e293b", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
  >
  Close
               </button>
@@ -362,7 +362,7 @@ export default function RenewalsPage() {
  )}
 
       {/* ARR / MRR / NRR Revenue Analytics */}
-      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+      <div style={{ marginTop: 24, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Subscription Revenue Analytics (ARR / MRR / NRR)</h3>
           <button
@@ -374,13 +374,13 @@ export default function RenewalsPage() {
               const res = await fetch(`${API}/api/renewals/revenue-analytics`, { headers, cache: "no-store" });
               if (res.ok) setRevAnalytics(await res.json());
             }}
-            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontWeight: 600, cursor: "pointer" }}
           >
             Load Revenue Analytics
           </button>
         </div>
         {revAnalytics ? (
-          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 13, color: "#334155" }}>
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", fontSize: 13, color: "var(--ip-ink)" }}>
             <span>ARR: <strong>₹{revAnalytics.arr}</strong></span>
             <span>MRR: <strong>₹{revAnalytics.mrr}</strong></span>
             <span>Expansion: <strong>₹{revAnalytics.expansion_pipeline}</strong></span>
@@ -388,7 +388,7 @@ export default function RenewalsPage() {
             <span>NRR: <strong>{revAnalytics.net_revenue_retention_pct}%</strong></span>
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>Click to compute observed ARR, MRR, expansion, at-risk revenue, and NRR %.</p>
+          <p style={{ margin: 0, fontSize: 12.5, color: "var(--ip-muted)" }}>Click to compute observed ARR, MRR, expansion, at-risk revenue, and NRR %.</p>
         )}
       </div>
     </main>

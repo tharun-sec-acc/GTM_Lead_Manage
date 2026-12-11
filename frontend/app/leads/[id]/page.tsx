@@ -290,17 +290,22 @@ export default function LeadProfilePage() {
  if (error) return <main><div role="alert" className="alert">{error}</div><a href="/">← Lead workspace</a></main>;
  if (!profile) return <main><p>Loading company profile…</p></main>;
  const { lead, overview } = profile;
- return <main>
-    <header><div><p className="eyebrow">InsightPilots / Lead 360</p><h1>{lead.company_name}</h1>
-      <p>{lead.domain || "Domain not confirmed"} · Multi-Tenant Workspace</p></div>
+ return <main className="relationship-workspace">
+    <header className="relationship-heading"><div><p className="eyebrow">Lead 360</p><h1>{lead.company_name}</h1>
+      <p>{lead.domain || "Domain not confirmed"} </p></div>
       <a href="/dashboard#companies">← Lead workspace</a></header>
-    <div className="actions">
+    <nav className="record-section-nav" aria-label="Lead profile sections">
+ {[["overview", "Overview"], ["research", "Intelligence"], ["signals", "Market Signals"], ["ocr", "Document OCR & Invoices"], ["contacts", "Contacts & Direct Outreach"],
+ ["emails", "Email history"], ["meetings", "Meetings"], ["commercial", "Commercial"], ["timeline", "Timeline"]].map(([section, title]) =>
+        <a key={section} href={`#${section}`}>{title}</a>)}
+    </nav>
+    <div className="actions relationship-actions">
       <button
  type="button"
  className="button-link"
  style={{
- background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  cursor: "pointer",
  fontWeight: "600",
@@ -313,16 +318,17 @@ export default function LeadProfilePage() {
  href={`/telephony?lead=${encodeURIComponent(lead.id)}&tab=sarvam_agent`}
  className="button-link"
  style={{
- background: "linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)",
- color: "#ffffff",
- border: "none",
+ background: "var(--ip-surface)",
+ borderColor: "var(--ip-line-strong)",
+ color: "var(--ip-primary)",
+
  cursor: "pointer",
  fontWeight: "600",
  textDecoration: "none",
  display: "inline-flex",
  alignItems: "center",
  gap: 6,
- boxShadow: "0 2px 8px rgba(79, 70, 229, 0.25)",
+
  }}
  title="Launch Autonomous Indic Voice Agent calibrated with this Lead's profile"
  >
@@ -332,9 +338,9 @@ export default function LeadProfilePage() {
  href={`/telephony?lead=${encodeURIComponent(lead.id)}&phone=${encodeURIComponent(lead.phone || "")}`}
  className="button-link"
  style={{
- background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
- color: "#ffffff",
- border: "none",
+ background: "var(--ip-surface)",
+ color: "var(--ip-primary)",
+ borderColor: "var(--ip-line-strong)",
  cursor: "pointer",
  fontWeight: "600",
  textDecoration: "none",
@@ -420,14 +426,9 @@ export default function LeadProfilePage() {
         <small>Click to view meetings</small>
       </a>
     </div>
-    <nav className="actions" aria-label="Lead profile sections">
- {[["overview", "Overview"], ["research", "Intelligence"], ["signals", "Market Signals"], ["ocr", "Document OCR & Invoices"], ["contacts", "Contacts & Direct Outreach"],
- ["emails", "Email history"], ["meetings", "Meetings"], ["commercial", "Commercial"], ["timeline", "Timeline"]].map(([section, title]) =>
-        <a key={section} href={`#${section}`}>{title}</a>)}
-    </nav>
     <section id="overview"><h2>Overview</h2>
-      <div style={{ margin: "16px 0", padding: "16px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", maxWidth: "600px" }}>
-        <label style={{ display: "block", fontWeight: 600, color: "#0f172a", marginBottom: "6px", fontSize: "14px" }}>
+      <div style={{ margin: "16px 0", padding: "16px", background: "var(--ip-paper)", borderRadius: "8px", border: "1px solid var(--ip-line)", maxWidth: "600px" }}>
+        <label style={{ display: "block", fontWeight: 600, color: "var(--ip-ink)", marginBottom: "6px", fontSize: "14px" }}>
  Company Domain &amp; Official Website
         </label>
         <div style={{ display: "flex", gap: "8px" }}>
@@ -446,8 +447,8 @@ export default function LeadProfilePage() {
  {savingDomain ? "Saving..." : "Save domain"}
           </button>
         </div>
- {domainNotice && <small style={{ color: "#059669", display: "block", marginTop: "6px", fontWeight: 600 }}>✓ {domainNotice}</small>}
-        <small style={{ color: "#64748b", display: "block", marginTop: "6px" }}>
+ {domainNotice && <small style={{ color: "var(--ip-success)", display: "block", marginTop: "6px", fontWeight: 600 }}>✓ {domainNotice}</small>}
+        <small style={{ color: "var(--ip-muted)", display: "block", marginTop: "6px" }}>
  Confirming the company domain enables autonomous background multi-agent research and public source verification.
         </small>
       </div>
@@ -462,7 +463,7 @@ export default function LeadProfilePage() {
  style={{
  marginLeft: 8,
  fontSize: 12,
- color: "#4f46e5",
+ color: "var(--ip-primary)",
  fontWeight: 700,
  textDecoration: "underline",
  }}
@@ -479,9 +480,9 @@ export default function LeadProfilePage() {
         <div style={{
  margin: "16px 0",
  padding: "16px 20px",
- background: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "#fef2f2" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "#fffbeb" : "#f0fdf4",
+ background: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error-soft)" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning-soft)" : "var(--ip-success-soft)",
  borderRadius: "10px",
- border: `1px solid ${(financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "#fecaca" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "#fde68a" : "#bbf7d0"}`,
+ border: `1px solid ${(financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error-soft)" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning-soft)" : "var(--ip-success-soft)"}`,
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
@@ -491,23 +492,23 @@ export default function LeadProfilePage() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <span style={{ fontSize: 18 }}><UiIcon name="chart" size={16} /></span>
-              <strong style={{ fontSize: 14, color: "#0f172a" }}>SME Financial Ledger &amp; OCR Telemetry</strong>
+              <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>SME Financial Ledger &amp; OCR Telemetry</strong>
               <span style={{
  fontSize: 11,
  fontWeight: 700,
  padding: "2px 8px",
  borderRadius: 999,
- background: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "#dc2626" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "#d97706" : "#16a34a",
- color: "#ffffff"
+ background: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error)" : (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning)" : "var(--ip-success)",
+ color: "var(--ip-surface)"
  }}>
  {((financialSummary?.financial_health || lead.extra?.sme_financial_health) || "awaiting_review").replace(/_/g, " ").toUpperCase()}
               </span>
             </div>
-            <div style={{ fontSize: 13, color: "#334155", display: "flex", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
-              <span><strong>Outstanding Dues:</strong> <span style={{ fontWeight: 800, color: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "healthy_settled" ? "#16a34a" : "#dc2626" }}>{financialSummary?.outstanding_amount || lead.extra?.outstanding_amount || "₹ 0.00"}</span></span>
-              <span><strong>Total Invoiced:</strong> <strong style={{ color: "#0f172a" }}>{financialSummary?.total_invoiced || lead.revenue || lead.extra?.total_invoiced || "₹ 0.00"}</strong></span>
- {(financialSummary?.gstin || lead.extra?.gstin) && <span><strong>Verified GSTIN:</strong> <code style={{ color: "#15803d", fontWeight: 700 }}>{financialSummary?.gstin || lead.extra?.gstin}</code></span>}
- {(financialSummary?.pan || lead.extra?.pan) && <span><strong>PAN:</strong> <code style={{ color: "#4338ca", fontWeight: 700 }}>{financialSummary?.pan || lead.extra?.pan}</code></span>}
+            <div style={{ fontSize: 13, color: "var(--ip-ink)", display: "flex", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
+              <span><strong>Outstanding Dues:</strong> <span style={{ fontWeight: 800, color: (financialSummary?.financial_health || lead.extra?.sme_financial_health) === "healthy_settled" ? "var(--ip-success)" : "var(--ip-error)" }}>{financialSummary?.outstanding_amount || lead.extra?.outstanding_amount || "₹ 0.00"}</span></span>
+              <span><strong>Total Invoiced:</strong> <strong style={{ color: "var(--ip-ink)" }}>{financialSummary?.total_invoiced || lead.revenue || lead.extra?.total_invoiced || "₹ 0.00"}</strong></span>
+ {(financialSummary?.gstin || lead.extra?.gstin) && <span><strong>Verified GSTIN:</strong> <code style={{ color: "var(--ip-success)", fontWeight: 700 }}>{financialSummary?.gstin || lead.extra?.gstin}</code></span>}
+ {(financialSummary?.pan || lead.extra?.pan) && <span><strong>PAN:</strong> <code style={{ color: "var(--ip-primary)", fontWeight: 700 }}>{financialSummary?.pan || lead.extra?.pan}</code></span>}
             </div>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -517,8 +518,8 @@ export default function LeadProfilePage() {
  rel="noopener noreferrer"
  style={{
  padding: "8px 14px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-ink)",
  borderRadius: "6px",
  fontSize: "12.5px",
  fontWeight: 600,
@@ -532,8 +533,8 @@ export default function LeadProfilePage() {
  href="#ocr"
  style={{
  padding: "8px 16px",
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  borderRadius: "6px",
  fontSize: "13px",
  fontWeight: 600,
@@ -547,12 +548,12 @@ export default function LeadProfilePage() {
         </div>
  )}
  {overview.meeting_count > 0 && (
-        <div style={{ margin: "16px 0", padding: "16px 20px", background: "#f0fdf4", borderRadius: "10px", border: "1px solid #bbf7d0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ margin: "16px 0", padding: "16px 20px", background: "var(--ip-success-soft)", borderRadius: "10px", border: "1px solid var(--ip-success-soft)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <span style={{ fontSize: 16 }}><UiIcon name="clipboard" size={16} /></span>
-              <strong style={{ fontSize: 14, color: "#166534" }}>Meeting Minutes (MoM) &amp; Intelligence Ready</strong>
-              <span style={{ fontSize: 11, background: "#dcfce7", color: "#15803d", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
+              <strong style={{ fontSize: 14, color: "var(--ip-success)" }}>Meeting Minutes (MoM) &amp; Intelligence Ready</strong>
+              <span style={{ fontSize: 11, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
  {overview.meeting_count} {overview.meeting_count === 1 ? "Meeting" : "Meetings"}
               </span>
             </div>
@@ -564,8 +565,8 @@ export default function LeadProfilePage() {
  href="#meetings"
  style={{
  padding: "8px 16px",
- background: "#16a34a",
- color: "#ffffff",
+ background: "var(--ip-success)",
+ color: "var(--ip-on-success)",
  borderRadius: "6px",
  fontSize: "13px",
  fontWeight: 600,
@@ -585,7 +586,7 @@ export default function LeadProfilePage() {
     <section id="contacts">
       <div id="outreach" />
       <h2>Contacts &amp; Direct Outreach</h2>
-      <p style={{ color: "#64748b", marginTop: "-4px", marginBottom: "16px" }}>
+      <p style={{ color: "var(--ip-muted)", marginTop: "-4px", marginBottom: "16px" }}>
  Select decision-makers below to send personalized 1-on-1 emails. Attach collaterals, review drafts, and send directly from your connected mailbox.
       </p>
       <DirectOutreachPanel
@@ -599,7 +600,7 @@ export default function LeadProfilePage() {
  {profile.email_history.length ? profile.email_history.map(email => <details className="detail" key={email.id}>
         <summary style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <div>
-            <strong>{email.subject || "Untitled email"}</strong> · To <span style={{ color: "#0284c7" }}>{email.recipient}</span>
+            <strong>{email.subject || "Untitled email"}</strong> · To <span style={{ color: "var(--ip-info)" }}>{email.recipient}</span>
           </div>
           <span className={`status-pill ${email.status === "sent" ? "positive" : "neutral"}`}>
  {email.status.toUpperCase()}
@@ -608,11 +609,11 @@ export default function LeadProfilePage() {
         <p><strong>Recipient:</strong> {email.recipient} · <strong>Status:</strong> {email.status}</p>
         <p><strong>SMTP accepted:</strong> {date(email.sent_at)} {email.due_at ? `· Next scheduled: ${date(email.due_at)}` : ""}</p>
  {email.attachments && email.attachments.length > 0 && (
-          <div style={{ margin: "10px 0", padding: "10px 14px", background: "#f8fafc", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
-            <span style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}> Collateral attached ({email.attachments.length}):</span>
+          <div style={{ margin: "10px 0", padding: "10px 14px", background: "var(--ip-paper)", borderRadius: "6px", border: "1px solid var(--ip-line)" }}>
+            <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--ip-muted)" }}> Collateral attached ({email.attachments.length}):</span>
             <div style={{ display: "flex", gap: "8px", marginTop: "6px", flexWrap: "wrap" }}>
  {email.attachments.map(att => (
-                <span key={att.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "4px", padding: "4px 8px", fontSize: "12px", color: "#0f172a" }}>
+                <span key={att.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: "4px", padding: "4px 8px", fontSize: "12px", color: "var(--ip-ink)" }}>
  {att.filename} ({Math.round(att.size_bytes / 1024)} KB)
                 </span>
  ))}
@@ -630,12 +631,12 @@ export default function LeadProfilePage() {
       </details>) : <p>No matched replies are recorded.</p>}
     </section>
     <section id="signals" style={{ padding: "16px 0" }}>
-      <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "20px" }}>
+      <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: "10px", padding: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0f172a" }}>Autonomous Market Intelligence &amp; Opportunity Signals</h2>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--ip-ink)" }}>Autonomous Market Intelligence &amp; Opportunity Signals</h2>
             </div>
             <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
  Continuous Playwright web monitoring detects plant expansions, fleet acquisitions, tenders, and business developments for {profile.lead.company_name}.
@@ -645,8 +646,8 @@ export default function LeadProfilePage() {
  href={`/market-intelligence`}
  style={{
  padding: "8px 16px",
- background: "var(--red)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  borderRadius: "6px",
  fontSize: 13,
  fontWeight: 600,
@@ -666,8 +667,8 @@ export default function LeadProfilePage() {
               <div
  key={sig.id}
  style={{
- background: sig.priority_level === "high" ? "#fffbfb" : "#f8fafc",
- border: sig.priority_level === "high" ? "1.5px solid #fca5a5" : "1px solid #e2e8f0",
+ background: sig.priority_level === "high" ? "#fffbfb" : "var(--ip-paper)",
+ border: sig.priority_level === "high" ? "1.5px solid #fca5a5" : "1px solid var(--ip-line)",
  borderRadius: 8,
  padding: "14px 16px",
  }}
@@ -677,24 +678,24 @@ export default function LeadProfilePage() {
                     <span style={{ fontSize: 11, fontWeight: 700, color: "var(--red)", textTransform: "uppercase" }}>
  Matched solution:
                     </span>
-                    <strong style={{ fontSize: 15, color: "#0f172a", marginLeft: 6 }}>{sig.product_name}</strong>
+                    <strong style={{ fontSize: 15, color: "var(--ip-ink)", marginLeft: 6 }}>{sig.product_name}</strong>
                   </div>
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, background: sig.priority_level === "high" ? "#fee2e2" : "#fef3c7", color: sig.priority_level === "high" ? "var(--red)" : "#d97706", padding: "2px 8px", borderRadius: 6 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, background: sig.priority_level === "high" ? "var(--ip-error-soft)" : "var(--ip-warning-soft)", color: sig.priority_level === "high" ? "var(--red)" : "var(--ip-warning)", padding: "2px 8px", borderRadius: 6 }}>
  {sig.priority_level.toUpperCase()}
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 800, background: "#f0fdf4", color: "#166534", padding: "2px 8px", borderRadius: 6 }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 6 }}>
  Readiness: {sig.sales_readiness_score}/100
                     </span>
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13, color: "#0f172a", fontWeight: 600, marginBottom: 4 }}>
+                <div style={{ fontSize: 13, color: "var(--ip-ink)", fontWeight: 600, marginBottom: 4 }}>
  {sig.article_headline || sig.event_title}
                 </div>
 
-                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 6, padding: "8px 12px", marginTop: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#166534", textTransform: "uppercase" }}>
+                <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 6, padding: "8px 12px", marginTop: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-success)", textTransform: "uppercase" }}>
  Where this helps:
                   </div>
                   <div style={{ fontSize: 12, color: "#1e3a8a", marginTop: 2, fontWeight: 500 }}>
@@ -705,30 +706,30 @@ export default function LeadProfilePage() {
  ))}
           </div>
  ) : (
-          <div style={{ padding: "14px 16px", background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0", marginTop: 12, fontSize: 13, color: "#64748b" }}>
+          <div style={{ padding: "14px 16px", background: "var(--ip-paper)", borderRadius: 8, border: "1px solid var(--ip-line)", marginTop: 12, fontSize: 13, color: "var(--ip-muted)" }}>
  No active market signals recorded yet for {profile.lead.company_name}. Crawlers monitor 62 Indian websites to automatically detect upcoming announcements, tenders, and expansions.
           </div>
  )}
       </div>
     </section>
     <section id="ocr" style={{ padding: "16px 0" }}>
-      <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "24px" }}>
+      <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: "12px", padding: "24px" }}>
  {/* Header & Badges */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <span style={{ fontSize: 22 }}><UiIcon name="file" size={16} /></span>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--ip-ink)" }}>
  Smart Document OCR &amp; SME Financial Intelligence
               </h2>
-              <span style={{ fontSize: 11, background: "#ede9fe", color: "#6d28d9", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
+              <span style={{ fontSize: 11, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
  Tesseract OCR v5.5 (Eng+Hin)
               </span>
-              <span style={{ fontSize: 11, background: "#dbeafe", color: "#1e40af", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
+              <span style={{ fontSize: 11, background: "var(--ip-surface-2)", color: "var(--ip-info)", padding: "2px 8px", borderRadius: 10, fontWeight: 700 }}>
  Autonomous Financial Agent
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: 13, color: "#64748b", maxWidth: 840 }}>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)", maxWidth: 840 }}>
  Ingest multiple invoices, tax bills, and account ledgers for this SME lead. The open-source Tesseract OCR engine extracts Indian GSTIN, PAN, line-item totals, and payment due dates, while the autonomous agent aggregates cumulative outstanding balances and updates the Lead record.
             </p>
           </div>
@@ -742,8 +743,8 @@ export default function LeadProfilePage() {
  alignItems: "center",
  gap: 6,
  padding: "8px 14px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-ink)",
  border: "none",
  borderRadius: 6,
  fontSize: 12.5,
@@ -764,8 +765,8 @@ export default function LeadProfilePage() {
  alignItems: "center",
  gap: 6,
  padding: "8px 14px",
- background: resyncingFinancials ? "#94a3b8" : "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
- color: "#ffffff",
+ background: resyncingFinancials ? "var(--ip-muted)" : "linear-gradient(135deg, var(--ip-primary) 0%, var(--ip-primary) 100%)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 6,
  fontSize: 12.5,
@@ -779,7 +780,7 @@ export default function LeadProfilePage() {
         </div>
 
  {resyncNotice && (
-          <div style={{ marginBottom: 16, padding: "8px 14px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, fontSize: 12.5, color: "#166534", fontWeight: 600 }}>
+          <div style={{ marginBottom: 16, padding: "8px 14px", background: "var(--ip-success-soft)", border: "1px solid #86efac", borderRadius: 8, fontSize: 12.5, color: "var(--ip-success)", fontWeight: 600 }}>
  ✓ {resyncNotice}
           </div>
  )}
@@ -789,61 +790,61 @@ export default function LeadProfilePage() {
  {/* Card 1: Outstanding Exposure */}
           <div style={{
  padding: "14px 16px",
- background: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#fef2f2" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#fffbeb" : "#f8fafc",
- border: `1px solid ${(financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#fecaca" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#fde68a" : "#e2e8f0"}`,
+ background: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error-soft)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning-soft)" : "var(--ip-paper)",
+ border: `1px solid ${(financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error-soft)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning-soft)" : "var(--ip-line)"}`,
  borderRadius: 10,
  }}>
-            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>TOTAL OUTSTANDING EXPOSURE</small>
-            <div style={{ fontSize: 20, fontWeight: 800, color: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "healthy_settled" ? "#16a34a" : "#dc2626", marginTop: 4 }}>
+            <small style={{ color: "var(--ip-muted)", fontWeight: 600, fontSize: 11, display: "block" }}>TOTAL OUTSTANDING EXPOSURE</small>
+            <div style={{ fontSize: 20, fontWeight: 800, color: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "healthy_settled" ? "var(--ip-success)" : "var(--ip-error)", marginTop: 4 }}>
  {financialSummary?.outstanding_amount || profile.lead.extra?.outstanding_amount || "₹ 0.00"}
             </div>
-            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 3 }}>
+            <div style={{ fontSize: 11.5, color: "var(--ip-muted)", marginTop: 3 }}>
  {financialSummary?.overdue_amount && financialSummary.overdue_amount !== "₹ 0.00" ? (
-                <span style={{ color: "#b91c1c", fontWeight: 700 }}> {financialSummary.overdue_amount} overdue ({financialSummary.overdue_count || 1} inv)</span>
+                <span style={{ color: "var(--ip-error)", fontWeight: 700 }}> {financialSummary.overdue_amount} overdue ({financialSummary.overdue_count || 1} inv)</span>
  ) : (
-                <span style={{ color: "#15803d", fontWeight: 600 }}>✓ All receivables current</span>
+                <span style={{ color: "var(--ip-success)", fontWeight: 600 }}>✓ All receivables current</span>
  )}
             </div>
           </div>
 
  {/* Card 2: Cumulative Invoiced */}
-          <div style={{ padding: "14px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10 }}>
-            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>CUMULATIVE INVOICED REVENUE</small>
-            <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+          <div style={{ padding: "14px 16px", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10 }}>
+            <small style={{ color: "var(--ip-muted)", fontWeight: 600, fontSize: 11, display: "block" }}>CUMULATIVE INVOICED REVENUE</small>
+            <div style={{ fontSize: 20, fontWeight: 800, color: "var(--ip-ink)", marginTop: 4 }}>
  {financialSummary?.total_invoiced || profile.lead.revenue || profile.lead.extra?.total_invoiced || "₹ 0.00"}
             </div>
-            <small style={{ color: "#4f46e5", fontWeight: 600, fontSize: 11.5, display: "block", marginTop: 3 }}>
+            <small style={{ color: "var(--ip-primary)", fontWeight: 600, fontSize: 11.5, display: "block", marginTop: 3 }}>
  From reviewed invoice records
             </small>
           </div>
 
  {/* Card 3: Tax & Identifiers */}
-          <div style={{ padding: "14px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10 }}>
-            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>TAX IDENTIFIERS</small>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginTop: 4 }}>
- GSTIN: <code style={{ color: "#166534", fontWeight: 800 }}>{financialSummary?.gstin || profile.lead.extra?.gstin || "Pending Scan"}</code>
+          <div style={{ padding: "14px 16px", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10 }}>
+            <small style={{ color: "var(--ip-muted)", fontWeight: 600, fontSize: 11, display: "block" }}>TAX IDENTIFIERS</small>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ip-ink)", marginTop: 4 }}>
+ GSTIN: <code style={{ color: "var(--ip-success)", fontWeight: 800 }}>{financialSummary?.gstin || profile.lead.extra?.gstin || "Pending Scan"}</code>
             </div>
-            <div style={{ fontSize: 12, color: "#475569", marginTop: 3 }}>
- PAN: <code style={{ color: "#4338ca", fontWeight: 700 }}>{financialSummary?.pan || profile.lead.extra?.pan || "Pending Scan"}</code>
+            <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 3 }}>
+ PAN: <code style={{ color: "var(--ip-primary)", fontWeight: 700 }}>{financialSummary?.pan || profile.lead.extra?.pan || "Pending Scan"}</code>
             </div>
           </div>
 
  {/* Card 4: SME Financial Health */}
-          <div style={{ padding: "14px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10 }}>
-            <small style={{ color: "#64748b", fontWeight: 600, fontSize: 11, display: "block" }}>SME FINANCIAL HEALTH</small>
+          <div style={{ padding: "14px 16px", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10 }}>
+            <small style={{ color: "var(--ip-muted)", fontWeight: 600, fontSize: 11, display: "block" }}>SME FINANCIAL HEALTH</small>
             <div style={{ marginTop: 6 }}>
               <span style={{
  fontSize: 11,
  fontWeight: 800,
  padding: "3px 10px",
  borderRadius: 999,
- background: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#fee2e2" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#fef3c7" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "#dbeafe" : "#dcfce7",
- color: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "#991b1b" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "#92400e" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "#1e40af" : "#166534",
+ background: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error-soft)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning-soft)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "var(--ip-line-strong)" : "var(--ip-success-soft)",
+ color: (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "critical_overdue" ? "var(--ip-error)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "overdue_risk" ? "var(--ip-warning)" : (financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) === "active_exposure" ? "var(--ip-info)" : "var(--ip-success)",
  }}>
  {((financialSummary?.financial_health || profile.lead.extra?.sme_financial_health) || "awaiting_review").replace(/_/g, " ").toUpperCase()}
               </span>
             </div>
-            <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>
+            <div style={{ fontSize: 11, color: "var(--ip-muted)", marginTop: 6 }}>
  {ocrDocs.length} attachment{ocrDocs.length === 1 ? "" : "s"}
             </div>
           </div>
@@ -851,25 +852,26 @@ export default function LeadProfilePage() {
 
  {/* Multi-Attachment Upload Zone */}
         <div style={{
- border: "2px dashed #cbd5e1",
+ border: "2px dashed var(--ip-line-strong)",
  borderRadius: 10,
  padding: "20px 24px",
- background: "#fafaf9",
+ background: "var(--ip-paper)",
  marginBottom: 24,
  }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="send" size={16} /></span>
-                <strong style={{ fontSize: 14, color: "#0f172a" }}>Upload financial documents</strong>
+                <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>Upload financial documents</strong>
               </div>
-              <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: "var(--ip-muted)" }}>
  Select single or multiple files (.pdf, .png, .jpg, .jpeg, .tiff, .bmp, .webp). Review extracted values before using invoices in the customer ledger.
               </p>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <select
+ aria-label="Financial document type"
  value={docTypeToUpload}
  onChange={(e) => setDocTypeToUpload(e.target.value)}
  disabled={ocrScanning}
@@ -877,9 +879,9 @@ export default function LeadProfilePage() {
  padding: "8px 12px",
  fontSize: 12.5,
  borderRadius: 6,
- border: "1px solid #cbd5e1",
- background: "#ffffff",
- color: "#0f172a",
+ border: "1px solid var(--ip-line-strong)",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  }}
  >
                 <option value="invoice">Tax Invoice / Bill</option>
@@ -893,8 +895,8 @@ export default function LeadProfilePage() {
  alignItems: "center",
  gap: 6,
  padding: "8px 18px",
- background: ocrScanning ? "#94a3b8" : "#4f46e5",
- color: "#ffffff",
+ background: ocrScanning ? "var(--ip-muted)" : "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  borderRadius: 6,
  fontSize: 13,
  fontWeight: 700,
@@ -915,17 +917,17 @@ export default function LeadProfilePage() {
           </div>
 
  {ocrError && (
-            <div style={{ marginTop: 12, padding: "8px 12px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 6, fontSize: 12.5, color: "#dc2626", fontWeight: 600 }}>
+            <div style={{ marginTop: 12, padding: "8px 12px", background: "var(--ip-error-soft)", border: "1px solid var(--ip-error-soft)", borderRadius: 6, fontSize: 12.5, color: "var(--ip-error)", fontWeight: 600 }}>
  {ocrError}
             </div>
  )}
 
  {ocrResult && (
-            <div style={{ marginTop: 14, padding: "12px 16px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, fontSize: 12.5, color: "#166534" }}>
+            <div style={{ marginTop: 14, padding: "12px 16px", background: "var(--ip-success-soft)", border: "1px solid #86efac", borderRadius: 8, fontSize: 12.5, color: "var(--ip-success)" }}>
               <div style={{ fontWeight: 800, marginBottom: 4 }}>
  {ocrResult.processed_count ?? 0} document(s) saved for review
               </div>
-              <div style={{ fontSize: 12, color: "#15803d" }}>
+              <div style={{ fontSize: 12, color: "var(--ip-success)" }}>
  Review invoice amounts before they are included in financial totals.
               </div>
             </div>
@@ -935,23 +937,23 @@ export default function LeadProfilePage() {
  {/* Extracted Documents Table */}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+            <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>
  Attached SME Documents &amp; Invoices Ledger ({ocrDocs.length})
             </h4>
-            <span style={{ fontSize: 11.5, color: "#64748b" }}>
+            <span style={{ fontSize: 11.5, color: "var(--ip-muted)" }}>
  Review extracted document details
             </span>
           </div>
 
  {ocrDocs.length === 0 ? (
-            <div style={{ padding: 28, textAlign: "center", color: "#94a3b8", fontSize: 13, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
+            <div style={{ padding: 28, textAlign: "center", color: "var(--ip-muted)", fontSize: 13, background: "var(--ip-paper)", borderRadius: 8, border: "1px solid var(--ip-line)" }}>
  No invoices or financial attachments scanned yet for this company. Upload a document to start a review.
             </div>
  ) : (
-            <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 }}>
+            <div style={{ overflowX: "auto", border: "1px solid var(--ip-line)", borderRadius: 8 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, textAlign: "left" }}>
                 <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569" }}>
+                  <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", color: "var(--ip-muted)" }}>
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Document</th>
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Type</th>
                     <th style={{ padding: "10px 14px", fontWeight: 700 }}>Invoice #</th>
@@ -969,31 +971,31 @@ export default function LeadProfilePage() {
  const isOverdue = data.is_overdue || false;
  const paymentStatus = doc.status === "needs_review" ? "Needs review" : (data.payment_status || "reviewed");
  return (
-                      <tr key={doc.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <tr key={doc.id} style={{ borderBottom: "1px solid var(--ip-surface-2)" }}>
                         <td style={{ padding: "10px 14px" }}>
-                          <div style={{ fontWeight: 700, color: "#0f172a" }}> {doc.filename}</div>
-                          <div style={{ fontSize: 11, color: "#94a3b8" }}>{new Date(doc.created_at).toLocaleDateString()}</div>
+                          <div style={{ fontWeight: 700, color: "var(--ip-ink)" }}> {doc.filename}</div>
+                          <div style={{ fontSize: 11, color: "var(--ip-muted)" }}>{new Date(doc.created_at).toLocaleDateString()}</div>
                         </td>
                         <td style={{ padding: "10px 14px" }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, background: "#f1f5f9", color: "#475569", padding: "2px 6px", borderRadius: 4, textTransform: "capitalize" }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, background: "var(--ip-surface-2)", color: "var(--ip-muted)", padding: "2px 6px", borderRadius: 4, textTransform: "capitalize" }}>
  {doc.document_type || "invoice"}
                           </span>
                         </td>
                         <td style={{ padding: "10px 14px" }}>
-                          <code style={{ fontSize: 12, color: "#0f172a", fontWeight: 600 }}>{data.invoice_number || "—"}</code>
+                          <code style={{ fontSize: 12, color: "var(--ip-ink)", fontWeight: 600 }}>{data.invoice_number || "—"}</code>
                         </td>
                         <td style={{ padding: "10px 14px" }}>
                           <div>{data.invoice_date || "—"}</div>
  {data.due_date && (
-                            <div style={{ fontSize: 11, color: isOverdue ? "#dc2626" : "#64748b", fontWeight: isOverdue ? 700 : 400 }}>
+                            <div style={{ fontSize: 11, color: isOverdue ? "var(--ip-error)" : "var(--ip-muted)", fontWeight: isOverdue ? 700 : 400 }}>
  Due: {data.due_date} {isOverdue && "(Overdue)"}
                             </div>
  )}
                         </td>
-                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "#0f172a" }}>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: "var(--ip-ink)" }}>
  {data.total_amount ? `₹ ${Number(data.total_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "—"}
                         </td>
-                        <td style={{ padding: "10px 14px", fontWeight: 700, color: (data.outstanding_amount && Number(data.outstanding_amount) > 0) ? "#dc2626" : "#16a34a" }}>
+                        <td style={{ padding: "10px 14px", fontWeight: 700, color: (data.outstanding_amount && Number(data.outstanding_amount) > 0) ? "var(--ip-error)" : "var(--ip-success)" }}>
  {data.outstanding_amount ? `₹ ${Number(data.outstanding_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : (data.total_amount ? `₹ ${Number(data.total_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "₹ 0.00")}
                         </td>
                         <td style={{ padding: "10px 14px" }}>
@@ -1002,13 +1004,13 @@ export default function LeadProfilePage() {
  fontWeight: 800,
  padding: "2px 6px",
  borderRadius: 4,
- background: paymentStatus === "paid" ? "#dcfce7" : paymentStatus === "partially_paid" ? "#fef3c7" : paymentStatus === "overdue" ? "#fee2e2" : "#f1f5f9",
- color: paymentStatus === "paid" ? "#166534" : paymentStatus === "partially_paid" ? "#92400e" : paymentStatus === "overdue" ? "#991b1b" : "#475569",
+ background: paymentStatus === "paid" ? "var(--ip-success-soft)" : paymentStatus === "partially_paid" ? "var(--ip-warning-soft)" : paymentStatus === "overdue" ? "var(--ip-error-soft)" : "var(--ip-surface-2)",
+ color: paymentStatus === "paid" ? "var(--ip-success)" : paymentStatus === "partially_paid" ? "var(--ip-warning)" : paymentStatus === "overdue" ? "var(--ip-error)" : "var(--ip-muted)",
  }}>
  {paymentStatus.replace("_", " ").toUpperCase()}
                           </span>
                         </td>
-                        <td style={{ padding: "10px 14px", color: "#166534", fontWeight: 600 }}>
+                        <td style={{ padding: "10px 14px", color: "var(--ip-success)", fontWeight: 600 }}>
  ✓ {doc.status === "needs_review" ? "Pending" : "Reviewed"}
                         </td>
                         <td style={{ padding: "10px 14px", textAlign: "right" }}>
@@ -1019,8 +1021,8 @@ export default function LeadProfilePage() {
  padding: "4px 8px",
  fontSize: 11.5,
  fontWeight: 600,
- background: "#e0e7ff",
- color: "#4338ca",
+ background: "var(--ip-primary-soft)",
+ color: "var(--ip-primary)",
  border: "none",
  borderRadius: 4,
  cursor: "pointer",
@@ -1049,15 +1051,15 @@ export default function LeadProfilePage() {
     <section id="commercial">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <div>
-          <h2 style={{ margin: "0 0 4px 0", fontSize: 20, fontWeight: 700, color: "#0f172a" }}>Commercial 360 &amp; Revenue Operations</h2>
-          <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>Unified record connecting Deals, CPQ Quotes, GST Invoices, Support SLAs &amp; Customer Health</p>
+          <h2 style={{ margin: "0 0 4px 0", fontSize: 20, fontWeight: 700, color: "var(--ip-ink)" }}>Commercial 360 &amp; Revenue Operations</h2>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--ip-muted)" }}>Unified record connecting Deals, CPQ Quotes, GST Invoices, Support SLAs &amp; Customer Health</p>
         </div>
  {comm360 && (
           <div style={{ display: "flex", gap: 10 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, background: "#f0fdf4", color: "#166534", padding: "4px 12px", borderRadius: 8, border: "1px solid #bbf7d0" }}>
+            <span style={{ fontSize: 13, fontWeight: 700, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "4px 12px", borderRadius: 8, border: "1px solid var(--ip-success-soft)" }}>
  Closed Won: {new Intl.NumberFormat("en-IN", { style: "currency", currency: comm360.financial_summary?.currency || "INR", maximumFractionDigits: 0 }).format(comm360.financial_summary?.closed_won_revenue || 0)}
             </span>
-            <span style={{ fontSize: 13, fontWeight: 700, background: "#f5f3ff", color: "#4f46e5", padding: "4px 12px", borderRadius: 8, border: "1px solid #ddd6fe" }}>
+            <span style={{ fontSize: 13, fontWeight: 700, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "4px 12px", borderRadius: 8, border: "1px solid #ddd6fe" }}>
  Open Pipeline: {new Intl.NumberFormat("en-IN", { style: "currency", currency: comm360.financial_summary?.currency || "INR", maximumFractionDigits: 0 }).format(comm360.financial_summary?.open_pipeline_revenue || 0)}
             </span>
           </div>
@@ -1067,94 +1069,94 @@ export default function LeadProfilePage() {
  {comm360 ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
  {/* Opportunities / Deals */}
-          <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 10, padding: 16 }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <strong style={{ fontSize: 14, color: "#0f172a" }}>CRM Opportunities ({comm360.opportunities.length})</strong>
-              <a href="/crm" style={{ fontSize: 12, color: "#4f46e5", textDecoration: "none", fontWeight: 600 }}>Open CRM →</a>
+              <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>CRM Opportunities ({comm360.opportunities.length})</strong>
+              <a href="/crm" style={{ fontSize: 12, color: "var(--ip-primary)", textDecoration: "none", fontWeight: 600 }}>Open CRM →</a>
             </div>
  {comm360.opportunities.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
  {comm360.opportunities.map((o: any) => (
-                  <div key={o.id} style={{ padding: "8px 12px", background: "#faf8f5", borderRadius: 6, border: "1px solid #eae6df", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div key={o.id} style={{ padding: "8px 12px", background: "var(--ip-paper)", borderRadius: 6, border: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}>{o.name}</div>
-                      <small style={{ color: "#64748b" }}>Status: {o.status.toUpperCase()} · Win Prob: {o.probability}%</small>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}>{o.name}</div>
+                      <small style={{ color: "var(--ip-muted)" }}>Status: {o.status.toUpperCase()} · Win Prob: {o.probability}%</small>
                     </div>
-                    <strong style={{ fontSize: 13, color: "#0f172a" }}>
+                    <strong style={{ fontSize: 13, color: "var(--ip-ink)" }}>
  {new Intl.NumberFormat("en-IN", { style: "currency", currency: o.currency || "INR", maximumFractionDigits: 0 }).format(o.amount || 0)}
                     </strong>
                   </div>
  ))}
               </div>
- ) : <small style={{ color: "#94a3b8" }}>No opportunities created yet for this account.</small>}
+ ) : <small style={{ color: "var(--ip-muted)" }}>No opportunities created yet for this account.</small>}
           </div>
 
  {/* Quotes & Invoices */}
-          <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 10, padding: 16 }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <strong style={{ fontSize: 14, color: "#0f172a" }}>CPQ Quotes &amp; Invoices</strong>
-              <a href="/commerce" style={{ fontSize: 12, color: "#4f46e5", textDecoration: "none", fontWeight: 600 }}>Open Commerce →</a>
+              <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>CPQ Quotes &amp; Invoices</strong>
+              <a href="/commerce" style={{ fontSize: 12, color: "var(--ip-primary)", textDecoration: "none", fontWeight: 600 }}>Open Commerce →</a>
             </div>
  {comm360.quotes.length > 0 || comm360.invoices.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
  {comm360.quotes.map((q: any) => (
-                  <div key={q.id} style={{ padding: "8px 12px", background: "#faf8f5", borderRadius: 6, border: "1px solid #eae6df", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div key={q.id} style={{ padding: "8px 12px", background: "var(--ip-paper)", borderRadius: 6, border: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}> {q.quote_number}: {q.title}</div>
-                      <small style={{ color: "#64748b" }}>Quote status: {q.status.toUpperCase()}</small>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}> {q.quote_number}: {q.title}</div>
+                      <small style={{ color: "var(--ip-muted)" }}>Quote status: {q.status.toUpperCase()}</small>
                     </div>
-                    <strong style={{ fontSize: 13, color: "#0f172a" }}>{q.currency} {q.total_amount?.toLocaleString()}</strong>
+                    <strong style={{ fontSize: 13, color: "var(--ip-ink)" }}>{q.currency} {q.total_amount?.toLocaleString()}</strong>
                   </div>
  ))}
  {comm360.invoices.map((inv: any) => (
-                  <div key={inv.id} style={{ padding: "8px 12px", background: "#faf8f5", borderRadius: 6, border: "1px solid #eae6df", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div key={inv.id} style={{ padding: "8px 12px", background: "var(--ip-paper)", borderRadius: 6, border: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a" }}> {inv.invoice_number}</div>
-                      <small style={{ color: "#64748b" }}>Invoice status: {inv.status.toUpperCase()}</small>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)" }}> {inv.invoice_number}</div>
+                      <small style={{ color: "var(--ip-muted)" }}>Invoice status: {inv.status.toUpperCase()}</small>
                     </div>
-                    <strong style={{ fontSize: 13, color: inv.status === "paid" ? "#166534" : "#0f172a" }}>{inv.currency} {inv.total_amount?.toLocaleString()}</strong>
+                    <strong style={{ fontSize: 13, color: inv.status === "paid" ? "var(--ip-success)" : "var(--ip-ink)" }}>{inv.currency} {inv.total_amount?.toLocaleString()}</strong>
                   </div>
  ))}
               </div>
- ) : <small style={{ color: "#94a3b8" }}>No active quotes or invoices issued yet.</small>}
+ ) : <small style={{ color: "var(--ip-muted)" }}>No active quotes or invoices issued yet.</small>}
           </div>
 
  {/* Support Tickets & Health Radar */}
-          <div style={{ background: "#ffffff", border: "1px solid #eae6df", borderRadius: 10, padding: 16 }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-              <strong style={{ fontSize: 14, color: "#0f172a" }}>Support Tickets &amp; Health Radar</strong>
-              <a href="/customers" style={{ fontSize: 12, color: "#4f46e5", textDecoration: "none", fontWeight: 600 }}>Open Support →</a>
+              <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>Support Tickets &amp; Health Radar</strong>
+              <a href="/customers" style={{ fontSize: 12, color: "var(--ip-primary)", textDecoration: "none", fontWeight: 600 }}>Open Support →</a>
             </div>
-            <div style={{ display: "flex", gap: 12, marginBottom: 10, background: "#faf8f5", padding: "8px 12px", borderRadius: 8 }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 10, background: "var(--ip-paper)", padding: "8px 12px", borderRadius: 8 }}>
               <div>
-                <small style={{ color: "#64748b", display: "block" }}>Health Score</small>
-                <strong style={{ fontSize: 16, color: comm360.health.health_score >= 80 ? "#166534" : "#d97706" }}>
+                <small style={{ color: "var(--ip-muted)", display: "block" }}>Health Score</small>
+                <strong style={{ fontSize: 16, color: comm360.health.health_score >= 80 ? "var(--ip-success)" : "var(--ip-warning)" }}>
  {comm360.health.health_score}/100
                 </strong>
               </div>
               <div>
-                <small style={{ color: "#64748b", display: "block" }}>Onboarding</small>
-                <strong style={{ fontSize: 16, color: "#0f172a" }}>{comm360.health.onboarding_pct}%</strong>
+                <small style={{ color: "var(--ip-muted)", display: "block" }}>Onboarding</small>
+                <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>{comm360.health.onboarding_pct}%</strong>
               </div>
               <div>
-                <small style={{ color: "#64748b", display: "block" }}>Status</small>
-                <strong style={{ fontSize: 14, color: "#0f172a", textTransform: "capitalize" }}>{comm360.health.health_status}</strong>
+                <small style={{ color: "var(--ip-muted)", display: "block" }}>Status</small>
+                <strong style={{ fontSize: 14, color: "var(--ip-ink)", textTransform: "capitalize" }}>{comm360.health.health_status}</strong>
               </div>
             </div>
  {comm360.support_tickets.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
  {comm360.support_tickets.map((t: any) => (
-                  <div key={t.id} style={{ padding: "6px 10px", background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div key={t.id} style={{ padding: "6px 10px", background: "var(--ip-paper)", borderRadius: 6, border: "1px solid var(--ip-line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}> {t.ticket_number}: {t.subject}</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ip-ink)" }}> {t.ticket_number}: {t.subject}</span>
                     </div>
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: t.priority === "urgent" ? "#fee2e2" : "#f1f5f9", color: t.priority === "urgent" ? "#991b1b" : "#475569" }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: t.priority === "urgent" ? "var(--ip-error-soft)" : "var(--ip-surface-2)", color: t.priority === "urgent" ? "var(--ip-error)" : "var(--ip-muted)" }}>
  {t.priority.toUpperCase()}
                     </span>
                   </div>
  ))}
               </div>
- ) : <small style={{ color: "#166534" }}>✓ Zero open support issues.</small>}
+ ) : <small style={{ color: "var(--ip-success)" }}>✓ Zero open support issues.</small>}
           </div>
         </div>
  ) : (
@@ -1183,7 +1185,7 @@ export default function LeadProfilePage() {
  padding: 20,
  }}>
         <div style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
  maxWidth: 780,
  width: "100%",
@@ -1191,20 +1193,20 @@ export default function LeadProfilePage() {
  overflowY: "auto",
  boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)",
  padding: 24,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="file" size={16} /></span>
-                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "#0f172a" }}>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "var(--ip-ink)" }}>
  {selectedDocModal.filename}
                 </h3>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "#f1f5f9", color: "#475569", textTransform: "capitalize" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: "var(--ip-surface-2)", color: "var(--ip-muted)", textTransform: "capitalize" }}>
  {selectedDocModal.document_type || "invoice"}
                 </span>
               </div>
-              <small style={{ color: "#64748b", display: "block", marginTop: 4 }}>
+              <small style={{ color: "var(--ip-muted)", display: "block", marginTop: 4 }}>
  Scanned &amp; Extracted on {new Date(selectedDocModal.created_at).toLocaleString()} · {selectedDocModal.status === "needs_review" ? "Needs review" : "Reviewed"}
               </small>
             </div>
@@ -1213,8 +1215,8 @@ export default function LeadProfilePage() {
  onClick={() => setSelectedDocModal(null)}
  style={{
  border: "none",
- background: "#f1f5f9",
- color: "#64748b",
+ background: "var(--ip-surface-2)",
+ color: "var(--ip-muted)",
  borderRadius: "50%",
  width: 32,
  height: 32,
@@ -1230,7 +1232,7 @@ export default function LeadProfilePage() {
           {selectedDocModal.status === "needs_review" && (
             <form key={selectedDocModal.id} onSubmit={approveDocument} style={{ marginBottom: 20, padding: 16, border: "1px solid #dbe5f5", borderRadius: 10, background: "#f5f9ff" }}>
               <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Review extracted values</h3>
-              <p style={{ color: "#475569", fontSize: 13 }}>Compare these fields with the original document. Approved invoices contribute to the customer ledger.</p>
+              <p style={{ color: "var(--ip-muted)", fontSize: 13 }}>Compare these fields with the original document. Approved invoices contribute to the customer ledger.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 155px), 1fr))", gap: 10 }}>
                 {([["invoice_number", "Invoice number"], ["total_amount", "Invoice total"], ["outstanding_amount", "Outstanding"], ["tax_amount", "Tax"], ["gstin", "GSTIN"], ["pan", "PAN"]] as const).map(([name, label]) => (
                   <label key={name}>{label}
@@ -1243,25 +1245,25 @@ export default function LeadProfilePage() {
                 ))}
               </div>
               <button disabled={reviewSaving} type="submit" style={{ marginTop: 12 }}>{reviewSaving ? "Saving…" : "Approve document"}</button>
-              {reviewError && <p role="alert" style={{ color: "#b91c1c" }}>{reviewError}</p>}
+              {reviewError && <p role="alert" style={{ color: "var(--ip-error)" }}>{reviewError}</p>}
             </form>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 20 }}>
  {/* Extracted Structured Data */}
-            <div style={{ background: "#f8fafc", padding: 16, borderRadius: 8, border: "1px solid #e2e8f0" }}>
-              <strong style={{ fontSize: 13, color: "#0f172a", display: "block", marginBottom: 10 }}>Structured Financial Fields</strong>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, color: "#334155" }}>
+            <div style={{ background: "var(--ip-paper)", padding: 16, borderRadius: 8, border: "1px solid var(--ip-line)" }}>
+              <strong style={{ fontSize: 13, color: "var(--ip-ink)", display: "block", marginBottom: 10 }}>Structured Financial Fields</strong>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, color: "var(--ip-ink)" }}>
                 <div><strong>Invoice Number:</strong> <code>{selectedDocModal.extracted_data?.invoice_number || "N/A"}</code></div>
                 <div><strong>Invoice Date:</strong> {selectedDocModal.extracted_data?.invoice_date || "N/A"}</div>
                 <div><strong>Due Date:</strong> {selectedDocModal.extracted_data?.due_date || "N/A"}</div>
-                <div><strong>Total Invoiced:</strong> <strong style={{ color: "#0f172a" }}>₹ {Number(selectedDocModal.extracted_data?.total_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></div>
-                <div><strong>Outstanding Dues:</strong> <strong style={{ color: "#dc2626" }}>₹ {Number(selectedDocModal.extracted_data?.outstanding_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></div>
-                <div><strong>Payment Status:</strong> <span style={{ textTransform: "uppercase", fontWeight: 700, color: selectedDocModal.extracted_data?.payment_status === "paid" ? "#16a34a" : "#dc2626" }}>{selectedDocModal.extracted_data?.payment_status || "unpaid"}</span></div>
+                <div><strong>Total Invoiced:</strong> <strong style={{ color: "var(--ip-ink)" }}>₹ {Number(selectedDocModal.extracted_data?.total_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></div>
+                <div><strong>Outstanding Dues:</strong> <strong style={{ color: "var(--ip-error)" }}>₹ {Number(selectedDocModal.extracted_data?.outstanding_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong></div>
+                <div><strong>Payment Status:</strong> <span style={{ textTransform: "uppercase", fontWeight: 700, color: selectedDocModal.extracted_data?.payment_status === "paid" ? "var(--ip-success)" : "var(--ip-error)" }}>{selectedDocModal.extracted_data?.payment_status || "unpaid"}</span></div>
                 <div><strong>GSTIN:</strong> <code>{selectedDocModal.extracted_data?.gstin || "Not detected"}</code></div>
                 <div><strong>PAN:</strong> <code>{selectedDocModal.extracted_data?.pan || "Not detected"}</code></div>
  {selectedDocModal.extracted_data?.taxes && (
-                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed #cbd5e1" }}>
-                    <small style={{ color: "#64748b", display: "block", marginBottom: 2 }}>Tax Breakdown:</small>
+                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed var(--ip-line-strong)" }}>
+                    <small style={{ color: "var(--ip-muted)", display: "block", marginBottom: 2 }}>Tax Breakdown:</small>
                     <div>CGST: ₹{selectedDocModal.extracted_data.taxes.cgst || 0} · SGST: ₹{selectedDocModal.extracted_data.taxes.sgst || 0} · IGST: ₹{selectedDocModal.extracted_data.taxes.igst || 0}</div>
                   </div>
  )}
@@ -1269,16 +1271,16 @@ export default function LeadProfilePage() {
             </div>
 
  {/* Raw OCR Text */}
-            <div style={{ background: "#f8fafc", padding: 16, borderRadius: 8, border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "var(--ip-paper)", padding: 16, borderRadius: 8, border: "1px solid var(--ip-line)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <strong style={{ fontSize: 13, color: "#0f172a" }}>Raw OCR Extracted Text</strong>
-                <span style={{ fontSize: 11, color: "#64748b" }}>Tesseract / PyPDF</span>
+                <strong style={{ fontSize: 13, color: "var(--ip-ink)" }}>Raw OCR Extracted Text</strong>
+                <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>Tesseract / PyPDF</span>
               </div>
               <pre style={{
  maxHeight: 220,
  overflowY: "auto",
- background: "#0f172a",
- color: "#e2e8f0",
+ background: "var(--ip-paper)",
+ color: "var(--ip-ink)",
  padding: 12,
  borderRadius: 6,
  fontSize: 11,
@@ -1298,8 +1300,8 @@ export default function LeadProfilePage() {
  onClick={() => setSelectedDocModal(null)}
  style={{
  padding: "8px 18px",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-ink)",
  border: "none",
  borderRadius: 6,
  fontSize: 13,

@@ -1,4 +1,4 @@
-"""Tests for DENSO Solwer TWMS automated draft population, mailbox sync, and received analytics."""
+"""Tests for DENSO InsightPilots TWMS automated draft population, mailbox sync, and received analytics."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -46,8 +46,8 @@ def denso_workflow(tmp_path, monkeypatch):
     engine.dispose()
 
 
-def test_build_denso_solwer_twms_sequence_structure():
-    seq = bedrock.build_denso_solwer_twms_sequence(
+def test_build_denso_insightpilots_twms_sequence_structure():
+    seq = bedrock.build_denso_insightpilots_twms_sequence(
         company="VRL Logistics", contact_first_name="Vijay", steps=4
     )
     assert len(seq) == 4
@@ -55,7 +55,7 @@ def test_build_denso_solwer_twms_sequence_structure():
     assert "VRL Logistics" in seq[0]["subject"]
     assert "logistics costs" in seq[0]["subject"]
     assert "Hi Vijay" in seq[0]["body"]
-    assert "Solwer TWMS" in seq[0]["body"]
+    assert "InsightPilots TWMS" in seq[0]["body"]
     assert "20–30%" in seq[0]["body"]
     assert "15-minute discussion" in seq[0]["body"]
 
@@ -77,7 +77,7 @@ def test_build_denso_solwer_twms_sequence_structure():
 
 def test_enrollment_auto_populates_visible_drafts(denso_workflow):
     client, _, lead_id, contact_id = denso_workflow
-    camp = client.post("/campaigns", json={"name": "Solwer Outreach", "mode": "manual", "delays": [2, 4, 7]}).json()
+    camp = client.post("/campaigns", json={"name": "InsightPilots Outreach", "mode": "manual", "delays": [2, 4, 7]}).json()
     camp_id = camp["id"]
 
     enroll = client.post(f"/campaigns/{camp_id}/enrollments", json={
@@ -93,7 +93,7 @@ def test_enrollment_auto_populates_visible_drafts(denso_workflow):
     # Verify drafts are pre-populated and visible right away
     assert msgs[0]["subject"] == "VRL Logistics’s logistics costs"
     assert "Hi Vijay" in msgs[0]["body"]
-    assert "Solwer TWMS" in msgs[0]["body"]
+    assert "InsightPilots TWMS" in msgs[0]["body"]
     assert msgs[0]["status"] == "draft"
 
     assert "Re: VRL Logistics’s logistics costs" in msgs[1]["subject"]
@@ -109,7 +109,7 @@ def test_mailbox_analytics_and_sync(denso_workflow, monkeypatch):
             mailbox_uid="uid-test-1",
             sender="vijay@vrl.example",
             subject="Re: VRL Logistics’s logistics costs",
-            body="We are interested in Solwer TWMS. Can we schedule a demo call on Thursday at 2 PM?",
+            body="We are interested in InsightPilots TWMS. Can we schedule a demo call on Thursday at 2 PM?",
             classification="meeting_requested",
         ))
 
@@ -147,7 +147,7 @@ def test_direct_outreach_flow_without_campaign(denso_workflow, monkeypatch):
         json={
             "contact_ids": [contact_id],
             "subject": "{{company}}’s logistics costs",
-            "body": "Hi {{First Name}},\n\nDENSO Solwer TWMS presentation attached.",
+            "body": "Hi {{First Name}},\n\nDENSO InsightPilots TWMS presentation attached.",
             "attachment_ids": [att_data["id"]],
             "send_now": True,
         },
@@ -213,8 +213,8 @@ def test_single_email_has_body_and_collateral_together(denso_workflow, monkeypat
     client, factory, lead_id, contact_id = denso_workflow
 
     # 1. Upload collateral attachment
-    file_bytes = b"%PDF-1.7 DENSO SOLWER TWMS Collateral Document"
-    files = {"file": ("Solwer_TWMS_Overview.pdf", file_bytes, "application/pdf")}
+    file_bytes = b"%PDF-1.7 DENSO INSIGHT PILOTS TWMS Collateral Document"
+    files = {"file": ("InsightPilots_TWMS_Overview.pdf", file_bytes, "application/pdf")}
     up_resp = client.post("/attachments/upload", files=files)
     assert up_resp.status_code == 201
     att_id = up_resp.json()["id"]
@@ -254,8 +254,8 @@ def test_single_email_has_body_and_collateral_together(denso_workflow, monkeypat
                         "company_name": "VRL Logistics",
                     }
                 ],
-                "subject": "DENSO Solwer TWMS for {{company}}",
-                "body": "Hi {{First Name}},\n\nPlease find attached the official Solwer TWMS brief.",
+                "subject": "DENSO InsightPilots TWMS for {{company}}",
+                "body": "Hi {{First Name}},\n\nPlease find attached the official InsightPilots TWMS brief.",
                 "attachment_ids": [att_id],
                 "send_now": True,
             },
@@ -272,7 +272,7 @@ def test_single_email_has_body_and_collateral_together(denso_workflow, monkeypat
     # 3. Verify exactly ONE email was sent, and it contains BOTH the body and the attachment
     assert len(sent_mimes) == 1, f"Expected 1 email sent, but got {len(sent_mimes)}"
     mime = sent_mimes[0]
-    assert mime["Subject"] == "DENSO Solwer TWMS for VRL Logistics"
+    assert mime["Subject"] == "DENSO InsightPilots TWMS for VRL Logistics"
     assert mime["To"] == "vijay@vrl.example"
     assert mime.get_content_type() == "multipart/mixed"
 
@@ -284,13 +284,13 @@ def test_single_email_has_body_and_collateral_together(denso_workflow, monkeypat
 
     # Find the pdf attachment part and check filename
     pdf_part = next(p for p in parts if p.get_content_type() == "application/pdf")
-    assert pdf_part.get_filename() == "Solwer_TWMS_Overview.pdf"
+    assert pdf_part.get_filename() == "InsightPilots_TWMS_Overview.pdf"
     assert pdf_part.get_content_disposition() == "attachment"
     assert pdf_part.get_payload(decode=True) == file_bytes
 
     # Find the text part and check body
     text_part = next(p for p in parts if p.get_content_type() == "text/plain")
-    assert "Please find attached the official Solwer TWMS brief" in text_part.get_content()
+    assert "Please find attached the official InsightPilots TWMS brief" in text_part.get_content()
 
 
 

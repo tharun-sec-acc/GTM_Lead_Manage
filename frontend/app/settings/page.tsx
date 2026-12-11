@@ -11,7 +11,7 @@ export default function SettingsRedirect() {
   }, [router]);
 
   return (
-    <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>
+    <div style={{ padding: "40px", textAlign: "center", color: "var(--ip-muted)" }}>
       <p>Redirecting to Organization Settings...</p>
     </div>
   );

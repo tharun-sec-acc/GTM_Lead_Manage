@@ -149,7 +149,49 @@ class InvoiceResponse(BaseModel):
     paid_at: datetime | None
     payment_method: str | None
     notes: str | None
+    share_token: str | None = None
+    signature_name: str | None = None
+    signature_email: str | None = None
+    signature_consent: bool = False
+    signature_method: str | None = None
+    signed_at: datetime | None = None
+    signature_hash: str | None = None
     created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InvoiceSignRequest(BaseModel):
+    signature_name: str = Field(min_length=2, max_length=160)
+    signature_email: str = Field(min_length=3, max_length=160)
+    consent: bool = False
+
+
+class InvoiceShareResponse(BaseModel):
+    invoice_id: str
+    share_token: str
+    share_path: str
+
+
+class PublicInvoiceResponse(BaseModel):
+    invoice_number: str
+    customer_name: str
+    customer_email: str
+    amount: float
+    tax_amount: float
+    total_amount: float
+    currency: str
+    status: str
+    due_date: date | None
+    notes: str | None
+    issued_at: datetime
+    organization_name: str
+    is_signed: bool
+    signature_name: str | None = None
+    signature_email: str | None = None
+    signed_at: datetime | None = None
+    signature_hash: str | None = None
+    payment_url: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

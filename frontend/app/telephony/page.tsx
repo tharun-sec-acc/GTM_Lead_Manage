@@ -612,7 +612,7 @@ function TelephonyContent() {
     <div style={{ padding: "28px 32px", maxWidth: 1440, margin: "0 auto" }}>
  {/* Header Banner */}
       <div style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%)",
+ background: "#183C49",
  borderRadius: 20,
  padding: "26px 32px",
  color: "#ffffff",
@@ -706,7 +706,7 @@ function TelephonyContent() {
       </div>
 
  {/* Navigation Tabs */}
-      <div style={{ display: "flex", gap: 8, borderBottom: "2px solid #e2e8f0", marginBottom: 24 }}>
+      <div style={{ display: "flex", gap: 8, borderBottom: "2px solid var(--ip-line)", marginBottom: 24 }}>
         <button
  onClick={() => setActiveTab("sarvam_agent")}
  style={{
@@ -789,8 +789,8 @@ function TelephonyContent() {
         <div>
  {/* Top Lead 360 Selector Bar */}
           <div style={{
- background: "#ffffff",
- border: "1px solid #e2e8f0",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line)",
  borderRadius: 16,
  padding: "16px 20px",
  marginBottom: 20,
@@ -804,7 +804,7 @@ function TelephonyContent() {
             <div style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 280 }}>
               <span style={{ fontSize: 20 }}><UiIcon name="target" size={16} /></span>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
  Contextual Calling Target — Select CRM Lead
                 </div>
                 <select
@@ -814,11 +814,11 @@ function TelephonyContent() {
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13,
  fontWeight: 700,
- color: "#0f172a",
- background: "#f8fafc",
+ color: "var(--ip-ink)",
+ background: "var(--ip-paper)",
  marginTop: 4,
  }}
  >
@@ -833,14 +833,14 @@ function TelephonyContent() {
             </div>
 
  {loadingContext && (
-              <span style={{ fontSize: 12, color: "#6366f1", fontWeight: 600 }}>
+              <span style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 600 }}>
  <UiIcon name="clock" size={12} /> Resolving Lead 360 intelligence &amp; dialect...
               </span>
  )}
 
  {crmLeads.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>Quick Pick:</span>
+                <span style={{ fontSize: 11, color: "var(--ip-faint)", fontWeight: 600 }}>Quick Pick:</span>
  {crmLeads.slice(0, 3).map((l) => (
                   <button
  key={l.id}
@@ -866,8 +866,8 @@ function TelephonyContent() {
  {/* Lead 360 AI Intelligence Dossier Card */}
  {leadContext && (
             <div style={{
- background: "linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)",
- border: "1px solid #c7d2fe",
+ background: "linear-gradient(135deg, var(--ip-paper) 0%, var(--ip-primary-soft) 100%)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 16,
  padding: "16px 20px",
  marginBottom: 20,
@@ -879,36 +879,36 @@ function TelephonyContent() {
                   <span style={{ fontWeight: 800, fontSize: 14, color: "#1e1b4b" }}>
  Lead 360 Intelligence Dossier — {leadContext.company_name}
                   </span>
-                  <span style={{ fontSize: 11, background: "#4f46e5", color: "#fff", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
+                  <span style={{ fontSize: 11, background: "var(--ip-primary)", color: "var(--ip-on-primary)", padding: "2px 8px", borderRadius: 999, fontWeight: 700 }}>
  Calibrated: {leadContext.language_name}
                   </span>
                 </div>
                 <Link
  href={`/leads/${leadContext.lead_id}`}
- style={{ fontSize: 12, color: "#4f46e5", fontWeight: 700, textDecoration: "none" }}
+ style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 700, textDecoration: "none" }}
  >
  Open Full Lead Profile →
                 </Link>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, fontSize: 12 }}>
-                <div style={{ background: "#ffffff", padding: "8px 12px", borderRadius: 8, border: "1px solid #e0e7ff" }}>
-                  <div style={{ color: "#64748b", fontWeight: 600 }}>Decision Maker</div>
-                  <div style={{ fontWeight: 700, color: "#0f172a", marginTop: 2 }}>
+                <div style={{ background: "var(--ip-surface)", padding: "8px 12px", borderRadius: 8, border: "1px solid #e0e7ff" }}>
+                  <div style={{ color: "var(--ip-muted)", fontWeight: 600 }}>Decision Maker</div>
+                  <div style={{ fontWeight: 700, color: "var(--ip-ink)", marginTop: 2 }}>
  {leadContext.contact_name} ({leadContext.contact_title})
                   </div>
                 </div>
 
-                <div style={{ background: "#ffffff", padding: "8px 12px", borderRadius: 8, border: "1px solid #e0e7ff" }}>
-                  <div style={{ color: "#64748b", fontWeight: 600 }}>Location &amp; Indic Mapping</div>
-                  <div style={{ fontWeight: 700, color: "#0f172a", marginTop: 2 }}>
+                <div style={{ background: "var(--ip-surface)", padding: "8px 12px", borderRadius: 8, border: "1px solid #e0e7ff" }}>
+                  <div style={{ color: "var(--ip-muted)", fontWeight: 600 }}>Location &amp; Indic Mapping</div>
+                  <div style={{ fontWeight: 700, color: "var(--ip-ink)", marginTop: 2 }}>
  {leadContext.location} <UiIcon name="arrowRight" size={12} /> <strong>{leadContext.language_name}</strong>
                   </div>
                 </div>
 
  {leadContext.has_overdue_invoice && (
-                  <div style={{ background: "#fef2f2", padding: "8px 12px", borderRadius: 8, border: "1px solid #fecaca" }}>
-                    <div style={{ color: "#b91c1c", fontWeight: 700 }}> Overdue Invoice Detected</div>
+                  <div style={{ background: "var(--ip-error-soft)", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-error-soft)" }}>
+                    <div style={{ color: "var(--ip-error)", fontWeight: 700 }}> Overdue Invoice Detected</div>
                     <div style={{ color: "#7f1d1d", fontWeight: 600, marginTop: 2 }}>
  Invoice #{leadContext.overdue_invoice_number} • Accounts Settlement Persona Active
                     </div>
@@ -916,8 +916,8 @@ function TelephonyContent() {
  )}
 
  {leadContext.has_active_deal && (
-                  <div style={{ background: "#f0fdf4", padding: "8px 12px", borderRadius: 8, border: "1px solid #bbf7d0" }}>
-                    <div style={{ color: "#15803d", fontWeight: 700 }}> Active Deal in Pipeline</div>
+                  <div style={{ background: "var(--ip-success-soft)", padding: "8px 12px", borderRadius: 8, border: "1px solid var(--ip-success-soft)" }}>
+                    <div style={{ color: "var(--ip-success)", fontWeight: 700 }}> Active Deal in Pipeline</div>
                     <div style={{ color: "#14532d", fontWeight: 600, marginTop: 2 }}>
  {leadContext.deal_name} • Enterprise Briefing Persona Active
                     </div>
@@ -930,7 +930,7 @@ function TelephonyContent() {
  {/* Central OS Auto-Sync Success Report Banner */}
  {syncSuccessResult && (
             <div style={{
- background: "#ecfdf5",
+ background: "var(--ip-success-soft)",
  border: "2px solid #10b981",
  borderRadius: 16,
  padding: "20px 24px",
@@ -941,32 +941,32 @@ function TelephonyContent() {
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontSize: 24 }}><UiIcon name="bolt" size={16} /></span>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#065f46" }}>
+                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "var(--ip-success)" }}>
  Central OS Auto-Sync Completed Successfully!
                     </h3>
-                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#047857" }}>
+                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--ip-success)" }}>
  Outcome: <strong>{syncSuccessResult.disposition_label}</strong> • Sentiment: <strong>{syncSuccessResult.sentiment.toUpperCase()}</strong> • Duration: {formatTimer(syncSuccessResult.duration_seconds)}
                     </p>
                   </div>
                 </div>
                 <button
  onClick={() => setSyncSuccessResult(null)}
- style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "#065f46" }}
+ style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--ip-success)" }}
  >
  ✕
                 </button>
               </div>
 
-              <div style={{ background: "#ffffff", padding: 12, borderRadius: 10, border: "1px solid #a7f3d0", marginBottom: 12, fontSize: 13, color: "#064e3b" }}>
+              <div style={{ background: "var(--ip-surface)", padding: 12, borderRadius: 10, border: "1px solid var(--ip-success-soft)", marginBottom: 12, fontSize: 13, color: "#064e3b" }}>
                 <strong> AI Executive Summary:</strong> {syncSuccessResult.ai_summary}
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#047857", textTransform: "uppercase" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-success)", textTransform: "uppercase" }}>
  Automations Executed Across Central OS:
                 </div>
  {syncSuccessResult.actions_triggered?.map((act: string, idx: number) => (
-                  <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#065f46" }}>
+                  <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--ip-success)" }}>
                     <span style={{ color: "#10b981", fontWeight: 800 }}>✓</span>
                     <span>{act}</span>
                   </div>
@@ -979,17 +979,17 @@ function TelephonyContent() {
  {/* Left Column: Outbound AI Dispatcher & Interactive Simulator */}
             <div>
  {/* Dispatch Form Card */}
-              <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                   <div>
-                    <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                    <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Sarvam AI Autonomous Voice Agent
                     </h2>
-                    <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
+                    <p style={{ margin: "4px 0 0", color: "var(--ip-muted)", fontSize: 13 }}>
  Outbound conversational AI calling with native Indian accents, regional dialects, and real-time Central OS qualification.
                     </p>
                   </div>
-                  <span style={{ fontSize: 11, background: "#eef2ff", color: "#4f46e5", padding: "4px 10px", borderRadius: 999, fontWeight: 700, border: "1px solid #c7d2fe" }}>
+                  <span style={{ fontSize: 11, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "4px 10px", borderRadius: 999, fontWeight: 700, border: "1px solid var(--ip-line-strong)" }}>
  11 Indic Languages
                   </span>
                 </div>
@@ -997,13 +997,13 @@ function TelephonyContent() {
                 <form onSubmit={handleLaunchSarvamAgent}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  INDIAN LANGUAGE &amp; DIALECT
                       </label>
                       <select
  value={selectedLang}
  onChange={(e) => setSelectedLang(e.target.value)}
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600 }}
  >
  {sarvamLanguages.map((l) => (
                           <option key={l.code} value={l.code}>{l.name}</option>
@@ -1012,13 +1012,13 @@ function TelephonyContent() {
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  B2B AGENT PERSONA
                       </label>
                       <select
  value={selectedPersona}
  onChange={(e) => setSelectedPersona(e.target.value)}
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600 }}
  >
  {sarvamPersonas.length > 0 ? (
  sarvamPersonas.map((p) => (
@@ -1041,7 +1041,7 @@ function TelephonyContent() {
 
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  DESTINATION PHONE NUMBER
                       </label>
                       <input
@@ -1050,12 +1050,12 @@ function TelephonyContent() {
  onChange={(e) => setAgentPhone(e.target.value)}
  placeholder="+91-98450-XXXXX"
  required
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, fontFamily: "monospace", fontWeight: 600 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontFamily: "monospace", fontWeight: 600 }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  LEAD &amp; COMPANY NAME
                       </label>
                       <div style={{ display: "flex", gap: 6 }}>
@@ -1064,28 +1064,28 @@ function TelephonyContent() {
  value={agentLeadName}
  onChange={(e) => setAgentLeadName(e.target.value)}
  placeholder="Contact Name"
- style={{ width: "50%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "50%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                         />
                         <input
  type="text"
  value={agentCompanyName}
  onChange={(e) => setAgentCompanyName(e.target.value)}
  placeholder="Company Name"
- style={{ width: "50%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "50%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                         />
                       </div>
                     </div>
                   </div>
 
                   <div style={{ marginBottom: 16 }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  AUTONOMOUS CALL OBJECTIVE &amp; PROMPT
                     </label>
                     <textarea
  rows={2}
  value={agentObjective}
  onChange={(e) => setAgentObjective(e.target.value)}
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                     />
                   </div>
 
@@ -1095,8 +1095,8 @@ function TelephonyContent() {
  disabled={agentLaunching}
  style={{
  flex: 1,
- background: "linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)",
- color: "#fff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 10,
  padding: "12px 20px",
@@ -1117,9 +1117,9 @@ function TelephonyContent() {
  onClick={handleBatchCampaign}
  disabled={batchLaunching}
  style={{
- background: "#f1f5f9",
- color: "#334155",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface-2)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 10,
  padding: "12px 18px",
  fontWeight: 700,
@@ -1134,7 +1134,7 @@ function TelephonyContent() {
 
  {/* Agent Launch Result Banner */}
  {agentResult && (
-                  <div style={{ marginTop: 16, padding: 14, background: "#ecfdf5", border: "1px solid #6ee7b7", borderRadius: 10, color: "#065f46", fontSize: 13 }}>
+                  <div style={{ marginTop: 16, padding: 14, background: "var(--ip-success-soft)", border: "1px solid #6ee7b7", borderRadius: 10, color: "var(--ip-success)", fontSize: 13 }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                       <div style={{ fontWeight: 700 }}>✓ Voice Agent Call Dispatched Successfully!</div>
  {agentResult.audio_base64 && (
@@ -1156,14 +1156,14 @@ function TelephonyContent() {
  )}
                     </div>
                     <div style={{ marginTop: 2 }}>Call ID: <code>{agentResult.call_id}</code> • Language: <strong>{agentResult.language_name}</strong></div>
-                    <div style={{ marginTop: 4, fontStyle: "italic", color: "#047857" }}>
+                    <div style={{ marginTop: 4, fontStyle: "italic", color: "var(--ip-success)" }}>
  &ldquo;{agentResult.initial_greeting}&rdquo;
                     </div>
                   </div>
  )}
 
  {batchResult && (
-                  <div style={{ marginTop: 16, padding: 14, background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 10, color: "#166534", fontSize: 13 }}>
+                  <div style={{ marginTop: 16, padding: 14, background: "var(--ip-success-soft)", border: "1px solid #86efac", borderRadius: 10, color: "var(--ip-success)", fontSize: 13 }}>
                     <div style={{ fontWeight: 700, marginBottom: 2 }}> Batch Campaign Completed!</div>
                     <div>Dispatched: <strong>{batchResult.dispatched_count}</strong> calls • Success: <strong>{batchResult.success_count}</strong> • Persona: {batchResult.agent_persona}</div>
                   </div>
@@ -1171,13 +1171,13 @@ function TelephonyContent() {
               </div>
 
  {/* Interactive Voice Simulator Card */}
-              <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, marginBottom: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                   <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Multi-Turn AI Speech Simulator
                     </h3>
-                    <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>
+                    <p style={{ margin: "4px 0 0", color: "var(--ip-muted)", fontSize: 12 }}>
  Test simulated voice conversations with Sarvam AI natural turn-taking before dispatching live calls.
                     </p>
                   </div>
@@ -1185,20 +1185,20 @@ function TelephonyContent() {
                     <select
  value={voiceSpeed}
  onChange={(e) => setVoiceSpeed(e.target.value)}
- style={{ fontSize: 11, padding: "3px 6px", borderRadius: 6, border: "1px solid #cbd5e1" }}
+ style={{ fontSize: 11, padding: "3px 6px", borderRadius: 6, border: "1px solid var(--ip-line-strong)" }}
  >
                       <option value="0.9">0.9x Speed</option>
                       <option value="1.0">1.0x Speed</option>
                       <option value="1.15">1.15x Speed</option>
                     </select>
-                    <span style={{ fontSize: 11, background: "#f8fafc", color: "#475569", padding: "4px 8px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                    <span style={{ fontSize: 11, background: "var(--ip-paper)", color: "var(--ip-muted)", padding: "4px 8px", borderRadius: 6, border: "1px solid var(--ip-line)" }}>
  {selectedPersona.split(" ")[0]}
                     </span>
                   </div>
                 </div>
 
  {/* Chat Turn History */}
-                <div style={{ background: "#f8fafc", borderRadius: 12, padding: 16, minHeight: 220, maxHeight: 300, overflowY: "auto", border: "1px solid #e2e8f0", marginBottom: 14 }}>
+                <div style={{ background: "var(--ip-paper)", borderRadius: 12, padding: 16, minHeight: 220, maxHeight: 300, overflowY: "auto", border: "1px solid var(--ip-line)", marginBottom: 14 }}>
  {simTurns.map((turn, idx) => (
                     <div
  key={idx}
@@ -1215,8 +1215,8 @@ function TelephonyContent() {
  onClick={() => playSpeechAudio(turn.text, turn.audio_base64)}
  title="Listen to synthesized audio"
  style={{
- background: "#f1f5f9",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface-2)",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: "50%",
  width: 28,
  height: 28,
@@ -1247,14 +1247,14 @@ function TelephonyContent() {
                         </div>
                       </div>
  {turn.intent && (
-                        <span style={{ fontSize: 10, color: "#64748b", marginTop: 3, fontWeight: 600 }}>
+                        <span style={{ fontSize: 10, color: "var(--ip-muted)", marginTop: 3, fontWeight: 600 }}>
  Intent: {turn.intent} • Confidence: {Math.round((turn.confidence || 0.96) * 100)}%
                         </span>
  )}
                     </div>
  ))}
  {simLoading && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#6366f1", fontStyle: "italic" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--ip-primary)", fontStyle: "italic" }}>
                       <span>Generating Sarvam Indic voice synthesis...</span>
                     </div>
  )}
@@ -1267,14 +1267,14 @@ function TelephonyContent() {
  value={simInput}
  onChange={(e) => setSimInput(e.target.value)}
  placeholder="Type what customer says (e.g. 'Price kitna hai?', 'Kal 3 baje demo karo')..."
- style={{ flex: 1, padding: "10px 14px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ flex: 1, padding: "10px 14px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                   <button
  type="submit"
  disabled={simLoading}
  style={{
- background: "#4f46e5",
- color: "#fff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  borderRadius: 8,
  padding: "0 20px",
@@ -1301,7 +1301,7 @@ function TelephonyContent() {
                     <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: "#ffffff" }}>
  Conclude Call &amp; Auto-Sync with Central OS
                     </h3>
-                    <p style={{ margin: "2px 0 0", color: "#94a3b8", fontSize: 12 }}>
+                    <p style={{ margin: "2px 0 0", color: "var(--ip-faint)", fontSize: 12 }}>
  One click updates the Lead lifecycle stage, books a Calendar meeting, adds a Kanban task, and triggers Meta Cloud WhatsApp.
                     </p>
                   </div>
@@ -1397,12 +1397,12 @@ function TelephonyContent() {
 
  {/* Right Column: Indic Language Matrix & Quick Prompts */}
             <div>
-              <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 20, marginBottom: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 20, marginBottom: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                  <h3 style={{ fontSize: 15, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Supported Indic Languages ({sarvamLanguages.length})
                   </h3>
-                  <span style={{ fontSize: 11, color: "#64748b" }}>Sarvam AI Bulbul</span>
+                  <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>Sarvam AI Bulbul</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 360, overflowY: "auto" }}>
  {sarvamLanguages.map((lang) => (
@@ -1421,24 +1421,24 @@ function TelephonyContent() {
  }}
  >
                       <div>
-                        <span style={{ fontWeight: 700, fontSize: 13, color: "#0f172a" }}>{lang.name}</span>
-                        <span style={{ fontSize: 11, color: "#64748b", marginLeft: 8 }}>({lang.code})</span>
+                        <span style={{ fontWeight: 700, fontSize: 13, color: "var(--ip-ink)" }}>{lang.name}</span>
+                        <span style={{ fontSize: 11, color: "var(--ip-muted)", marginLeft: 8 }}>({lang.code})</span>
  {lang.default_voice && (
-                          <span style={{ fontSize: 10, color: "#4f46e5", marginLeft: 6, background: "rgba(79, 70, 229, 0.1)", padding: "1px 5px", borderRadius: 4 }}>
+                          <span style={{ fontSize: 10, color: "var(--ip-primary)", marginLeft: 6, background: "rgba(79, 70, 229, 0.1)", padding: "1px 5px", borderRadius: 4 }}>
  Voice: {lang.default_voice}
                           </span>
  )}
                       </div>
  {selectedLang === lang.code && (
-                        <span style={{ fontSize: 12, color: "#4f46e5", fontWeight: 800 }}>✓ Selected</span>
+                        <span style={{ fontSize: 12, color: "var(--ip-primary)", fontWeight: 800 }}>✓ Selected</span>
  )}
                     </div>
  ))}
                 </div>
               </div>
 
-              <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-                <h3 style={{ fontSize: 15, fontWeight: 800, margin: "0 0 12px", color: "#0f172a" }}>
+              <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 20, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+                <h3 style={{ fontSize: 15, fontWeight: 800, margin: "0 0 12px", color: "var(--ip-ink)" }}>
  Contextual Indic Prompts &amp; Personas
                 </h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1448,7 +1448,7 @@ function TelephonyContent() {
  setSelectedPersona("Vikram (Urgent AIS-140 Compliance Officer)");
  setAgentObjective("AIS-140 GPS Compliance certification & subsidized hardware installation package.");
  }}
- style={{ textAlign: "left", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "#334155" }}
+ style={{ textAlign: "left", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "var(--ip-ink)" }}
  >
                     <strong>GPS Compliance Pitch:</strong> Introduce AIS-140 certificate mandate and 15% fleet subsidy.
                   </button>
@@ -1458,7 +1458,7 @@ function TelephonyContent() {
  setSelectedPersona("Kavita (Accounts & Commercial Settlement)");
  setAgentObjective("Courteous follow-up regarding commercial invoice settlement and immediate UPI/NEFT link.");
  }}
- style={{ textAlign: "left", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "#334155" }}
+ style={{ textAlign: "left", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "var(--ip-ink)" }}
  >
                     <strong>Accounts Settlement:</strong> Polite settlement reminder with WhatsApp UPI payment room.
                   </button>
@@ -1468,7 +1468,7 @@ function TelephonyContent() {
  setSelectedPersona("Arjun (Enterprise Fleet Telematics Specialist)");
  setAgentObjective("Executive briefing on fleet telematics, fuel theft monitoring, and automated GST e-way bills.");
  }}
- style={{ textAlign: "left", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "#334155" }}
+ style={{ textAlign: "left", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "var(--ip-ink)" }}
  >
                     <strong>Enterprise Director Briefing:</strong> Schedule 15-min solutions architecture call.
                   </button>
@@ -1478,7 +1478,7 @@ function TelephonyContent() {
  setSelectedPersona("Ananya (Customer Retention & CPQ Specialist)");
  setAgentObjective("90-Day Enterprise Contract Renewal and proactive CPQ proposal review.");
  }}
- style={{ textAlign: "left", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "#334155" }}
+ style={{ textAlign: "left", background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 8, padding: 10, fontSize: 12, cursor: "pointer", color: "var(--ip-ink)" }}
  >
                     <strong>Contract Renewal Pitch:</strong> Confirm active vehicles and lock multi-year savings.
                   </button>
@@ -1493,17 +1493,17 @@ function TelephonyContent() {
  {activeTab === "webcalling" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
  {/* Left Column: Softphone Console */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
-                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Manual call logging
                 </h2>
-                <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
+                <p style={{ margin: "4px 0 0", color: "var(--ip-muted)", fontSize: 13 }}>
  Record the details of a call made outside InsightPilots.
                 </p>
               </div>
-              <span style={{ fontSize: 11, background: "#ecfdf5", color: "#059669", padding: "4px 10px", borderRadius: 999, fontWeight: 700, border: "1px solid #a7f3d0" }}>
+              <span style={{ fontSize: 11, background: "var(--ip-success-soft)", color: "#059669", padding: "4px 10px", borderRadius: 999, fontWeight: 700, border: "1px solid var(--ip-success-soft)" }}>
  <UiIcon name="radio" size={10} /> Call log
               </span>
             </div>
@@ -1558,8 +1558,8 @@ function TelephonyContent() {
  ) : (
                 <div>
                   <div style={{ fontSize: 36, marginBottom: 8 }}><UiIcon name="mic" size={16} /></div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: "#334155" }}>Ready to log a call</div>
-                  <div style={{ fontSize: 13, color: "#64748b", marginTop: 4 }}>
+                  <div style={{ fontWeight: 700, fontSize: 15, color: "var(--ip-ink)" }}>Ready to log a call</div>
+                  <div style={{ fontSize: 13, color: "var(--ip-muted)", marginTop: 4 }}>
  Enter the number or select a lead before logging the call.
                   </div>
                 </div>
@@ -1569,7 +1569,7 @@ function TelephonyContent() {
  {/* Quick Dial Form */}
  {!activeCall && (
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  PHONE NUMBER
                 </label>
                 <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
@@ -1582,7 +1582,7 @@ function TelephonyContent() {
  flex: 1,
  padding: "12px 14px",
  borderRadius: 10,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 15,
  fontFamily: "monospace",
  fontWeight: 600,
@@ -1612,12 +1612,12 @@ function TelephonyContent() {
 
  {/* Quick-Dial CRM Leads */}
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#64748b", marginBottom: 8, textTransform: "uppercase" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 8, textTransform: "uppercase" }}>
  Log a call for a lead
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                  {crmLeads.length === 0 && (
-                  <div style={{ padding: "14px", borderRadius: 10, border: "1px dashed #cbd5e1", color: "#64748b", fontSize: 12.5 }}>
+                  <div style={{ padding: "14px", borderRadius: 10, border: "1px dashed var(--ip-line-strong)", color: "var(--ip-muted)", fontSize: 12.5 }}>
                     No CRM leads yet. Import or create a lead with a phone number to dial from here.
                   </div>
                 )}
@@ -1629,14 +1629,14 @@ function TelephonyContent() {
  alignItems: "center",
  justifyContent: "space-between",
  padding: "10px 14px",
- background: "#f8fafc",
+ background: "var(--ip-paper)",
  borderRadius: 10,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  }}
  >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: "#0f172a" }}>{lead.company_name}</div>
-                      <div style={{ fontSize: 11, color: "#64748b" }}>{lead.phone || "+91-98450-XXXXX"}</div>
+                      <div style={{ fontWeight: 700, fontSize: 13, color: "var(--ip-ink)" }}>{lead.company_name}</div>
+                      <div style={{ fontSize: 11, color: "var(--ip-muted)" }}>{lead.phone || "+91-98450-XXXXX"}</div>
                     </div>
                     <button
  onClick={() => handleDial(lead.phone || phoneNumber, lead.id)}
@@ -1660,24 +1660,24 @@ function TelephonyContent() {
           </div>
 
  {/* Right Column: WebCall Link Generator */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
             <div style={{ marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Browser conversation demo
                 </h2>
                 <span style={{ fontSize: 11, background: "#e0f2fe", color: "#0369a1", padding: "2px 8px", borderRadius: 6, fontWeight: 700 }}>
  Text preview
                 </span>
               </div>
-              <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
+              <p style={{ margin: 0, color: "var(--ip-muted)", fontSize: 13 }}>
  Create a link to the browser text demo. Live browser audio and phone calls are separate services.
               </p>
             </div>
 
-            <form onSubmit={handleCreateWebCallLink} style={{ background: "#f8fafc", padding: 18, borderRadius: 12, border: "1px solid #e2e8f0", marginBottom: 20 }}>
+            <form onSubmit={handleCreateWebCallLink} style={{ background: "var(--ip-paper)", padding: 18, borderRadius: 12, border: "1px solid var(--ip-line)", marginBottom: 20 }}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  PROSPECT OR BUYER NAME
                 </label>
                 <input
@@ -1686,12 +1686,12 @@ function TelephonyContent() {
  onChange={(e) => setWebCallRecipient(e.target.value)}
  placeholder="e.g. Ramesh Narayanan (Managing Director)"
  required
- style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div style={{ marginBottom: 14 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 4 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 4 }}>
  CALL OBJECTIVE / PURPOSE
                 </label>
                 <input
@@ -1700,7 +1700,7 @@ function TelephonyContent() {
  onChange={(e) => setWebCallPurpose(e.target.value)}
  placeholder="e.g. AIS-140 GPS Compliance Architecture Review"
  required
- style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
@@ -1725,7 +1725,7 @@ function TelephonyContent() {
 
  {/* Generated Links List */}
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#64748b", marginBottom: 10, textTransform: "uppercase" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 10, textTransform: "uppercase" }}>
  Active WebCall Links ({webCallLinks.length})
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1733,33 +1733,33 @@ function TelephonyContent() {
                   <div
  key={link.call_id}
  style={{
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  borderRadius: 12,
  padding: 14,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  }}
  >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14, color: "#0f172a" }}>{link.recipient_name}</span>
-                      <span style={{ fontSize: 11, background: "#f0fdf4", color: "#16a34a", padding: "2px 8px", borderRadius: 6, fontWeight: 700 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, color: "var(--ip-ink)" }}>{link.recipient_name}</span>
+                      <span style={{ fontSize: 11, background: "var(--ip-success-soft)", color: "#16a34a", padding: "2px 8px", borderRadius: 6, fontWeight: 700 }}>
  Active Link
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#64748b", marginBottom: 10 }}>{link.purpose}</div>
+                    <div style={{ fontSize: 12, color: "var(--ip-muted)", marginBottom: 10 }}>{link.purpose}</div>
 
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <input
  type="text"
  readOnly
  value={typeof window !== "undefined" ? `${window.location.origin}${link.webcall_url}` : link.webcall_url}
- style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid #e2e8f0", fontSize: 11, background: "#f8fafc", color: "#475569", fontFamily: "monospace" }}
+ style={{ flex: 1, padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line)", fontSize: 11, background: "var(--ip-paper)", color: "var(--ip-muted)", fontFamily: "monospace" }}
                       />
                       <button
  onClick={() => handleCopyLink(link.webcall_url)}
  style={{
  background: copiedLink === link.webcall_url ? "#10b981" : "#f1f5f9",
  color: copiedLink === link.webcall_url ? "#fff" : "#0f172a",
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  borderRadius: 6,
  padding: "6px 12px",
  fontSize: 11,
@@ -1800,13 +1800,13 @@ function TelephonyContent() {
  {activeTab === "carrier_voice" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
  {/* Dialpad Console */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
-                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Carrier call log
                 </h2>
-                <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
+                <p style={{ margin: "4px 0 0", color: "var(--ip-muted)", fontSize: 13 }}>
  Log a call made with your phone carrier. This dialpad saves the number for reference.
                 </p>
               </div>
@@ -1814,7 +1814,7 @@ function TelephonyContent() {
               <select
  value={carrierProvider}
  onChange={(e: any) => setCarrierProvider(e.target.value)}
- style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 700 }}
+ style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 12, fontWeight: 700 }}
  >
                 <option value="exotel">Exotel (India Landline)</option>
                 <option value="twilio">Twilio Global SIP</option>
@@ -1825,7 +1825,7 @@ function TelephonyContent() {
 
  {/* Dial Number Input */}
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  DESTINATION NUMBER
               </label>
               <input
@@ -1856,11 +1856,11 @@ function TelephonyContent() {
  style={{
  height: 52,
  borderRadius: 12,
- border: "1px solid #e2e8f0",
- background: "#f8fafc",
+ border: "1px solid var(--ip-line)",
+ background: "var(--ip-paper)",
  fontSize: 20,
  fontWeight: 700,
- color: "#0f172a",
+ color: "var(--ip-ink)",
  cursor: "pointer",
  boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
  }}
@@ -1914,19 +1914,19 @@ function TelephonyContent() {
           </div>
 
  {/* Disposition & CRM Note Taker */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-            <h3 style={{ fontSize: 16, fontWeight: 800, margin: "0 0 16px", color: "#0f172a" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+            <h3 style={{ fontSize: 16, fontWeight: 800, margin: "0 0 16px", color: "var(--ip-ink)" }}>
  Call Disposition &amp; CRM Notes
             </h3>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  CALL OUTCOME (DISPOSITION)
               </label>
               <select
  value={callDisposition}
  onChange={(e) => setCallDisposition(e.target.value)}
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600 }}
  >
                 <option value="connected_interested">Connected - Expressed Interest in Demo</option>
                 <option value="meeting_requested">Meeting Requested / Briefing Booked</option>
@@ -1939,7 +1939,7 @@ function TelephonyContent() {
             </div>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  CALL NOTES &amp; ACTION ITEMS
               </label>
               <textarea
@@ -1947,11 +1947,11 @@ function TelephonyContent() {
  value={callNotes}
  onChange={(e) => setCallNotes(e.target.value)}
  placeholder="Discussed fleet size, current telematics provider contract expiring next month, requested proposal..."
- style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
               />
             </div>
 
-            <div style={{ background: "#f8fafc", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 12, color: "#64748b" }}>
+            <div style={{ background: "var(--ip-paper)", padding: 14, borderRadius: 10, border: "1px solid var(--ip-line)", fontSize: 12, color: "var(--ip-muted)" }}>
  All call durations, recordings, and disposition tags automatically synchronize with the CRM Lead Activity Timeline.
             </div>
           </div>
@@ -1962,13 +1962,13 @@ function TelephonyContent() {
  {activeTab === "recordings_vault" && (
         <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr", gap: 24 }}>
  {/* Call Records Table */}
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+          <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
               <div>
-                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Call Vault &amp; Recordings
                 </h2>
-                <p style={{ margin: "2px 0 0", color: "#64748b", fontSize: 12 }}>
+                <p style={{ margin: "2px 0 0", color: "var(--ip-muted)", fontSize: 12 }}>
  Review recorded call activity. Transcripts and recordings appear when a provider supplies them.
                 </p>
               </div>
@@ -1979,12 +1979,12 @@ function TelephonyContent() {
  placeholder="Search calls, numbers, notes..."
  value={searchVault}
  onChange={(e) => setSearchVault(e.target.value)}
- style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 12, width: 200 }}
+ style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 12, width: 200 }}
                 />
                 <select
  value={vaultFilter}
  onChange={(e: any) => setVaultFilter(e.target.value)}
- style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 12, fontWeight: 600 }}
+ style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", fontSize: 12, fontWeight: 600 }}
  >
                   <option value="all">All Types</option>
                   <option value="pstn">Carrier PSTN</option>
@@ -2013,7 +2013,7 @@ function TelephonyContent() {
                       <span style={{ fontSize: 16 }}>
  {call.from_number.includes("Web") ? "" : call.from_number.includes("AI") ? "" : ""}
                       </span>
-                      <strong style={{ fontSize: 14, color: "#0f172a" }}>{call.to_number}</strong>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>{call.to_number}</strong>
                     </div>
                     <span style={{
  fontSize: 11,
@@ -2027,13 +2027,13 @@ function TelephonyContent() {
                     </span>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#64748b" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "var(--ip-muted)" }}>
                     <span>Duration: <strong>{formatTimer(call.duration_seconds)}</strong></span>
                     <span>{new Date(call.created_at).toLocaleString()}</span>
                   </div>
 
  {call.notes && (
-                    <div style={{ fontSize: 12, color: "#475569", marginTop: 6, fontStyle: "italic" }}>
+                    <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 6, fontStyle: "italic" }}>
  &ldquo;{call.notes}&rdquo;
                     </div>
  )}
@@ -2041,7 +2041,7 @@ function TelephonyContent() {
  ))}
 
  {filteredCalls.length === 0 && (
-                <div style={{ textAlign: "center", padding: "32px 0", color: "#94a3b8", fontSize: 13 }}>
+                <div style={{ textAlign: "center", padding: "32px 0", color: "var(--ip-faint)", fontSize: 13 }}>
  No call records found matching criteria.
                 </div>
  )}
@@ -2050,25 +2050,25 @@ function TelephonyContent() {
 
  {/* Selected Call Detail & Player */}
  {selectedCall ? (
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-              <div style={{ borderBottom: "1px solid #e2e8f0", paddingBottom: 16, marginBottom: 16 }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 24, boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ borderBottom: "1px solid var(--ip-line)", paddingBottom: 16, marginBottom: 16 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <span style={{ fontSize: 20 }}>
  {selectedCall.from_number.includes("Web") ? "" : selectedCall.from_number.includes("AI") ? "" : ""}
                   </span>
-                  <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                  <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  {selectedCall.to_number}
                   </h3>
                 </div>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
+                <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
  Call ID: <code>{selectedCall.id}</code> • Duration: {formatTimer(selectedCall.duration_seconds)}
                 </div>
               </div>
 
  {/* Audio Player Card */}
-              <div style={{ background: "#f8fafc", padding: 16, borderRadius: 12, border: "1px solid #e2e8f0", marginBottom: 16 }}>
+              <div style={{ background: "var(--ip-paper)", padding: 16, borderRadius: 12, border: "1px solid var(--ip-line)", marginBottom: 16 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>AUDIO RECORDING</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)" }}>AUDIO RECORDING</span>
                   <div style={{ display: "flex", gap: 6 }}>
  {[1, 1.5, 2].map((s) => (
                       <button
@@ -2113,7 +2113,7 @@ function TelephonyContent() {
                   <div style={{ flex: 1, height: 6, background: "#e2e8f0", borderRadius: 3, overflow: "hidden" }}>
                     <div style={{ width: "100%", height: "100%", background: "#4f46e5", borderRadius: 3 }} />
                   </div>
-                  <span style={{ fontSize: 11, fontFamily: "monospace", color: "#64748b" }}>
+                  <span style={{ fontSize: 11, fontFamily: "monospace", color: "var(--ip-muted)" }}>
  {playingCallId === selectedCall.id ? "01:24" : formatTimer(selectedCall.duration_seconds)}
                   </span>
                 </div>
@@ -2121,8 +2121,8 @@ function TelephonyContent() {
 
  {/* AI Key Takeaway */}
  {selectedCall.ai_summary && (
-                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: 14, borderRadius: 10, marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#166534", marginBottom: 2 }}>
+                <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", padding: 14, borderRadius: 10, marginBottom: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-success)", marginBottom: 2 }}>
  AI EXECUTIVE SUMMARY
                   </div>
                   <div style={{ fontSize: 13, color: "#14532d", lineHeight: 1.5 }}>
@@ -2133,16 +2133,16 @@ function TelephonyContent() {
 
  {/* Speech Transcript */}
               <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-muted)", marginBottom: 6 }}>
  SPEECH TRANSCRIPT
                 </div>
-                <div style={{ background: "#f8fafc", padding: 14, borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 12, lineHeight: 1.6, maxHeight: 220, overflowY: "auto", whiteSpace: "pre-wrap", color: "#334155" }}>
+                <div style={{ background: "var(--ip-paper)", padding: 14, borderRadius: 10, border: "1px solid var(--ip-line)", fontSize: 12, lineHeight: 1.6, maxHeight: 220, overflowY: "auto", whiteSpace: "pre-wrap", color: "var(--ip-ink)" }}>
  {selectedCall.transcript || "No transcript available for this call."}
                 </div>
               </div>
             </div>
  ) : (
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 32, textAlign: "center", color: "#94a3b8" }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 32, textAlign: "center", color: "var(--ip-faint)" }}>
  Select a call record from the left to view details, playback audio, and review the AI transcript.
             </div>
  )}
@@ -2150,9 +2150,9 @@ function TelephonyContent() {
  )}
 
       {/* WebRTC vs PSTN Rate Card & Contact Centre Status */}
-      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 16, padding: 20 }}>
+      <div style={{ marginTop: 24, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "#0f172a" }}>WebRTC vs PSTN Rates &amp; Contact Centre Status</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--ip-ink)" }}>WebRTC vs PSTN Rates &amp; Contact Centre Status</h3>
           <button
             type="button"
             onClick={async () => {
@@ -2163,7 +2163,7 @@ function TelephonyContent() {
               if (rRes.ok) setRateCard(await rRes.json());
               if (cRes.ok) setCcStatus(await cRes.json());
             }}
-            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontWeight: 600, cursor: "pointer" }}
           >
             Load Rates &amp; Queue Health
           </button>
@@ -2171,9 +2171,9 @@ function TelephonyContent() {
         {(rateCard || ccStatus) ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, fontSize: 13 }}>
             {rateCard && (
-              <div style={{ padding: 12, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 12, borderRadius: 10, background: "var(--ip-paper)", border: "1px solid var(--ip-line)" }}>
                 <strong>Browser WebRTC: ₹{rateCard.webrtc_browser?.cost_per_minute_inr ?? 0}/min</strong>
-                <div style={{ fontSize: 12, color: "#64748b", marginBottom: 6 }}>{rateCard.webrtc_browser?.note}</div>
+                <div style={{ fontSize: 12, color: "var(--ip-muted)", marginBottom: 6 }}>{rateCard.webrtc_browser?.note}</div>
                 <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 12 }}>
                   {(rateCard.pstn_carrier_rates || []).map((r) => (
                     <li key={r.prefix}>{r.country} ({r.prefix}, {r.carrier}): ₹{r.rate_per_min_inr}/min</li>
@@ -2182,7 +2182,7 @@ function TelephonyContent() {
               </div>
             )}
             {ccStatus && (
-              <div style={{ padding: 12, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+              <div style={{ padding: 12, borderRadius: 10, background: "var(--ip-paper)", border: "1px solid var(--ip-line)" }}>
                 <div><strong>Business Hours:</strong> {ccStatus.business_hours_ist} ({ccStatus.within_business_hours ? "Open" : "After hours"})</div>
                 <div style={{ marginTop: 4 }}><strong>Missed-Call Recovery Queue:</strong> {ccStatus.missed_count} calls</div>
                 <div style={{ marginTop: 4 }}><strong>Positive Sentiment Quality:</strong> {ccStatus.positive_quality_pct}%</div>
@@ -2190,7 +2190,7 @@ function TelephonyContent() {
             )}
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: 12.5, color: "var(--ip-muted)" }}>
             Browser WebRTC calling is strictly separated from billable PSTN carrier calling. Click above to inspect live rates and queue health.
           </p>
         )}
@@ -2201,7 +2201,7 @@ function TelephonyContent() {
 
 export default function TelephonyPage() {
  return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: "#64748b" }}>Loading Telephony Studio...</div>}>
+    <Suspense fallback={<div style={{ padding: 40, textAlign: "center", color: "var(--ip-muted)" }}>Loading Telephony Studio...</div>}>
       <TelephonyContent />
     </Suspense>
  );

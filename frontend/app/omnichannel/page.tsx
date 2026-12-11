@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import UiIcon from "../../components/ui-icon";
+import { ChannelBrandIcon } from "../../components/brand-icon";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
 import workspace from "./workspace.module.css";
@@ -128,6 +129,7 @@ export default function OmnichannelInboxPage() {
  const [slaSummary, setSlaSummary] = useState<{ open_count?: number; breached_count?: number; compliance_pct?: number } | null>(null);
  const [channelCaps, setChannelCaps] = useState<{ channel: string; capabilities: string[] }[]>([]);
  const [loading, setLoading] = useState<boolean>(true);
+ const [inboxUnavailable, setInboxUnavailable] = useState(false);
  const [searchQuery, setSearchQuery] = useState<string>("");
  const [composerText, setComposerText] = useState<string>("");
  const [replyChannel, setReplyChannel] = useState<string>("whatsapp");
@@ -246,16 +248,16 @@ export default function OmnichannelInboxPage() {
  const loadConversations = async (targetIdToSelect?: string) => {
  try {
  const res = await fetchWithAuth(`${API_BASE}/api/inbox`);
- if (res.ok) {
+ if (!res.ok) throw new Error("Inbox unavailable");
  const data = await res.json();
  setConversations(data || []);
+ setInboxUnavailable(false);
  const toSelect = targetIdToSelect || selectedConvId || (data && data.length > 0 ? data[0].id : null);
  if (toSelect) {
  loadConversationDetail(toSelect);
  }
- }
  } catch {
-      // quiet fallback
+ setInboxUnavailable(true);
  } finally {
  setLoading(false);
  }
@@ -372,19 +374,9 @@ export default function OmnichannelInboxPage() {
  }
  };
 
- const handleAiSuggestion = () => {
- if (!selectedConv) return;
- const stage = selectedConv.lead_360?.lifecycle_stage || "opportunity";
- const leadName = selectedConv.lead_360?.company_name || "the client";
- if (stage === "opportunity" || stage === "negotiation") {
- setComposerText(
-        `Hi Vikram, following up on our technical review for ${leadName}. Our engineering team has verified your specifications and our turnkey installation package is locked with GST-compliant invoicing and IT Act Section 10A Aadhaar e-Sign. Would 3:00 PM tomorrow work for a brief 10-minute executive walk-through?`
- );
- } else {
- setComposerText(
-        `Hello Vikram, thank you for reaching out to InsightPilots. We have verified your company profile in our B2B registry and would love to share a custom CPQ proposal tailored to your plant requirements.`
- );
- }
+ const insertFollowupDraft = () => {
+   if (!selectedConv) return;
+   setComposerText("Hello, I?m following up on our conversation. Is there any additional information I can share, or would you like to discuss next steps?");
  };
 
  const filteredConversations = conversations.filter((c) => {
@@ -402,17 +394,17 @@ export default function OmnichannelInboxPage() {
  const getChannelBadge = (ch: string) => {
  switch (ch) {
  case "whatsapp":
- return { label: "WhatsApp", icon: "message", bg: "#dcfce7", text: "#166534", border: "#bbf7d0" };
+ return { label: "WhatsApp", icon: "message", bg: "var(--ip-success-soft)", text: "var(--ip-success)", border: "var(--ip-success-soft)" };
  case "instagram":
  return { label: "Instagram", icon: "image", bg: "#fce7f3", text: "#9d174d", border: "#fbcfe8" };
  case "linkedin":
- return { label: "LinkedIn", icon: "link", bg: "#e0f2fe", text: "#0369a1", border: "#bae6fd" };
+ return { label: "LinkedIn", icon: "link", bg: "var(--ip-secondary-soft)", text: "var(--ip-info)", border: "#bae6fd" };
  case "email":
- return { label: "Email", icon: "mail", bg: "#fee2e2", text: "#991b1b", border: "#fecaca" };
+ return { label: "Email", icon: "mail", bg: "var(--ip-error-soft)", text: "var(--ip-error)", border: "var(--ip-error-soft)" };
  case "sms":
- return { label: "SMS", icon: "", bg: "#fef3c7", text: "#92400e", border: "#fde68a" };
+ return { label: "SMS", icon: "", bg: "var(--ip-warning-soft)", text: "var(--ip-warning)", border: "var(--ip-warning-soft)" };
  default:
- return { label: ch, icon: "", bg: "#f1f5f9", text: "#334155", border: "#e2e8f0" };
+ return { label: ch, icon: "", bg: "var(--ip-surface-2)", text: "var(--ip-ink)", border: "var(--ip-line)" };
  }
  };
 
@@ -427,44 +419,23 @@ export default function OmnichannelInboxPage() {
 
  return (
     <div style={{ maxWidth: 1440, margin: "0 auto", padding: "24px 28px" }} className="anim-card-rise">
- {/* =========================================================================
- TOP HERO BANNER: UNIFIED OMNICHANNEL REVENUE OPERATING SYSTEM
- ========================================================================= */}
-      <div style={{
- background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%)",
- borderRadius: 16,
- padding: "24px 30px",
- color: "#ffffff",
- marginBottom: 20,
- boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.25)",
- display: "flex",
- justifyContent: "space-between",
- alignItems: "center",
- flexWrap: "wrap",
- gap: 16,
- position: "relative",
- overflow: "hidden",
- }}>
-        <div style={{ position: "relative", zIndex: 2, maxWidth: 860 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "3px 10px", borderRadius: 999, background: "rgba(99, 102, 241, 0.2)", border: "1px solid rgba(199, 210, 254, 0.3)", color: "#c7d2fe", fontSize: 11, fontWeight: 700, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            <span className="anim-live-blink" style={{ width: 6, height: 6, borderRadius: "50%", background: "#6366f1" }} />
- Omnichannel Revenue Stream • Continuous Timeline
-          </div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: "#ffffff", margin: "0 0 6px 0", letterSpacing: "-0.02em" }}>
+      <header className="explorer-discovery-header">
+        <div>
+          <h1 className="workspace-title" style={{ fontSize: 28, color: "var(--ip-ink)", margin: "0 0 6px 0", letterSpacing: "-0.02em" }}>
  Unified Omnichannel Inbox &amp; Lead 360
           </h1>
-          <p style={{ margin: 0, color: "#cbd5e1", fontSize: 13.5, lineHeight: 1.5 }}>
+          <p style={{ margin: 0, color: "var(--ip-muted)", fontSize: 13.5, lineHeight: 1.5 }}>
  Review customer history and reply through configured channels. LinkedIn and Instagram entries are available for reference and internal notes.
           </p>
         </div>
 
-      </div>
+      </header>
 
  {/* Notifications */}
  {statusNotice && (
-        <div style={{ padding: "10px 16px", borderRadius: 8, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", marginBottom: 16, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ padding: "10px 16px", borderRadius: 8, background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", marginBottom: 16, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span role="status">{statusNotice}</span>
-          <button onClick={() => setStatusNotice(null)} style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", fontSize: 16 }}>✕</button>
+          <button onClick={() => setStatusNotice(null)} style={{ background: "none", border: "none", color: "var(--ip-success)", cursor: "pointer", fontSize: 16 }}>✕</button>
         </div>
  )}
 
@@ -475,21 +446,21 @@ export default function OmnichannelInboxPage() {
  display: "flex",
  alignItems: "center",
  gap: 8,
- background: "#ffffff",
+ background: "var(--ip-surface)",
  padding: "6px 8px",
  borderRadius: 12,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  marginBottom: 20,
  overflowX: "auto",
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.03)",
  }}>
  {[
- { id: "all", label: "All Channels", icon: "", count: channelCounts.all },
- { id: "whatsapp", label: "WhatsApp Business", icon: "", count: channelCounts.whatsapp, color: "#16a34a" },
- { id: "instagram", label: "Instagram Direct", icon: "", count: channelCounts.instagram, color: "#db2777" },
- { id: "linkedin", label: "LinkedIn Messages", icon: "", count: channelCounts.linkedin, color: "#0284c7" },
- { id: "email", label: "Email Outbox", icon: "", count: channelCounts.email, color: "#dc2626" },
- { id: "sms", label: "SMS & Telephony", icon: "", count: channelCounts.sms, color: "#d97706" },
+ { id: "all", label: "All Channels", channel: "", count: channelCounts.all },
+ { id: "whatsapp", label: "WhatsApp Business", channel: "whatsapp", count: channelCounts.whatsapp, color: "var(--ip-success)" },
+ { id: "instagram", label: "Instagram Direct", channel: "instagram", count: channelCounts.instagram, color: "#E4405F" },
+ { id: "linkedin", label: "LinkedIn Messages", channel: "linkedin", count: channelCounts.linkedin, color: "#0A66C2" },
+ { id: "email", label: "Email Outbox", channel: "email", count: channelCounts.email, color: "var(--ip-error)" },
+ { id: "sms", label: "SMS & Telephony", channel: "sms", count: channelCounts.sms, color: "var(--ip-warning)" },
  ].map((tab) => {
  const isActive = activeChannel === tab.id;
  return (
@@ -505,22 +476,24 @@ export default function OmnichannelInboxPage() {
  fontWeight: 700,
  cursor: "pointer",
  transition: "all 0.15s ease",
- background: isActive ? "#0f172a" : "transparent",
- color: isActive ? "#ffffff" : "#475569",
+ background: isActive ? "var(--ip-ink)" : "transparent",
+ color: isActive ? "var(--ip-surface)" : "var(--ip-muted)",
  display: "inline-flex",
  alignItems: "center",
  gap: 8,
  whiteSpace: "nowrap",
  }}
  >
-              <span>{tab.icon}</span>
+              {tab.channel === "whatsapp" || tab.channel === "instagram" || tab.channel === "linkedin"
+                ? <ChannelBrandIcon channel={tab.channel} size={15} />
+                : <UiIcon name={tab.channel === "email" ? "mail" : tab.channel === "sms" ? "phone" : "grid"} size={14} />}
               <span>{tab.label}</span>
               <span style={{
  fontSize: 11,
  padding: "1px 6px",
  borderRadius: 999,
- background: isActive ? "rgba(255, 255, 255, 0.2)" : "#f1f5f9",
- color: isActive ? "#ffffff" : "#64748b",
+ background: isActive ? "rgba(255, 255, 255, 0.2)" : "var(--ip-surface-2)",
+ color: isActive ? "var(--ip-surface)" : "var(--ip-muted)",
  }}>
  {tab.count}
               </span>
@@ -540,9 +513,9 @@ export default function OmnichannelInboxPage() {
  PANE 1: THREAD LIST
  --------------------------------------------------------------------- */}
         <div style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  display: "flex",
  flexDirection: "column",
@@ -550,7 +523,7 @@ export default function OmnichannelInboxPage() {
  maxHeight: "780px",
  }}>
  {/* Thread List Header & Search */}
-          <div style={{ padding: "14px 16px", borderBottom: "1px solid #f1f5f9" }}>
+          <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--ip-surface-2)" }}>
             <input
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
@@ -559,9 +532,9 @@ export default function OmnichannelInboxPage() {
  width: "100%",
  padding: "8px 12px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12.5,
- background: "#faf8f5",
+ background: "var(--ip-paper)",
  }}
             />
           </div>
@@ -569,9 +542,14 @@ export default function OmnichannelInboxPage() {
  {/* Conversation Cards List */}
           <div style={{ overflowY: "auto", flex: 1, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
  {loading ? (
-              <div style={{ padding: 32, textAlign: "center", color: "#64748b", fontSize: 13 }}>Loading conversations...</div>
+              <div style={{ padding: 32, textAlign: "center", color: "var(--ip-muted)", fontSize: 13 }}>Loading conversations...</div>
+ ) : inboxUnavailable ? (
+              <div role="alert" style={{ padding: 24, color: "var(--ip-error)", fontSize: 13 }}>
+                Conversations couldn’t be loaded.
+                <button type="button" className="secondary" onClick={() => { setLoading(true); void loadConversations(); }}>Retry</button>
+              </div>
  ) : filteredConversations.length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", color: "#64748b", fontSize: 13 }}>No conversations in this channel.</div>
+              <div style={{ padding: 32, textAlign: "center", color: "var(--ip-muted)", fontSize: 13 }}>No conversations in this channel.</div>
  ) : (
  filteredConversations.map((conv) => {
  const isSelected = selectedConvId === conv.id;
@@ -585,8 +563,8 @@ export default function OmnichannelInboxPage() {
  padding: "12px 14px",
  borderRadius: 10,
  cursor: "pointer",
- background: isSelected ? "#f5f3ff" : "#ffffff",
- border: isSelected ? "1.5px solid #6366f1" : "1px solid #f1f5f9",
+ background: isSelected ? "var(--ip-primary-soft)" : "var(--ip-surface)",
+ border: isSelected ? "1.5px solid var(--ip-primary)" : "1px solid var(--ip-surface-2)",
  boxShadow: isSelected ? "0 4px 12px rgba(99, 102, 241, 0.1)" : "none",
  display: "flex",
  flexDirection: "column",
@@ -606,23 +584,23 @@ export default function OmnichannelInboxPage() {
  color: badge.text,
  border: `1px solid ${badge.border}`,
  }}>
-                        <span>{badge.icon}</span> {badge.label}
+                        <ChannelBrandIcon channel={conv.channel} size={11} /> {badge.label}
                       </span>
-                      <span style={{ fontSize: 10.5, color: "#94a3b8" }}>
+                      <span style={{ fontSize: 10.5, color: "var(--ip-muted)" }}>
  {new Date(conv.last_message_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
 
                     <div>
-                      <strong style={{ fontSize: 13.5, color: "#0f172a", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <strong style={{ fontSize: 13.5, color: "var(--ip-ink)", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {conv.lead_name || "Enterprise Lead"}
                       </strong>
-                      <div style={{ fontSize: 12, color: "#475569", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: "var(--ip-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 2 }}>
  {conv.subject || "Omnichannel Conversation"}
                       </div>
                     </div>
 
-                    <div style={{ fontSize: 11.5, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--ip-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
  {conv.preview || "No message preview"}
                     </div>
 
@@ -631,12 +609,12 @@ export default function OmnichannelInboxPage() {
  fontSize: 10,
  fontWeight: 700,
  textTransform: "uppercase",
- color: conv.priority === "urgent" ? "#e11d48" : "#4f46e5",
+ color: conv.priority === "urgent" ? "#e11d48" : "var(--ip-primary)",
  }}>
  {conv.priority}
                       </span>
  {conv.unread_count > 0 && (
-                        <span className="anim-live-blink" style={{ width: 8, height: 8, borderRadius: "50%", background: "#4f46e5" }} />
+                        <span className="anim-live-blink" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--ip-primary)" }} />
  )}
                     </div>
                   </div>
@@ -650,9 +628,9 @@ export default function OmnichannelInboxPage() {
  PANE 2: UNIFIED MESSAGE TIMELINE & OMNICHANNEL COMPOSER
  --------------------------------------------------------------------- */}
         <div style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  display: "flex",
  flexDirection: "column",
@@ -664,8 +642,8 @@ export default function OmnichannelInboxPage() {
  {/* Lead Top Entity Bar (Interactive & Modifiable) */}
               <div style={{
  padding: "16px 20px",
- borderBottom: "1px solid #f1f5f9",
- background: "#faf8f5",
+ borderBottom: "1px solid var(--ip-surface-2)",
+ background: "var(--ip-paper)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
@@ -677,8 +655,8 @@ export default function OmnichannelInboxPage() {
  width: 42,
  height: 42,
  borderRadius: "50%",
- background: "linear-gradient(135deg, #4f46e5 0%, #a855f7 100%)",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  display: "flex",
  alignItems: "center",
  justifyContent: "center",
@@ -689,21 +667,21 @@ export default function OmnichannelInboxPage() {
                   </div>
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <strong style={{ fontSize: 16, color: "#0f172a" }}>{selectedConv.lead_name}</strong>
+                      <strong style={{ fontSize: 16, color: "var(--ip-ink)" }}>{selectedConv.lead_name}</strong>
  {selectedConv.lead_360?.is_customer ? (
-                        <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", display: "flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "var(--ip-success-soft)", color: "var(--ip-success)", border: "1px solid var(--ip-success-soft)", display: "flex", alignItems: "center", gap: 4 }}>
  ACTIVE CUSTOMER
                         </span>
  ) : (
-                        <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", display: "flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)", display: "flex", alignItems: "center", gap: 4 }}>
  PIPELINE PROSPECT
                         </span>
  )}
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "#f8fafc", color: "#334155", border: "1px solid #e2e8f0" }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--ip-paper)", color: "var(--ip-ink)", border: "1px solid var(--ip-line)" }}>
  Score: {selectedConv.lead_score || 92}/100
                       </span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: "var(--ip-muted)", marginTop: 2 }}>
  {selectedConv.lead_360?.entity_type || "Lead Organization"} • {selectedConv.lead_designation || "Executive Sponsor"} • {selectedConv.lead_email || selectedConv.lead_phone || "Reachable"}
                     </div>
                   </div>
@@ -712,18 +690,18 @@ export default function OmnichannelInboxPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
  {/* Dynamic Stage Modifier Selector */}
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <small style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>LIFECYCLE:</small>
+                    <small style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)" }}>LIFECYCLE:</small>
                     <select
  value={selectedConv.lead_lifecycle_stage || "opportunity"}
  onChange={(e) => handleUpdateLeadStatus(e.target.value)}
  style={{
  padding: "5px 10px",
  borderRadius: 6,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 700,
- background: "#ffffff",
- color: "#0f172a",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
  }}
  >
                       <option value="lead">New Lead (Cold)</option>
@@ -741,9 +719,9 @@ export default function OmnichannelInboxPage() {
  style={{
  padding: "5px 12px",
  borderRadius: 6,
- background: isEditingLead ? "#0f172a" : "#ffffff",
- color: isEditingLead ? "#ffffff" : "#334155",
- border: "1px solid #cbd5e1",
+ background: isEditingLead ? "var(--ip-ink)" : "var(--ip-surface)",
+ color: isEditingLead ? "var(--ip-surface)" : "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 600,
  cursor: "pointer",
@@ -757,14 +735,14 @@ export default function OmnichannelInboxPage() {
  {/* Stakeholders & People-Leads Roster Bar */}
               <div style={{
  padding: "8px 18px",
- background: "#ffffff",
- borderBottom: "1px solid #f1f5f9",
+ background: "var(--ip-surface)",
+ borderBottom: "1px solid var(--ip-surface-2)",
  display: "flex",
  alignItems: "center",
  gap: 8,
  overflowX: "auto",
  }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: "#64748b", textTransform: "uppercase", whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-muted)", textTransform: "uppercase", whiteSpace: "nowrap" }}>
  Stakeholders:
                 </span>
                 <button
@@ -777,8 +755,8 @@ export default function OmnichannelInboxPage() {
  fontWeight: 700,
  cursor: "pointer",
  border: "none",
- background: activeContactId === null ? "#0f172a" : "#f1f5f9",
- color: activeContactId === null ? "#ffffff" : "#475569",
+ background: activeContactId === null ? "var(--ip-ink)" : "var(--ip-surface-2)",
+ color: activeContactId === null ? "var(--ip-surface)" : "var(--ip-muted)",
  whiteSpace: "nowrap",
  }}
  >
@@ -798,9 +776,9 @@ export default function OmnichannelInboxPage() {
  fontWeight: 600,
  cursor: "pointer",
  border: "1px solid",
- borderColor: isActive ? "#6366f1" : "#e2e8f0",
- background: isActive ? "#eef2ff" : "#ffffff",
- color: isActive ? "#4338ca" : "#334155",
+ borderColor: isActive ? "var(--ip-primary)" : "var(--ip-line)",
+ background: isActive ? "var(--ip-primary-soft)" : "var(--ip-surface)",
+ color: isActive ? "var(--ip-primary)" : "var(--ip-ink)",
  display: "flex",
  alignItems: "center",
  gap: 5,
@@ -809,9 +787,9 @@ export default function OmnichannelInboxPage() {
  >
                       <span><UiIcon name="user" size={16} /></span>
                       <span>{c.name}</span>
-                      <small style={{ color: isActive ? "#6366f1" : "#94a3b8" }}>({c.seniority || c.title?.split(" ")[0]})</small>
+                      <small style={{ color: isActive ? "var(--ip-primary)" : "var(--ip-muted)" }}>({c.seniority || c.title?.split(" ")[0]})</small>
  {(c.open_followups_count || 0) > 0 && (
-                        <span style={{ background: "#fee2e2", color: "#991b1b", fontSize: 10, fontWeight: 800, padding: "1px 6px", borderRadius: 10 }}>
+                        <span style={{ background: "var(--ip-error-soft)", color: "var(--ip-error)", fontSize: 10, fontWeight: 800, padding: "1px 6px", borderRadius: 10 }}>
  {c.open_followups_count}
                         </span>
  )}
@@ -827,9 +805,9 @@ export default function OmnichannelInboxPage() {
  fontSize: 11.5,
  fontWeight: 700,
  cursor: "pointer",
- background: "#f8fafc",
- color: "#4f46e5",
- border: "1px dashed #c7d2fe",
+ background: "var(--ip-paper)",
+ color: "var(--ip-primary)",
+ border: "1px dashed var(--ip-line-strong)",
  whiteSpace: "nowrap",
  }}
  >
@@ -844,8 +822,8 @@ export default function OmnichannelInboxPage() {
  return (
                   <div style={{
  padding: "9px 20px",
- background: nextFollowup ? (nextFollowup.priority === "high" ? "#fff1f2" : "#f0fdf4") : "#f8fafc",
- borderBottom: "1px solid #f1f5f9",
+ background: nextFollowup ? (nextFollowup.priority === "high" ? "var(--ip-error-soft)" : "var(--ip-success-soft)") : "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-surface-2)",
  display: "flex",
  justifyContent: "space-between",
  alignItems: "center",
@@ -860,21 +838,21 @@ export default function OmnichannelInboxPage() {
  fontSize: 10.5,
  fontWeight: 800,
  textTransform: "uppercase",
- background: nextFollowup.priority === "high" ? "#e11d48" : "#059669",
- color: "#ffffff",
+ background: nextFollowup.priority === "high" ? "#e11d48" : "var(--ip-success)",
+ color: "var(--ip-on-primary)",
  }}>
  {nextFollowup.priority} FOLLOW-UP
                         </span>
-                        <strong style={{ color: "#0f172a" }}>{nextFollowup.title}</strong>
-                        <span style={{ color: "#475569" }}>
+                        <strong style={{ color: "var(--ip-ink)" }}>{nextFollowup.title}</strong>
+                        <span style={{ color: "var(--ip-muted)" }}>
  → Contact: <strong>{nextFollowup.contact_name || selectedConv.lead_name}</strong>
                         </span>
-                        <span style={{ color: "#64748b" }}>
+                        <span style={{ color: "var(--ip-muted)" }}>
  Due: {nextFollowup.due_at ? new Date(nextFollowup.due_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "Today"}
                         </span>
                       </div>
  ) : (
-                      <div style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 6 }}>
+                      <div style={{ color: "var(--ip-muted)", display: "flex", alignItems: "center", gap: 6 }}>
                         <span><UiIcon name="spark" size={16} /></span>
                         <span>No pending follow-ups scheduled for this account.</span>
                       </div>
@@ -887,8 +865,8 @@ export default function OmnichannelInboxPage() {
  style={{
  padding: "4px 10px",
  borderRadius: 6,
- background: "#059669",
- color: "#ffffff",
+ background: "var(--ip-success)",
+ color: "var(--ip-on-success)",
  border: "none",
  fontSize: 11.5,
  fontWeight: 700,
@@ -904,9 +882,9 @@ export default function OmnichannelInboxPage() {
  style={{
  padding: "4px 10px",
  borderRadius: 6,
- background: "#ffffff",
- color: "#1e293b",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ color: "var(--ip-ink)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 11.5,
  fontWeight: 700,
  cursor: "pointer",
@@ -924,8 +902,8 @@ export default function OmnichannelInboxPage() {
                 <form
  onSubmit={handleSaveLeadProfile}
  style={{
- background: "#f8fafc",
- borderBottom: "1px solid #e2e8f0",
+ background: "var(--ip-paper)",
+ borderBottom: "1px solid var(--ip-line)",
  padding: "16px 20px",
  display: "grid",
  gridTemplateColumns: "1fr 1fr",
@@ -934,49 +912,49 @@ export default function OmnichannelInboxPage() {
  className="anim-card-rise"
  >
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: "#475569", display: "block" }}>Company Name</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", display: "block" }}>Company Name</label>
                     <input
  value={leadForm.company_name}
  onChange={(e) => setLeadForm({ ...leadForm, company_name: e.target.value })}
- style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: "#475569", display: "block" }}>Decision Maker Title</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", display: "block" }}>Decision Maker Title</label>
                     <input
  value={leadForm.designation}
  onChange={(e) => setLeadForm({ ...leadForm, designation: e.target.value })}
- style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: "#475569", display: "block" }}>Official Email</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", display: "block" }}>Official Email</label>
                     <input
  value={leadForm.email}
  onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
- style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: "#475569", display: "block" }}>Phone Number</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-muted)", display: "block" }}>Phone Number</label>
                     <input
  value={leadForm.phone}
  onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
- style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                     />
                   </div>
                   <div style={{ gridColumn: "span 2", display: "flex", justifyContent: "flex-end", gap: 8 }}>
                     <button
  type="button"
  onClick={() => setIsEditingLead(false)}
- style={{ padding: "5px 12px", background: "#fff", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12 }}
+ style={{ padding: "5px 12px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 12 }}
  >
  Cancel
                     </button>
                     <button
  type="submit"
  disabled={isSavingLead}
- style={{ padding: "5px 14px", background: "#4f46e5", color: "#fff", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700 }}
+ style={{ padding: "5px 14px", background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 700 }}
  >
  {isSavingLead ? "Saving..." : "Save Updates"}
                     </button>
@@ -985,9 +963,9 @@ export default function OmnichannelInboxPage() {
  )}
 
  {/* Chronological Unified Omnichannel Message Stream */}
-              <div style={{ flex: 1, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 14, background: "#faf8f5" }}>
+              <div style={{ flex: 1, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 14, background: "var(--ip-paper)" }}>
                 <div style={{ textAlign: "center", margin: "4px 0 8px 0" }}>
-                  <span style={{ fontSize: 11, color: "#94a3b8", background: "#ffffff", padding: "3px 10px", borderRadius: 999, border: "1px solid #eae6df" }}>
+                  <span style={{ fontSize: 11, color: "var(--ip-muted)", background: "var(--ip-surface)", padding: "3px 10px", borderRadius: 999, border: "1px solid var(--ip-line)" }}>
  Customer conversation history
                   </span>
                 </div>
@@ -1003,8 +981,8 @@ export default function OmnichannelInboxPage() {
                         <div
  key={m.id}
  style={{
- background: "#fef3c7",
- border: "1px solid #fde68a",
+ background: "var(--ip-warning-soft)",
+ border: "1px solid var(--ip-warning-soft)",
  borderRadius: 10,
  padding: "10px 14px",
  fontSize: 12.5,
@@ -1049,9 +1027,9 @@ export default function OmnichannelInboxPage() {
  color: chBadge.text,
  border: `1px solid ${chBadge.border}`,
  }}>
- {chBadge.icon} {chBadge.label}
+ <ChannelBrandIcon channel={m.channel} size={11} /> {chBadge.label}
                           </span>
-                          <span style={{ fontSize: 10.5, color: "#94a3b8" }}>
+                          <span style={{ fontSize: 10.5, color: "var(--ip-muted)" }}>
  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
@@ -1066,50 +1044,50 @@ export default function OmnichannelInboxPage() {
  lineHeight: 1.5,
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
  background: isOutbound
- ? m.channel === "whatsapp" ? "#dcfce7" : m.channel === "instagram" ? "#fce7f3" : "#eff6ff"
- : "#ffffff",
+ ? m.channel === "whatsapp" ? "var(--ip-success-soft)" : m.channel === "instagram" ? "#fce7f3" : "var(--ip-secondary-soft)"
+ : "var(--ip-surface)",
  border: isOutbound
- ? m.channel === "whatsapp" ? "1px solid #bbf7d0" : m.channel === "instagram" ? "1px solid #fbcfe8" : "1px solid #bfdbfe"
- : "1px solid #e2e8f0",
- color: "#0f172a",
+ ? m.channel === "whatsapp" ? "1px solid var(--ip-success-soft)" : m.channel === "instagram" ? "1px solid #fbcfe8" : "1px solid #bfdbfe"
+ : "1px solid var(--ip-line)",
+ color: "var(--ip-ink)",
  }}
  >
  {m.subject && (
-                            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4, color: "#475569", borderBottom: "1px solid rgba(0,0,0,0.06)", paddingBottom: 4 }}>
+                            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4, color: "var(--ip-muted)", borderBottom: "1px solid rgba(0,0,0,0.06)", paddingBottom: 4 }}>
  Subject: {m.subject}
                             </div>
  )}
                           <div style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
 
-                          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 6, fontSize: 10, color: "#64748b" }}>
+                          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 6, fontSize: 10, color: "var(--ip-muted)" }}>
                             <span>{isOutbound ? "Sent by your team" : "Inbound customer"}</span>
- {isOutbound && <span style={{ color: "#16a34a", fontWeight: 700 }}>✓✓ Read</span>}
+ {isOutbound && <span style={{ color: "var(--ip-success)", fontWeight: 700 }}>✓✓ Read</span>}
                           </div>
                         </div>
                       </div>
  );
  })
  ) : (
-                  <div style={{ textAlign: "center", padding: 40, color: "#64748b" }}>No messages recorded yet in this stream.</div>
+                  <div style={{ textAlign: "center", padding: 40, color: "var(--ip-muted)" }}>No messages recorded yet in this stream.</div>
  )}
               </div>
 
  {/* Omnichannel Composer */}
-              <form onSubmit={handleSendMessage} style={{ padding: "16px 20px", borderTop: "1px solid #f1f5f9", background: "#ffffff" }}>
+              <form onSubmit={handleSendMessage} style={{ padding: "16px 20px", borderTop: "1px solid var(--ip-surface-2)", background: "var(--ip-surface)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
  {/* Channel Switcher Dropdown */}
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b" }}>REPLY VIA:</span>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)" }}>REPLY VIA:</span>
                     <select
  value={replyChannel}
  onChange={(e) => setReplyChannel(e.target.value)}
  style={{
  padding: "5px 10px",
  borderRadius: 6,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 12,
  fontWeight: 700,
- background: "#fff",
+ background: "var(--ip-surface)",
  }}
  >
                       {replyLabels[selectedConv.channel] && <option value={selectedConv.channel}>{replyLabels[selectedConv.channel]}</option>}
@@ -1117,16 +1095,15 @@ export default function OmnichannelInboxPage() {
                     </select>
                   </div>
 
- {/* AI Suggested Response Trigger */}
                   <button
  type="button"
- onClick={handleAiSuggestion}
+ onClick={insertFollowupDraft}
  style={{
  padding: "5px 12px",
  borderRadius: 6,
- background: "#eef2ff",
- color: "#4338ca",
- border: "1px solid #c7d2fe",
+ background: "var(--ip-primary-soft)",
+ color: "var(--ip-primary)",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 11.5,
  fontWeight: 700,
  cursor: "pointer",
@@ -1135,7 +1112,7 @@ export default function OmnichannelInboxPage() {
  gap: 4,
  }}
  >
-                    <span><UiIcon name="bolt" size={16} /></span> Ask InsightPilots AI
+                    Use follow-up draft
                   </button>
                 </div>
 
@@ -1150,7 +1127,7 @@ export default function OmnichannelInboxPage() {
  width: "100%",
  padding: "10px 14px",
  borderRadius: 8,
- border: "1px solid #cbd5e1",
+ border: "1px solid var(--ip-line-strong)",
  fontSize: 13,
  resize: "none",
  fontFamily: "inherit",
@@ -1168,8 +1145,8 @@ export default function OmnichannelInboxPage() {
  disabled={isSending}
  style={{
  padding: "8px 20px",
- background: replyChannel === "whatsapp" ? "#059669" : replyChannel === "instagram" ? "#db2777" : replyChannel === "linkedin" ? "#0284c7" : "#0f172a",
- color: "#ffffff",
+ background: replyChannel === "whatsapp" ? "var(--ip-success)" : replyChannel === "instagram" ? "#db2777" : replyChannel === "linkedin" ? "var(--ip-info)" : "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  borderRadius: 6,
  border: "none",
  fontSize: 13,
@@ -1184,7 +1161,7 @@ export default function OmnichannelInboxPage() {
               </form>
             </>
  ) : (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#64748b" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--ip-muted)" }}>
  Select a conversation to view the omnichannel stream.
             </div>
  )}
@@ -1193,10 +1170,11 @@ export default function OmnichannelInboxPage() {
  {/* ---------------------------------------------------------------------
  PANE 3: LEAD 360 & ORGANIZATION CONTEXT COMMAND PANEL
  --------------------------------------------------------------------- */}
+        {selectedConv?.lead_360 ? (
         <div style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
- border: "1px solid #e2e8f0",
+ border: "1px solid var(--ip-line)",
  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
  display: "flex",
  flexDirection: "column",
@@ -1207,53 +1185,49 @@ export default function OmnichannelInboxPage() {
  }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
  Enterprise Organization 360
               </span>
  {selectedConv?.lead_360?.is_customer ? (
-                <span style={{ fontSize: 10.5, fontWeight: 800, background: "#ecfdf5", color: "#047857", padding: "2px 8px", borderRadius: 4, border: "1px solid #a7f3d0" }}>
+                <span style={{ fontSize: 10.5, fontWeight: 800, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "2px 8px", borderRadius: 4, border: "1px solid var(--ip-success-soft)" }}>
  Customer Account
                 </span>
  ) : (
-                <span style={{ fontSize: 10.5, fontWeight: 800, background: "#eef2ff", color: "#4338ca", padding: "2px 8px", borderRadius: 4, border: "1px solid #c7d2fe" }}>
+                <span style={{ fontSize: 10.5, fontWeight: 800, background: "var(--ip-primary-soft)", color: "var(--ip-primary)", padding: "2px 8px", borderRadius: 4, border: "1px solid var(--ip-line-strong)" }}>
  Prospect Lead
                 </span>
  )}
             </div>
-            <h3 style={{ fontSize: 17, fontWeight: 800, color: "#0f172a", margin: "2px 0 0 0" }}>
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: "var(--ip-ink)", margin: "2px 0 0 0" }}>
  {selectedConv?.lead_360?.company_name || selectedConv?.lead_name || "Account Profile"}
             </h3>
           </div>
 
  {/* Organization Intelligence Card */}
-          <div style={{ background: "#faf8f5", borderRadius: 10, padding: 14, border: "1px solid #eae6df", display: "flex", flexDirection: "column", gap: 8, fontSize: 12 }}>
+          <div style={{ background: "var(--ip-paper)", borderRadius: 10, padding: 14, border: "1px solid var(--ip-line)", display: "flex", flexDirection: "column", gap: 8, fontSize: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>Account Type:</span>
-              <strong style={{ color: selectedConv?.lead_360?.is_customer ? "#047857" : "#4338ca" }}>
- {selectedConv?.lead_360?.is_customer ? "Won Customer (Expansion Ready)" : "Active Pipeline Prospect"}
+              <span style={{ color: "var(--ip-muted)" }}>Account Type:</span>
+              <strong style={{ color: selectedConv?.lead_360?.is_customer ? "var(--ip-success)" : "var(--ip-primary)" }}>
+ {selectedConv?.lead_360?.is_customer ? "Customer" : "Prospect"}
               </strong>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>Industry:</span>
-              <strong style={{ color: "#0f172a" }}>{selectedConv?.lead_360?.industry || "Industrial Machinery"}</strong>
+              <span style={{ color: "var(--ip-muted)" }}>Industry:</span>
+              <strong style={{ color: "var(--ip-ink)" }}>{selectedConv?.lead_360?.industry || "Unavailable"}</strong>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>Headquarters:</span>
-              <strong style={{ color: "#0f172a" }}>{selectedConv?.lead_360?.location || "Pune, MH, India"}</strong>
+              <span style={{ color: "var(--ip-muted)" }}>Headquarters:</span>
+              <strong style={{ color: "var(--ip-ink)" }}>{selectedConv?.lead_360?.location || "Unavailable"}</strong>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>Revenue Tier:</span>
-              <strong style={{ color: "#0f172a" }}>{selectedConv?.lead_360?.revenue || "₹ 45 Cr"}</strong>
+              <span style={{ color: "var(--ip-muted)" }}>Revenue Tier:</span>
+              <strong style={{ color: "var(--ip-ink)" }}>{selectedConv?.lead_360?.revenue || "₹ 45 Cr"}</strong>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>Statutory GSTIN:</span>
-              <span style={{ fontFamily: "monospace", color: "#166534", fontWeight: 700 }}>
- {selectedConv?.lead_360?.extra?.gstin || "27AAACW1234F1Z5"}
+              <span style={{ color: "var(--ip-muted)" }}>Statutory GSTIN:</span>
+              <span style={{ fontFamily: "monospace", color: "var(--ip-success)", fontWeight: 700 }}>
+ {selectedConv?.lead_360?.extra?.gstin || "Unavailable"}
               </span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "#64748b" }}>ROC Standing:</span>
-              <span style={{ color: "#059669", fontWeight: 700 }}>✓ MCA21 Active Verification</span>
             </div>
           </div>
 
@@ -1263,8 +1237,8 @@ export default function OmnichannelInboxPage() {
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <strong style={{ fontSize: 13, color: "#0f172a" }}>Scheduled Follow-ups</strong>
-                <span style={{ fontSize: 11, background: "#fee2e2", color: "#991b1b", fontWeight: 800, padding: "1px 6px", borderRadius: 10 }}>
+                <strong style={{ fontSize: 13, color: "var(--ip-ink)" }}>Scheduled Follow-ups</strong>
+                <span style={{ fontSize: 11, background: "var(--ip-error-soft)", color: "var(--ip-error)", fontWeight: 800, padding: "1px 6px", borderRadius: 10 }}>
  {selectedConv?.lead_360?.followups?.filter(f => f.status === "open").length || 0} Open
                 </span>
               </div>
@@ -1273,7 +1247,7 @@ export default function OmnichannelInboxPage() {
  onClick={() => setIsCreatingFollowup(true)}
  style={{
  fontSize: 11,
- color: "#4f46e5",
+ color: "var(--ip-primary)",
  fontWeight: 700,
  background: "none",
  border: "none",
@@ -1293,8 +1267,8 @@ export default function OmnichannelInboxPage() {
                     <div
  key={f.id}
  style={{
- background: isOpen ? "#ffffff" : "#f8fafc",
- border: isOpen ? (f.priority === "high" ? "1px solid #fecaca" : "1px solid #cbd5e1") : "1px solid #e2e8f0",
+ background: isOpen ? "var(--ip-surface)" : "var(--ip-paper)",
+ border: isOpen ? (f.priority === "high" ? "1px solid var(--ip-error-soft)" : "1px solid var(--ip-line-strong)") : "1px solid var(--ip-line)",
  borderRadius: 8,
  padding: "10px 12px",
  boxShadow: isOpen ? "0 1px 3px rgba(15, 23, 42, 0.04)" : "none",
@@ -1310,8 +1284,8 @@ export default function OmnichannelInboxPage() {
  textTransform: "uppercase",
  padding: "1px 5px",
  borderRadius: 4,
- background: f.priority === "high" ? "#fee2e2" : "#f1f5f9",
- color: f.priority === "high" ? "#991b1b" : "#475569",
+ background: f.priority === "high" ? "var(--ip-error-soft)" : "var(--ip-surface-2)",
+ color: f.priority === "high" ? "var(--ip-error)" : "var(--ip-muted)",
  }}>
  {f.priority}
                             </span>
@@ -1320,19 +1294,19 @@ export default function OmnichannelInboxPage() {
  fontWeight: 700,
  padding: "1px 5px",
  borderRadius: 4,
- background: isOpen ? "#fef3c7" : "#ecfdf5",
- color: isOpen ? "#92400e" : "#065f46",
+ background: isOpen ? "var(--ip-warning-soft)" : "var(--ip-success-soft)",
+ color: isOpen ? "var(--ip-warning)" : "var(--ip-success)",
  }}>
  {isOpen ? "PENDING" : "COMPLETED ✓"}
                             </span>
                           </div>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0f172a", textDecoration: isOpen ? "none" : "line-through" }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ip-ink)", textDecoration: isOpen ? "none" : "line-through" }}>
  {f.title}
                           </div>
  {f.description && (
-                            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>{f.description}</div>
+                            <div style={{ fontSize: 11.5, color: "var(--ip-muted)", marginTop: 2 }}>{f.description}</div>
  )}
-                          <div style={{ fontSize: 11, color: "#475569", marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                          <div style={{ fontSize: 11, color: "var(--ip-muted)", marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
                             <span> {f.contact_name || selectedConv.lead_name}</span>
  {f.due_at && (
                               <span>• {new Date(f.due_at).toLocaleDateString([], { month: "short", day: "numeric" })} at {new Date(f.due_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
@@ -1348,9 +1322,9 @@ export default function OmnichannelInboxPage() {
  style={{
  padding: "4px 8px",
  borderRadius: 6,
- background: "#ecfdf5",
- color: "#047857",
- border: "1px solid #a7f3d0",
+ background: "var(--ip-success-soft)",
+ color: "var(--ip-success)",
+ border: "1px solid var(--ip-success-soft)",
  fontSize: 11,
  fontWeight: 700,
  cursor: "pointer",
@@ -1365,7 +1339,7 @@ export default function OmnichannelInboxPage() {
  );
  })
  ) : (
-                <div style={{ background: "#f8fafc", padding: "14px", borderRadius: 8, border: "1px dashed #cbd5e1", textAlign: "center", fontSize: 12, color: "#64748b" }}>
+                <div style={{ background: "var(--ip-paper)", padding: "14px", borderRadius: 8, border: "1px dashed var(--ip-line-strong)", textAlign: "center", fontSize: 12, color: "var(--ip-muted)" }}>
  No follow-ups recorded yet. Click above to schedule one.
                 </div>
  )}
@@ -1377,7 +1351,7 @@ export default function OmnichannelInboxPage() {
  ========================================================================= */}
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <strong style={{ fontSize: 13, color: "#0f172a" }}>
+              <strong style={{ fontSize: 13, color: "var(--ip-ink)" }}>
  Stakeholder Leads ({selectedConv?.lead_360?.contacts?.length || 0})
               </strong>
               <button
@@ -1385,7 +1359,7 @@ export default function OmnichannelInboxPage() {
  onClick={() => setIsAddingContact(true)}
  style={{
  fontSize: 11,
- color: "#4f46e5",
+ color: "var(--ip-primary)",
  fontWeight: 700,
  background: "none",
  border: "none",
@@ -1406,8 +1380,8 @@ export default function OmnichannelInboxPage() {
  key={c.id}
  style={{
  padding: "10px 12px",
- background: isFiltered ? "#eef2ff" : "#ffffff",
- border: isFiltered ? "1px solid #6366f1" : "1px solid #e2e8f0",
+ background: isFiltered ? "var(--ip-primary-soft)" : "var(--ip-surface)",
+ border: isFiltered ? "1px solid var(--ip-primary)" : "1px solid var(--ip-line)",
  borderRadius: 8,
  fontSize: 12,
  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
@@ -1419,8 +1393,8 @@ export default function OmnichannelInboxPage() {
  width: 32,
  height: 32,
  borderRadius: "50%",
- background: "#0f172a",
- color: "#ffffff",
+ background: "var(--ip-ink)",
+ color: "var(--ip-on-primary)",
  display: "flex",
  alignItems: "center",
  justifyContent: "center",
@@ -1431,25 +1405,25 @@ export default function OmnichannelInboxPage() {
  {c.name ? c.name.charAt(0) : "P"}
                           </div>
                           <div>
-                            <strong style={{ color: "#0f172a", fontSize: 13, display: "block" }}>{c.name}</strong>
-                            <span style={{ color: "#64748b", fontSize: 11 }}>{c.title || c.department || "Stakeholder"}</span>
+                            <strong style={{ color: "var(--ip-ink)", fontSize: 13, display: "block" }}>{c.name}</strong>
+                            <span style={{ color: "var(--ip-muted)", fontSize: 11 }}>{c.title || c.department || "Stakeholder"}</span>
                           </div>
                         </div>
 
  {c.is_key_decision_maker ? (
-                          <span style={{ fontSize: 9.5, fontWeight: 800, background: "#ecfdf5", color: "#047857", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap" }}>
+                          <span style={{ fontSize: 9.5, fontWeight: 800, background: "var(--ip-success-soft)", color: "var(--ip-success)", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap" }}>
  Decision Maker
                           </span>
  ) : (
-                          <span style={{ fontSize: 9.5, fontWeight: 700, background: "#f1f5f9", color: "#475569", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap" }}>
+                          <span style={{ fontSize: 9.5, fontWeight: 700, background: "var(--ip-surface-2)", color: "var(--ip-muted)", padding: "1px 6px", borderRadius: 4, whiteSpace: "nowrap" }}>
  Evaluator
                           </span>
  )}
                       </div>
 
  {/* Contact Channels & Direct Triggers */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid #f1f5f9", fontSize: 11.5 }}>
-                        <div style={{ color: "#475569" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--ip-surface-2)", fontSize: 11.5 }}>
+                        <div style={{ color: "var(--ip-muted)" }}>
  {c.phone && <span> {c.phone}</span>}
  {c.email && <span style={{ marginLeft: 6 }}> {c.email}</span>}
                         </div>
@@ -1461,14 +1435,14 @@ export default function OmnichannelInboxPage() {
  setReplyChannel("whatsapp");
  if (c.phone) setComposerText(`Hi ${c.name?.split(" ")[0]}, `);
  }}
- style={{ background: "#dcfce7", border: "1px solid #bbf7d0", color: "#166534", borderRadius: 4, padding: "2px 6px", fontSize: 11, cursor: "pointer" }}
+ style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", borderRadius: 4, padding: "2px 6px", fontSize: 11, cursor: "pointer" }}
  >
                             
                           </button>
                           <Link
  href="/telephony"
  title="Direct Softphone Call"
- style={{ background: "#e0f2fe", border: "1px solid #bae6fd", color: "#0369a1", borderRadius: 4, padding: "2px 6px", fontSize: 11, textDecoration: "none" }}
+ style={{ background: "var(--ip-secondary-soft)", border: "1px solid #bae6fd", color: "var(--ip-info)", borderRadius: 4, padding: "2px 6px", fontSize: 11, textDecoration: "none" }}
  ><UiIcon name="phone" size={16} /></Link>
  {c.linkedin_url && (
                             <a
@@ -1476,7 +1450,7 @@ export default function OmnichannelInboxPage() {
  target="_blank"
  rel="noreferrer"
  title="LinkedIn Profile"
- style={{ background: "#e0e7ff", border: "1px solid #c7d2fe", color: "#4338ca", borderRadius: 4, padding: "2px 6px", fontSize: 11, textDecoration: "none" }}
+ style={{ background: "var(--ip-primary-soft)", border: "1px solid var(--ip-line-strong)", color: "var(--ip-primary)", borderRadius: 4, padding: "2px 6px", fontSize: 11, textDecoration: "none" }}
  ><UiIcon name="briefcase" size={16} /></a>
  )}
                         </div>
@@ -1485,58 +1459,41 @@ export default function OmnichannelInboxPage() {
  );
  })
  ) : (
-                <div style={{ background: "#f8fafc", padding: "12px", borderRadius: 8, border: "1px dashed #cbd5e1", textAlign: "center", fontSize: 12, color: "#64748b" }}>
+                <div style={{ background: "var(--ip-paper)", padding: "12px", borderRadius: 8, border: "1px dashed var(--ip-line-strong)", textAlign: "center", fontSize: 12, color: "var(--ip-muted)" }}>
  No contacts linked yet.
                 </div>
  )}
             </div>
           </div>
 
- {/* Active Pipeline Opportunities */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <strong style={{ fontSize: 13, color: "#0f172a" }}>Open Pipeline Deals</strong>
-              <Link href="/deal-rooms" style={{ fontSize: 11, color: "#4f46e5", fontWeight: 700 }}>Open deal room <UiIcon name="arrowUpRight" size={12} /></Link>
-            </div>
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 12, fontSize: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                <span style={{ color: "#0f172a" }}>Turnkey Lathe Setup</span>
-                <span style={{ color: "#059669" }}>₹ 45,00,000</span>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", color: "#64748b", fontSize: 11, marginTop: 4 }}>
-                <span>Stage: Proposal / Negotiation</span>
-                <span>Win Prob: 75%</span>
-              </div>
-            </div>
-          </div>
-
- {/* What's Happening Inside This Organization */}
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <strong style={{ fontSize: 13, color: "#0f172a" }}>Organization Telemetry</strong>
-              <span style={{ fontSize: 10.5, color: "#059669", fontWeight: 700 }}><UiIcon name="radio" size={10} /> Live feed</span>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ background: "#f8fafc", padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 11.5 }}>
-                <div style={{ fontWeight: 700, color: "#0f172a" }}> Proposal Viewed in Deal Room</div>
-                <div style={{ color: "#64748b", marginTop: 2 }}>CFO Vikram Patil spent 95s reviewing Turnkey Pricing Table.</div>
-                <small style={{ color: "#94a3b8" }}>18 minutes ago</small>
-              </div>
-
-              <div style={{ background: "#f8fafc", padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 11.5 }}>
-                <div style={{ fontWeight: 700, color: "#0f172a" }}> Signal Radar Trigger</div>
-                <div style={{ color: "#64748b", marginTop: 2 }}>Public tender RFQ-2026-092 filed on Maharashtra CPPP portal.</div>
-                <small style={{ color: "#94a3b8" }}>2 hours ago</small>
-              </div>
-
-              <div style={{ background: "#f8fafc", padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 11.5 }}>
-                <div style={{ fontWeight: 700, color: "#0f172a" }}> Aadhaar eSign Ready</div>
-                <div style={{ color: "#64748b", marginTop: 2 }}>Leegality IT Act Section 10A agreement generated.</div>
-                <small style={{ color: "#94a3b8" }}>Yesterday</small>
-              </div>
-            </div>
-          </div>
+          <section>
+            <h4>Pipeline deals</h4>
+            {selectedConv.lead_360.opportunities.length ? (
+              <ul>
+                {selectedConv.lead_360.opportunities.map(deal => (
+                  <li key={deal.id}>{deal.name} ? {deal.stage}</li>
+                ))}
+              </ul>
+            ) : <p>No deals linked to this lead.</p>}
+            <Link href="/deal-rooms">Open deal rooms</Link>
+          </section>
+          <section>
+            <h4>Recent account activity</h4>
+            {selectedConv.lead_360.recent_activities.length ? (
+              <ul>
+                {selectedConv.lead_360.recent_activities.map(activity => (
+                  <li key={activity.id}>{activity.subject || activity.activity_type}</li>
+                ))}
+              </ul>
+            ) : <p>No recent activity recorded.</p>}
+          </section>
         </div>
+        ) : (
+          <aside className={workspace.inboxContextEmpty}>
+            <strong>Account profile</strong>
+            <p>{selectedConv ? "Lead details are unavailable for this conversation." : "Select a conversation to see its linked account."}</p>
+          </aside>
+        )}
       </div>
 
  {/* =========================================================================
@@ -1557,7 +1514,7 @@ export default function OmnichannelInboxPage() {
           <form
  onSubmit={handleCreateFollowup}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
  padding: 24,
  maxWidth: 480,
@@ -1569,12 +1526,12 @@ export default function OmnichannelInboxPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="clock" size={16} /></span>
-                <strong style={{ fontSize: 17, color: "#0f172a" }}>Schedule Follow-up</strong>
+                <strong style={{ fontSize: 17, color: "var(--ip-ink)" }}>Schedule Follow-up</strong>
               </div>
               <button
  type="button"
  onClick={() => setIsCreatingFollowup(false)}
- style={{ background: "none", border: "none", fontSize: 18, color: "#64748b", cursor: "pointer" }}
+ style={{ background: "none", border: "none", fontSize: 18, color: "var(--ip-muted)", cursor: "pointer" }}
  >
  ✕
               </button>
@@ -1582,7 +1539,7 @@ export default function OmnichannelInboxPage() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Follow-up Action / Title *
                 </label>
                 <input
@@ -1590,18 +1547,18 @@ export default function OmnichannelInboxPage() {
  placeholder="e.g. WhatsApp Followup: Send revised CPQ quote &amp; GST breakdown"
  value={newFollowup.title}
  onChange={(e) => setNewFollowup({ ...newFollowup, title: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Assign to Stakeholder Lead
                 </label>
                 <select
  value={newFollowup.contact_id}
  onChange={(e) => setNewFollowup({ ...newFollowup, contact_id: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                   <option value="">-- General Account Follow-up --</option>
  {selectedConv?.lead_360?.contacts?.map((c) => (
@@ -1614,13 +1571,13 @@ export default function OmnichannelInboxPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Priority
                   </label>
                   <select
  value={newFollowup.priority}
  onChange={(e) => setNewFollowup({ ...newFollowup, priority: e.target.value as any })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                     <option value="high"> High Priority</option>
                     <option value="medium"> Medium Priority</option>
@@ -1629,20 +1586,20 @@ export default function OmnichannelInboxPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Due Date &amp; Time
                   </label>
                   <input
  type="datetime-local"
  value={newFollowup.due_at}
  onChange={(e) => setNewFollowup({ ...newFollowup, due_at: e.target.value })}
- style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12 }}
+ style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12 }}
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Follow-up Notes / Context
                 </label>
                 <textarea
@@ -1650,7 +1607,7 @@ export default function OmnichannelInboxPage() {
  placeholder="Notes, required documents, or discussion agenda..."
  value={newFollowup.description}
  onChange={(e) => setNewFollowup({ ...newFollowup, description: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 12.5 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 12.5 }}
                 />
               </div>
 
@@ -1658,14 +1615,14 @@ export default function OmnichannelInboxPage() {
                 <button
  type="button"
  onClick={() => setIsCreatingFollowup(false)}
- style={{ padding: "8px 16px", borderRadius: 6, background: "#f1f5f9", border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, background: "var(--ip-surface-2)", border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                 </button>
                 <button
  type="submit"
  disabled={isSavingFollowup}
- style={{ padding: "8px 20px", borderRadius: 6, background: "#4f46e5", color: "#ffffff", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 20px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  {isSavingFollowup ? "Scheduling..." : "Schedule Follow-up"}
                 </button>
@@ -1693,7 +1650,7 @@ export default function OmnichannelInboxPage() {
           <form
  onSubmit={handleAddContact}
  style={{
- background: "#ffffff",
+ background: "var(--ip-surface)",
  borderRadius: 14,
  padding: 24,
  maxWidth: 480,
@@ -1705,12 +1662,12 @@ export default function OmnichannelInboxPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="user" size={16} /></span>
-                <strong style={{ fontSize: 17, color: "#0f172a" }}>Add Stakeholder Lead</strong>
+                <strong style={{ fontSize: 17, color: "var(--ip-ink)" }}>Add Stakeholder Lead</strong>
               </div>
               <button
  type="button"
  onClick={() => setIsAddingContact(false)}
- style={{ background: "none", border: "none", fontSize: 18, color: "#64748b", cursor: "pointer" }}
+ style={{ background: "none", border: "none", fontSize: 18, color: "var(--ip-muted)", cursor: "pointer" }}
  >
  ✕
               </button>
@@ -1718,7 +1675,7 @@ export default function OmnichannelInboxPage() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Full Name *
                 </label>
                 <input
@@ -1726,12 +1683,12 @@ export default function OmnichannelInboxPage() {
  placeholder="e.g. Vikram Patil"
  value={newContact.name}
  onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Designation / Role *
                 </label>
                 <input
@@ -1739,13 +1696,13 @@ export default function OmnichannelInboxPage() {
  placeholder="e.g. Managing Director &amp; Chief Evaluator"
  value={newContact.title}
  onChange={(e) => setNewContact({ ...newContact, title: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                 />
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Email
                   </label>
                   <input
@@ -1753,44 +1710,44 @@ export default function OmnichannelInboxPage() {
  placeholder="vikram@company.com"
  value={newContact.email}
  onChange={(e) => setNewContact({ ...newContact, email: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Direct Phone / WhatsApp
                   </label>
                   <input
  placeholder="+91 98201 54321"
  value={newContact.phone}
  onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Department
                   </label>
                   <input
  placeholder="Engineering / Procurement"
  value={newContact.department}
  onChange={(e) => setNewContact({ ...newContact, department: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13 }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: "#334155", display: "block", marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-ink)", display: "block", marginBottom: 4 }}>
  Seniority
                   </label>
                   <select
  value={newContact.seniority}
  onChange={(e) => setNewContact({ ...newContact, seniority: e.target.value })}
- style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: 13, background: "#fff" }}
+ style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--ip-line-strong)", fontSize: 13, background: "var(--ip-surface)" }}
  >
                     <option value="C-Level">C-Level / MD</option>
                     <option value="VP">VP / Executive</option>
@@ -1807,7 +1764,7 @@ export default function OmnichannelInboxPage() {
  checked={newContact.is_key_decision_maker}
  onChange={(e) => setNewContact({ ...newContact, is_key_decision_maker: e.target.checked })}
                 />
-                <label htmlFor="decision-maker-cb" style={{ fontSize: 12, color: "#334155", cursor: "pointer", margin: 0 }}>
+                <label htmlFor="decision-maker-cb" style={{ fontSize: 12, color: "var(--ip-ink)", cursor: "pointer", margin: 0 }}>
  Key Decision Maker in Buying Committee
                 </label>
               </div>
@@ -1816,14 +1773,14 @@ export default function OmnichannelInboxPage() {
                 <button
  type="button"
  onClick={() => setIsAddingContact(false)}
- style={{ padding: "8px 16px", borderRadius: 6, background: "#f1f5f9", border: "1px solid #cbd5e1", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+ style={{ padding: "8px 16px", borderRadius: 6, background: "var(--ip-surface-2)", border: "1px solid var(--ip-line-strong)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
  >
  Cancel
                 </button>
                 <button
  type="submit"
  disabled={isSavingContact}
- style={{ padding: "8px 20px", borderRadius: 6, background: "#4f46e5", color: "#ffffff", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+ style={{ padding: "8px 20px", borderRadius: 6, background: "var(--ip-primary)", color: "var(--ip-on-primary)", border: "none", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
  >
  {isSavingContact ? "Saving..." : "Add Stakeholder"}
                 </button>
@@ -1834,14 +1791,14 @@ export default function OmnichannelInboxPage() {
  )}
 
       {/* Channel Capabilities Boundary & SLA Summary */}
-      <div style={{ marginTop: 18, padding: "14px 18px", borderRadius: 12, border: "1px solid #e2e8f0", background: "#ffffff", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 12.5, color: "#475569" }}>
+      <div style={{ marginTop: 18, padding: "14px 18px", borderRadius: 12, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>
           <strong>Omnichannel SLA &amp; Capability Guard:</strong>{" "}
           {slaSummary
-            ? `Open: ${slaSummary.open_count ?? 0} · Breached: ${slaSummary.breached_count ?? 0} · Compliance: ${slaSummary.compliance_pct ?? 100}%`
+            ? `Open: ${slaSummary.open_count ?? "unavailable"} · Breached: ${slaSummary.breached_count ?? "unavailable"} · Compliance: ${slaSummary.compliance_pct == null ? "unavailable" : `${slaSummary.compliance_pct}%`}`
             : "Click to load live SLA metrics and authorized channel capabilities."}
           {channelCaps.length > 0 && (
-            <span style={{ marginLeft: 12, color: "#64748b" }}>
+            <span style={{ marginLeft: 12, color: "var(--ip-muted)" }}>
               ({channelCaps.map((c) => `${c.channel}: ${c.capabilities.length > 0 ? c.capabilities.join("/") : "restricted"}`).join(" · ")})
             </span>
           )}
@@ -1856,7 +1813,7 @@ export default function OmnichannelInboxPage() {
             if (sRes.ok) setSlaSummary(await sRes.json());
             if (cRes.ok) setChannelCaps((await cRes.json()).channels || []);
           }}
-          style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+          style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
         >
           Check SLA &amp; Channels
         </button>

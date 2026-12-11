@@ -91,7 +91,7 @@ def create_deal_room(session: Session, org_id: str, payload: DealRoomCreate) -> 
         contract_value_cents=payload.contract_value_cents,
         currency=payload.currency,
         welcome_message=payload.welcome_message
-        or "Welcome to your dedicated Solwer GTM Digital Sales Room. Track Mutual Action Plan milestones, review proposed commercial tiers, and execute contracts online.",
+        or "Welcome to your dedicated InsightPilots Digital Sales Room. Track Mutual Action Plan milestones, review proposed commercial tiers, and execute contracts online.",
         proposal_document_url=payload.proposal_document_url,
     )
     session.add(room)

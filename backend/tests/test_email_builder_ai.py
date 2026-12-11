@@ -80,7 +80,7 @@ def test_ai_email_assist_generation(client, auth_setup):
         "audience_role": "VP of Supply Chain",
         "tone": "executive",
         "company_name": "Bharat Heavy Electricals",
-        "product_name": "Solwer TWMS",
+        "product_name": "InsightPilots TWMS",
         "key_benefits": ["25% route savings", "100% automated POD"],
     }
     res = client.post("/templates/ai-assist", json=payload, headers=headers)
@@ -97,17 +97,17 @@ def test_visual_block_compiler(client):
     payload = {
         "title": "Welcome Email",
         "blocks": [
-            {"type": "heading", "content": "Welcome to Solwer GTM", "level": 1},
+            {"type": "heading", "content": "Welcome to InsightPilots", "level": 1},
             {"type": "text", "content": "We are thrilled to have you onboard.\nStart your trial today."},
-            {"type": "button", "content": "Open Dashboard", "url": "https://app.solwergtm.com/dashboard"},
+            {"type": "button", "content": "Open Dashboard", "url": "https://app.insightpilots.com/dashboard"},
             {"type": "divider"},
-            {"type": "footer", "content": "Solwer GTM Inc. 100 Enterprise Way."},
+            {"type": "footer", "content": "InsightPilots Inc. 100 Enterprise Way."},
         ],
     }
     res = client.post("/templates/compile-blocks", json=payload)
     assert res.status_code == 200
     html = res.json()["compiled_html"]
     assert "<h1" in html
-    assert "Welcome to Solwer GTM" in html
+    assert "Welcome to InsightPilots" in html
     assert "Open Dashboard" in html
     assert "{{unsubscribe_url}}" in html

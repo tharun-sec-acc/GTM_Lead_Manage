@@ -15,6 +15,11 @@ from app.reply_actions import apply_classification
 
 logger = logging.getLogger(__name__)
 celery_app = Celery("prospecting", broker=settings.redis_url)
+
+from app.telemetry import init_telemetry, instrument_celery
+
+init_telemetry(service_name="insightpilots-worker")
+instrument_celery(celery_app)
 celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,

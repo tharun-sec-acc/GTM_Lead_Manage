@@ -55,6 +55,7 @@ interface Invoice {
  currency: string;
  status: string;
  due_date: string | null;
+ signed_at?: string | null;
  created_at: string;
 }
 
@@ -118,6 +119,7 @@ export default function CommercePage() {
  const [hubSubAmount, setHubSubAmount] = useState(25000);
  const [hubSubPeriod, setHubSubPeriod] = useState("monthly");
  const [hubSubResult, setHubSubResult] = useState<any>(null);
+ const [shareMsg, setShareMsg] = useState<string | null>(null);
 
  const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -210,6 +212,21 @@ export default function CommercePage() {
  }
  } catch {
  alert("Failed to create quote");
+ }
+ };
+
+ const handleShareInvoice = async (inv: Invoice) => {
+ setShareMsg(null);
+ try {
+ const res = await fetch(`${API_BASE}/commerce/invoices/${inv.id}/share`, { method: "POST", headers, credentials: "include" });
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok) throw new Error(data.detail || "Could not create share link.");
+ const url = `${window.location.origin}${data.share_path}`;
+ try { await navigator.clipboard.writeText(url); } catch { /* clipboard unavailable */ }
+ setShareMsg(`Share link copied for ${inv.invoice_number}: ${url}`);
+ setTimeout(() => setShareMsg(null), 8000);
+ } catch (err: any) {
+ setShareMsg(err?.message || "Could not create share link.");
  }
  };
 
@@ -488,14 +505,14 @@ export default function CommercePage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: "#0f172a" }}>
+            <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: "var(--ip-ink)" }}>
  Commerce, CPQ &amp; Payment Gateway
             </h1>
             <span style={{ fontSize: 11, fontWeight: 750, background: "#0c2340", color: "#3395ff", padding: "3px 8px", borderRadius: 6, letterSpacing: "0.04em" }}>
  RAZORPAY INTEGRATED
             </span>
           </div>
-          <p style={{ margin: "6px 0 0 0", fontSize: 14, color: "#64748b" }}>
+          <p style={{ margin: "6px 0 0 0", fontSize: 14, color: "var(--ip-muted)" }}>
  Product catalogue, CPQ quotes, Indian &amp; global UPI/card invoicing, and automated ledger settlement for {organization?.name || "InsightPilots"}.
           </p>
         </div>
@@ -503,8 +520,8 @@ export default function CommercePage() {
           <button
  onClick={() => setModalOpen("product")}
  style={{
- background: "#ffffff",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface)",
+ border: "1px solid var(--ip-line-strong)",
  padding: "9px 16px",
  borderRadius: 8,
  fontSize: 13,
@@ -517,8 +534,8 @@ export default function CommercePage() {
           <button
  onClick={() => setModalOpen("quote")}
  style={{
- background: "#4f46e5",
- color: "#ffffff",
+ background: "var(--ip-primary)",
+ color: "var(--ip-on-primary)",
  border: "none",
  padding: "9px 18px",
  borderRadius: 8,
@@ -533,7 +550,7 @@ export default function CommercePage() {
       </div>
 
  {/* Navigation Tabs */}
-      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid #e2e8f0", marginBottom: 24 }}>
+      <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--ip-line)", marginBottom: 24 }}>
  {[
  { key: "quotes", label: `CPQ Quotes (${quotes.length})` },
  { key: "products", label: `Product Catalogue (${products.length})` },
@@ -561,10 +578,10 @@ export default function CommercePage() {
 
  {/* Tab: Quotes */}
  {activeTab === "quotes" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
             <thead>
-              <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569" }}>
+              <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", color: "var(--ip-muted)" }}>
                 <th style={{ padding: "12px 16px" }}>Quote #</th>
                 <th style={{ padding: "12px 16px" }}>Customer / Deal</th>
                 <th style={{ padding: "12px 16px" }}>Subtotal</th>
@@ -577,21 +594,21 @@ export default function CommercePage() {
             <tbody>
  {quotes.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: "40px", textAlign: "center", color: "#94a3b8" }}>
+                  <td colSpan={7} style={{ padding: "40px", textAlign: "center", color: "var(--ip-faint)" }}>
  No quotes generated yet. Click "+ New Quote" to create an automated CPQ proposal.
                   </td>
                 </tr>
  ) : (
  quotes.map((q) => (
                   <tr key={q.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                    <td style={{ padding: "12px 16px", fontWeight: 600, color: "#6366f1" }}>{q.quote_number}</td>
+                    <td style={{ padding: "12px 16px", fontWeight: 600, color: "var(--ip-primary)" }}>{q.quote_number}</td>
                     <td style={{ padding: "12px 16px" }}>
-                      <div style={{ fontWeight: 600, color: "#0f172a" }}>{q.title}</div>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>{q.customer_name} ({q.customer_email})</div>
+                      <div style={{ fontWeight: 600, color: "var(--ip-ink)" }}>{q.title}</div>
+                      <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>{q.customer_name} ({q.customer_email})</div>
                     </td>
                     <td style={{ padding: "12px 16px" }}>₹{q.subtotal.toLocaleString()}</td>
                     <td style={{ padding: "12px 16px", color: "#16a34a" }}>-₹{q.discount_amount.toLocaleString()}</td>
-                    <td style={{ padding: "12px 16px", fontWeight: 700, color: "#0f172a" }}>
+                    <td style={{ padding: "12px 16px", fontWeight: 700, color: "var(--ip-ink)" }}>
  ₹{q.total_amount.toLocaleString()} {q.currency}
                     </td>
                     <td style={{ padding: "12px 16px" }}>
@@ -606,7 +623,7 @@ export default function CommercePage() {
  {q.status.toUpperCase()}
                       </span>
                     </td>
-                    <td style={{ padding: "12px 16px", color: "#94a3b8" }}>
+                    <td style={{ padding: "12px 16px", color: "var(--ip-faint)" }}>
  {new Date(q.created_at).toLocaleDateString()}
                     </td>
                   </tr>
@@ -621,21 +638,21 @@ export default function CommercePage() {
  {activeTab === "products" && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
  {products.length === 0 ? (
-            <div style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center", background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, color: "#94a3b8" }}>
+            <div style={{ gridColumn: "1 / -1", padding: "40px", textAlign: "center", background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, color: "var(--ip-faint)" }}>
  No products or services in your catalogue yet. Click "+ Add Product" to set up pricing tiers.
             </div>
  ) : (
  products.map((p) => (
-              <div key={p.id} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+              <div key={p.id} style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: "#6366f1", background: "#e0e7ff", padding: "2px 8px", borderRadius: 4 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-primary)", background: "var(--ip-primary-soft)", padding: "2px 8px", borderRadius: 4 }}>
  {p.sku}
                   </span>
-                  <span style={{ fontSize: 12, color: "#64748b" }}>{p.category}</span>
+                  <span style={{ fontSize: 12, color: "var(--ip-muted)" }}>{p.category}</span>
                 </div>
-                <h3 style={{ fontSize: 16, fontWeight: 600, margin: "0 0 8px 0", color: "#0f172a" }}>{p.name}</h3>
-                <div style={{ fontSize: 20, fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
- ₹{p.unit_price.toLocaleString()} <span style={{ fontSize: 12, fontWeight: 400, color: "#64748b" }}>/{p.recurring_interval || "one-time"}</span>
+                <h3 style={{ fontSize: 16, fontWeight: 600, margin: "0 0 8px 0", color: "var(--ip-ink)" }}>{p.name}</h3>
+                <div style={{ fontSize: 20, fontWeight: 700, color: "var(--ip-ink)", marginBottom: 6 }}>
+ ₹{p.unit_price.toLocaleString()} <span style={{ fontSize: 12, fontWeight: 400, color: "var(--ip-muted)" }}>/{p.recurring_interval || "one-time"}</span>
                 </div>
               </div>
  ))
@@ -645,29 +662,30 @@ export default function CommercePage() {
 
  {/* Tab: Invoices & Payments */}
  {activeTab === "invoices" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, overflow: "hidden" }}>
+        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
             <thead>
-              <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", color: "#475569" }}>
+              <tr style={{ background: "var(--ip-paper)", borderBottom: "1px solid var(--ip-line)", color: "var(--ip-muted)" }}>
                 <th style={{ padding: "12px 16px" }}>Invoice #</th>
                 <th style={{ padding: "12px 16px" }}>Customer</th>
                 <th style={{ padding: "12px 16px" }}>Total Amount</th>
                 <th style={{ padding: "12px 16px" }}>Status</th>
                 <th style={{ padding: "12px 16px" }}>Due Date</th>
+                <th style={{ padding: "12px 16px" }}>Share &amp; Sign</th>
                 <th style={{ padding: "12px 16px" }}>Razorpay Action</th>
               </tr>
             </thead>
             <tbody>
  {invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
+                  <td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "var(--ip-faint)" }}>
  No invoices generated yet.
                   </td>
                 </tr>
  ) : (
  invoices.map((inv) => (
                   <tr key={inv.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                    <td style={{ padding: "12px 16px", fontWeight: 600, color: "#0f172a" }}>{inv.invoice_number}</td>
+                    <td style={{ padding: "12px 16px", fontWeight: 600, color: "var(--ip-ink)" }}>{inv.invoice_number}</td>
                     <td style={{ padding: "12px 16px" }}>{inv.customer_name} ({inv.customer_email})</td>
                     <td style={{ padding: "12px 16px", fontWeight: 700 }}>₹{inv.total_amount.toLocaleString()} {inv.currency}</td>
                     <td style={{ padding: "12px 16px" }}>
@@ -682,7 +700,28 @@ export default function CommercePage() {
  {inv.status.toUpperCase()}
                       </span>
                     </td>
-                    <td style={{ padding: "12px 16px", color: "#64748b" }}>{inv.due_date || "Net 30"}</td>
+                    <td style={{ padding: "12px 16px", color: "var(--ip-muted)" }}>{inv.due_date || "Net 30"}</td>
+                    <td style={{ padding: "12px 16px" }}>
+                      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                        <button
+                          onClick={() => handleShareInvoice(inv)}
+                          title="Create a public link to view, sign, and download this invoice"
+                          style={{ background: "var(--ip-primary-soft)", color: "var(--ip-primary)", border: "1px solid var(--ip-line-strong)", padding: "5px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                        >
+                          {inv.signed_at ? "Share Signed" : "Share & Sign"}
+                        </button>
+                        <a
+                          href={`${API_BASE}/commerce/invoices/${inv.id}/pdf`}
+                          style={{ background: "var(--ip-surface-2)", color: "var(--ip-muted)", border: "1px solid var(--ip-line-strong)", padding: "5px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600, textDecoration: "none", display: "inline-block" }}
+                        >
+                          PDF
+                        </a>
+                        {inv.signed_at && (
+                          <span title={`Signed by ${inv.signed_at}`} style={{ fontSize: 10, fontWeight: 700, color: "var(--ip-success)", background: "var(--ip-success-soft)", padding: "2px 6px", borderRadius: 10 }}>SIGNED</span>
+                        )}
+                      </div>
+                      {shareMsg && <div style={{ fontSize: 11, color: "var(--ip-primary)", marginTop: 6, maxWidth: 260, wordBreak: "break-all" }}>{shareMsg}</div>}
+                    </td>
                     <td style={{ padding: "12px 16px" }}>
  {inv.status !== "paid" ? (
                         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -708,9 +747,9 @@ export default function CommercePage() {
                           <button
  onClick={() => handlePayInvoiceGeneric(inv.id)}
  style={{
- background: "#f1f5f9",
- color: "#475569",
- border: "1px solid #cbd5e1",
+ background: "var(--ip-surface-2)",
+ color: "var(--ip-muted)",
+ border: "1px solid var(--ip-line-strong)",
  padding: "5px 10px",
  borderRadius: 6,
  fontSize: 11,
@@ -722,7 +761,7 @@ export default function CommercePage() {
                           </button>
                         </div>
  ) : (
-                        <span style={{ fontSize: 12, fontWeight: 650, color: "#166534", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 650, color: "var(--ip-success)", display: "inline-flex", alignItems: "center", gap: 4 }}>
  ✓ Settled (Razorpay)
                         </span>
  )}
@@ -747,7 +786,7 @@ export default function CommercePage() {
  ACTIVE
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 13, color: "#94a3b8" }}>
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ip-faint)" }}>
  Multi-tenant BYO Keys active. Automated webhook verification (`X-Razorpay-Signature`), dynamic UPI links &amp; instant ledger reconciliation.
               </p>
             </div>
@@ -773,52 +812,52 @@ export default function CommercePage() {
  {/* Dual Action Forms: Payment Links & Retainer Mandates */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 20 }}>
  {/* Form 1: Dynamic Hosted Payment Link */}
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                 
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>Dynamic Payment Link &amp; UPI QR</h3>
-                  <small style={{ color: "#64748b" }}>Creates hosted UPI, Card, Netbanking link with SMS/WhatsApp notify.</small>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ip-ink)" }}>Dynamic Payment Link &amp; UPI QR</h3>
+                  <small style={{ color: "var(--ip-muted)" }}>Creates hosted UPI, Card, Netbanking link with SMS/WhatsApp notify.</small>
                 </div>
               </div>
               <form onSubmit={handleHubGenerateLink}>
                 <div style={{ marginBottom: 12 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Amount (INR)</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Amount (INR)</label>
                   <input
  type="number"
  required
  value={hubAmount}
  onChange={(e) => setHubAmount(Number(e.target.value))}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
                 <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Customer Name</label>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Customer Name</label>
                     <input
  required
  value={hubCustomerName}
  onChange={(e) => setHubCustomerName(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                     />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Customer Email</label>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Customer Email</label>
                     <input
  type="email"
  required
  value={hubCustomerEmail}
  onChange={(e) => setHubCustomerEmail(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                     />
                   </div>
                 </div>
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Description / Purpose</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Description / Purpose</label>
                   <input
  value={hubDescription}
  onChange={(e) => setHubDescription(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
                 <button
@@ -841,9 +880,9 @@ export default function CommercePage() {
               </form>
 
  {hubLinkResult && (
-                <div style={{ marginTop: 16, padding: 14, background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#166534", marginBottom: 4 }}>✓ Link Generated Successfully</div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a", wordBreak: "break-all" }}>{hubLinkResult.short_url}</div>
+                <div style={{ marginTop: 16, padding: 14, background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-success)", marginBottom: 4 }}>✓ Link Generated Successfully</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ip-ink)", wordBreak: "break-all" }}>{hubLinkResult.short_url}</div>
                   <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                     <button
  onClick={() => navigator.clipboard.writeText(hubLinkResult.short_url)}
@@ -855,7 +894,7 @@ export default function CommercePage() {
  href={hubLinkResult.short_url}
  target="_blank"
  rel="noopener noreferrer"
- style={{ background: "#ffffff", border: "1px solid #bbf7d0", color: "#166534", padding: "4px 10px", borderRadius: 4, fontSize: 11, fontWeight: 600, textDecoration: "none" }}
+ style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", padding: "4px 10px", borderRadius: 4, fontSize: 11, fontWeight: 600, textDecoration: "none" }}
  >
  Open checkout <UiIcon name="arrowUpRight" size={12} />
                     </a>
@@ -865,41 +904,41 @@ export default function CommercePage() {
             </div>
 
  {/* Form 2: Recurring Retainer Mandate */}
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 24 }}>
+            <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 24 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: 20 }}><UiIcon name="refresh" size={16} /></span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>Recurring Retainer Mandate</h3>
-                  <small style={{ color: "#64748b" }}>Setup recurring e-mandates for monthly/annual client retainers.</small>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--ip-ink)" }}>Recurring Retainer Mandate</h3>
+                  <small style={{ color: "var(--ip-muted)" }}>Setup recurring e-mandates for monthly/annual client retainers.</small>
                 </div>
               </div>
               <form onSubmit={handleHubCreateSubscription}>
                 <div style={{ marginBottom: 12 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Plan Name</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Plan Name</label>
                   <input
  required
  value={hubSubPlan}
  onChange={(e) => setHubSubPlan(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                   />
                 </div>
                 <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Amount per Cycle (₹)</label>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Amount per Cycle (₹)</label>
                     <input
  type="number"
  required
  value={hubSubAmount}
  onChange={(e) => setHubSubAmount(Number(e.target.value))}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
                     />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Cycle</label>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Cycle</label>
                     <select
  value={hubSubPeriod}
  onChange={(e) => setHubSubPeriod(e.target.value)}
- style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
+ style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, fontSize: 13 }}
  >
                       <option value="monthly">Monthly</option>
                       <option value="yearly">Annual</option>
@@ -907,7 +946,7 @@ export default function CommercePage() {
                     </select>
                   </div>
                 </div>
-                <div style={{ marginBottom: 16, fontSize: 12, color: "#64748b" }}>
+                <div style={{ marginBottom: 16, fontSize: 12, color: "var(--ip-muted)" }}>
  Recurring Mandate authorizes 12 automatic cycles via Razorpay Subscriptions API.
                 </div>
                 <button
@@ -932,8 +971,8 @@ export default function CommercePage() {
  {hubSubResult && (
                 <div style={{ marginTop: 16, padding: 14, background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: "#0369a1", marginBottom: 4 }}>✓ Subscription Mandate Initialized</div>
-                  <div style={{ fontSize: 12, color: "#0f172a" }}>Subscription ID: <code>{hubSubResult.subscription_id}</code></div>
-                  <div style={{ fontSize: 12, color: "#0f172a" }}>Plan ID: <code>{hubSubResult.plan_id}</code></div>
+                  <div style={{ fontSize: 12, color: "var(--ip-ink)" }}>Subscription ID: <code>{hubSubResult.subscription_id}</code></div>
+                  <div style={{ fontSize: 12, color: "var(--ip-ink)" }}>Plan ID: <code>{hubSubResult.plan_id}</code></div>
  {hubSubResult.short_url && (
                     <div style={{ marginTop: 8 }}>
                       <a
@@ -956,7 +995,7 @@ export default function CommercePage() {
  {/* RAZORPAY CHECKOUT MODAL */}
  {rzpModalOpen && selectedInvoice && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(12, 35, 64, 0.65)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 120 }}>
-          <div style={{ background: "#ffffff", padding: 0, borderRadius: 16, width: 520, maxWidth: "95vw", overflow: "hidden", boxShadow: "0 20px 40px rgba(0,0,0,0.25)" }}>
+          <div style={{ background: "var(--ip-surface)", padding: 0, borderRadius: 16, width: 520, maxWidth: "95vw", overflow: "hidden", boxShadow: "0 20px 40px rgba(0,0,0,0.25)" }}>
  {/* Modal Header */}
             <div style={{ background: "linear-gradient(135deg, #0c2340 0%, #1752b0 100%)", padding: "20px 24px", color: "#ffffff", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -975,7 +1014,7 @@ export default function CommercePage() {
             </div>
 
  {/* Modal Subnav */}
-            <div style={{ display: "flex", borderBottom: "1px solid #e2e8f0", background: "#f8fafc" }}>
+            <div style={{ display: "flex", borderBottom: "1px solid var(--ip-line)", background: "var(--ip-paper)" }}>
  {[
  { key: "checkout", label: "Instant Checkout" },
  { key: "link", label: "Hosted Link & QR" },
@@ -1004,14 +1043,14 @@ export default function CommercePage() {
  {/* Modal Body */}
             <div style={{ padding: 24 }}>
  {/* Invoice Summary Card */}
-              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "14px 18px", marginBottom: 18, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line)", borderRadius: 10, padding: "14px 18px", marginBottom: 18, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>Customer</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{selectedInvoice.customer_name}</div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>{selectedInvoice.customer_email}</div>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>Customer</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ip-ink)" }}>{selectedInvoice.customer_name}</div>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>{selectedInvoice.customer_email}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>Payable Amount</div>
+                  <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>Payable Amount</div>
                   <div style={{ fontSize: 22, fontWeight: 800, color: "#0c2340" }}>
  ₹{selectedInvoice.total_amount.toLocaleString()}
                   </div>
@@ -1020,13 +1059,13 @@ export default function CommercePage() {
               </div>
 
  {rzpSuccessMsg && (
-                <div style={{ background: "#dcfce7", border: "1px solid #bbf7d0", padding: "12px 14px", borderRadius: 8, color: "#166534", fontSize: 13, marginBottom: 16 }}>
+                <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", padding: "12px 14px", borderRadius: 8, color: "var(--ip-success)", fontSize: 13, marginBottom: 16 }}>
  {rzpSuccessMsg}
                 </div>
  )}
 
  {rzpErrorMsg && (
-                <div style={{ background: "#fee2e2", border: "1px solid #fecaca", padding: "12px 14px", borderRadius: 8, color: "#991b1b", fontSize: 13, marginBottom: 16 }}>
+                <div style={{ background: "var(--ip-error-soft)", border: "1px solid var(--ip-error-soft)", padding: "12px 14px", borderRadius: 8, color: "var(--ip-error)", fontSize: 13, marginBottom: 16 }}>
  {rzpErrorMsg}
                 </div>
  )}
@@ -1044,11 +1083,11 @@ export default function CommercePage() {
                       </p>
                     </div>
  ) : (
-                    <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: 12, marginBottom: 16 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: "#166534" }}>
+                    <div style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", borderRadius: 8, padding: 12, marginBottom: 16 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ip-success)" }}>
  Live BYO Razorpay Keys Connected
                       </div>
-                      <p style={{ margin: "4px 0 0 0", fontSize: 11.5, color: "#15803d" }}>
+                      <p style={{ margin: "4px 0 0 0", fontSize: 11.5, color: "var(--ip-success)" }}>
  Ready to open the standard Razorpay checkout modal (UPI, RuPay, Visa, Netbanking).
                       </p>
                     </div>
@@ -1101,7 +1140,7 @@ export default function CommercePage() {
  {/* Subtab 2: Hosted Payment Link & QR */}
  {rzpActiveTab === "link" && (
                 <div>
-                  <p style={{ margin: "0 0 14px 0", fontSize: 13, color: "#475569" }}>
+                  <p style={{ margin: "0 0 14px 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Generate a Razorpay hosted payment link with instant UPI QR code. The client can pay via Google Pay, PhonePe, Paytm, or Cards.
                   </p>
  {!generatedLinkData ? (
@@ -1123,7 +1162,7 @@ export default function CommercePage() {
  {rzpLoading ? "Generating Link..." : " Generate Dynamic Link"}
                     </button>
  ) : (
-                    <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, padding: 14 }}>
+                    <div style={{ background: "var(--ip-paper)", border: "1px solid var(--ip-line-strong)", borderRadius: 8, padding: 14 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: "#0c2340", marginBottom: 6 }}>Hosted Payment URL</div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "#2563eb", wordBreak: "break-all", marginBottom: 12 }}>
  {generatedLinkData.short_url}
@@ -1139,7 +1178,7 @@ export default function CommercePage() {
  href={generatedLinkData.short_url}
  target="_blank"
  rel="noopener noreferrer"
- style={{ background: "#ffffff", border: "1px solid #cbd5e1", color: "#0f172a", padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, textDecoration: "none" }}
+ style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", color: "var(--ip-ink)", padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, textDecoration: "none" }}
  >
  Open link <UiIcon name="arrowUpRight" size={12} />
                         </a>
@@ -1152,7 +1191,7 @@ export default function CommercePage() {
  {/* Subtab 3: Recurring Retainer Mandate */}
  {rzpActiveTab === "subscription" && (
                 <div>
-                  <p style={{ margin: "0 0 14px 0", fontSize: 13, color: "#475569" }}>
+                  <p style={{ margin: "0 0 14px 0", fontSize: 13, color: "var(--ip-muted)" }}>
  Convert this invoice into a 12-month recurring mandate plan for continuous retainer billing.
                   </p>
  {!generatedSubData ? (
@@ -1176,7 +1215,7 @@ export default function CommercePage() {
  ) : (
                     <div style={{ background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, padding: 14 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: "#0369a1", marginBottom: 4 }}>✓ Retainer Mandate Created</div>
-                      <div style={{ fontSize: 12, color: "#0f172a" }}>Subscription ID: <code>{generatedSubData.subscription_id}</code></div>
+                      <div style={{ fontSize: 12, color: "var(--ip-ink)" }}>Subscription ID: <code>{generatedSubData.subscription_id}</code></div>
  {generatedSubData.short_url && (
                         <div style={{ marginTop: 10 }}>
                           <a
@@ -1201,25 +1240,25 @@ export default function CommercePage() {
  {/* Create Product Modal */}
  {modalOpen === "product" && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}>
-          <div style={{ background: "#ffffff", padding: 28, borderRadius: 12, width: 420 }}>
+          <div style={{ background: "var(--ip-surface)", padding: 28, borderRadius: 12, width: 420 }}>
             <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 700 }}>Add Product to Catalogue</h3>
             <form onSubmit={handleCreateProduct}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Product/Service Name</label>
-                <input required value={prodName} onChange={(e) => setProdName(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} placeholder="Enterprise Lead Generation" />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Product/Service Name</label>
+                <input required value={prodName} onChange={(e) => setProdName(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} placeholder="Enterprise Lead Generation" />
               </div>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>SKU</label>
-                <input required value={prodSku} onChange={(e) => setProdSku(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} placeholder="GTM-SERV-01" />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>SKU</label>
+                <input required value={prodSku} onChange={(e) => setProdSku(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} placeholder="GTM-SERV-01" />
               </div>
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Unit Price (₹)</label>
-                  <input type="number" required value={prodPrice} onChange={(e) => setProdPrice(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Unit Price (₹)</label>
+                  <input type="number" required value={prodPrice} onChange={(e) => setProdPrice(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Billing Cycle</label>
-                  <select value={prodRecurring} onChange={(e) => setProdRecurring(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Billing Cycle</label>
+                  <select value={prodRecurring} onChange={(e) => setProdRecurring(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }}>
                     <option value="month">Monthly</option>
                     <option value="year">Annual</option>
                     <option value="none">One-Time</option>
@@ -1227,7 +1266,7 @@ export default function CommercePage() {
                 </div>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                <button type="button" className="secondary" onClick={() => setModalOpen(null)} style={{ padding: "8px 14px", border: "1px solid #cbd5e1", borderRadius: 6, background: "#fff", color: "#334155", fontWeight: 500, cursor: "pointer" }}>Cancel</button>
+                <button type="button" className="secondary" onClick={() => setModalOpen(null)} style={{ padding: "8px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, background: "var(--ip-surface)", color: "var(--ip-ink)", fontWeight: 500, cursor: "pointer" }}>Cancel</button>
                 <button type="submit" style={{ padding: "8px 16px", border: "none", borderRadius: 6, background: "#0c2340", color: "#fff", fontWeight: 600, cursor: "pointer" }}>Save Product</button>
               </div>
             </form>
@@ -1238,26 +1277,26 @@ export default function CommercePage() {
  {/* Create Quote Modal */}
  {modalOpen === "quote" && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}>
-          <div style={{ background: "#ffffff", padding: 28, borderRadius: 12, width: 460 }}>
+          <div style={{ background: "var(--ip-surface)", padding: 28, borderRadius: 12, width: 460 }}>
             <h3 style={{ margin: "0 0 16px 0", fontSize: 18, fontWeight: 700 }}>Generate CPQ Quote</h3>
             <form onSubmit={handleCreateQuote}>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Quote Title</label>
-                <input required value={quoteTitle} onChange={(e) => setQuoteTitle(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} placeholder="Growth Retainer Q1" />
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Quote Title</label>
+                <input required value={quoteTitle} onChange={(e) => setQuoteTitle(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} placeholder="Growth Retainer Q1" />
               </div>
               <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Customer Name</label>
-                  <input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} placeholder="Acme Inc" />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Customer Name</label>
+                  <input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} placeholder="Acme Inc" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Customer Email</label>
-                  <input type="email" required value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} placeholder="sales@acme.com" />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Customer Email</label>
+                  <input type="email" required value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} placeholder="sales@acme.com" />
                 </div>
               </div>
               <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Select Product Tier</label>
-                <select value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Select Product Tier</label>
+                <select value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }}>
                   <option value="">Custom Package</option>
  {products.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} - ₹{p.unit_price}/{p.recurring_interval || "one-time"}</option>
@@ -1266,16 +1305,16 @@ export default function CommercePage() {
               </div>
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Quantity</label>
-                  <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Quantity</label>
+                  <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 4 }}>Discount (%)</label>
-                  <input type="number" min="0" max="100" value={discountPct} onChange={(e) => setDiscountPct(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6 }} />
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ip-muted)", marginBottom: 4 }}>Discount (%)</label>
+                  <input type="number" min="0" max="100" value={discountPct} onChange={(e) => setDiscountPct(Number(e.target.value))} style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--ip-line-strong)", borderRadius: 6 }} />
                 </div>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                <button type="button" className="secondary" onClick={() => setModalOpen(null)} style={{ padding: "8px 14px", border: "1px solid #cbd5e1", borderRadius: 6, background: "#fff", color: "#334155", fontWeight: 500, cursor: "pointer" }}>Cancel</button>
+                <button type="button" className="secondary" onClick={() => setModalOpen(null)} style={{ padding: "8px 14px", border: "1px solid var(--ip-line-strong)", borderRadius: 6, background: "var(--ip-surface)", color: "var(--ip-ink)", fontWeight: 500, cursor: "pointer" }}>Cancel</button>
                 <button type="submit" style={{ padding: "8px 16px", border: "none", borderRadius: 6, background: "#0c2340", color: "#fff", fontWeight: 600, cursor: "pointer" }}>Generate Quote</button>
               </div>
             </form>
@@ -1284,7 +1323,7 @@ export default function CommercePage() {
  )}
 
       {/* AR Aging & Multi-Currency Exchange Rates */}
-      <div style={{ marginTop: 24, background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 20 }}>
+      <div style={{ marginTop: 24, background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 10 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Accounts Receivable Aging &amp; Multi-Currency Rates</h3>
           <button
@@ -1297,18 +1336,18 @@ export default function CommercePage() {
               if (arRes.ok) setArAging(await arRes.json());
               if (fxRes.ok) setFxRates((await fxRes.json()).rates_vs_inr || null);
             }}
-            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#f8fafc", fontWeight: 600, cursor: "pointer" }}
+            style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontWeight: 600, cursor: "pointer" }}
           >
             Load AR Aging &amp; FX Rates
           </button>
         </div>
         {arAging && (
-          <div style={{ fontSize: 13, color: "#334155", marginBottom: 6 }}>
+          <div style={{ fontSize: 13, color: "var(--ip-ink)", marginBottom: 6 }}>
             Unpaid Invoices: <strong>{arAging.unpaid_count}</strong> · Total Outstanding: <strong>₹{arAging.total_outstanding}</strong>
           </div>
         )}
         {fxRates && (
-          <div style={{ fontSize: 12, color: "#64748b" }}>
+          <div style={{ fontSize: 12, color: "var(--ip-muted)" }}>
             FX vs INR: {Object.entries(fxRates).map(([k, v]) => `${k}: ${v}`).join(" · ")}
           </div>
         )}

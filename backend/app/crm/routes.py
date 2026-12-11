@@ -1,7 +1,9 @@
+import io
+import json
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -984,6 +986,71 @@ def list_crm_leads(
         statement.order_by(Lead.score.desc(), Lead.company_name).limit(limit)
     ).all()
     return [service.serialize_lead(lead) for lead in rows]
+
+
+@router.get("/leads/export.xlsx")
+def export_crm_leads_xlsx(
+    query: str | None = None,
+    qualification_status: str | None = None,
+    lifecycle_stage: str | None = None,
+    owner_id: str | None = None,
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Export every CRM lead for the tenant as .xlsx — data portability for customers.
+
+    Accepts the same filters as GET /leads; omitting them exports all leads.
+    Declared before /leads/{lead_id} so 'export.xlsx' is not treated as an ID.
+    """
+    from openpyxl import Workbook
+
+    statement = select(Lead).where(
+        Lead.organization_id == ctx.org_id,
+        Lead.merged_into_id.is_(None),
+    )
+    if query and query.strip():
+        like = f"%{query.strip()}%"
+        statement = statement.where(
+            or_(Lead.company_name.ilike(like), Lead.domain.ilike(like), Lead.email.ilike(like))
+        )
+    if qualification_status:
+        statement = statement.where(Lead.qualification_status == qualification_status)
+    if lifecycle_stage:
+        statement = statement.where(Lead.lifecycle_stage == lifecycle_stage)
+    if owner_id:
+        statement = statement.where(Lead.owner_id == owner_id)
+
+    leads = [
+        service.serialize_lead(lead)
+        for lead in session.scalars(statement.order_by(Lead.company_name)).all()
+    ]
+
+    columns = [
+        "id", "company_name", "domain", "email", "phone", "designation",
+        "location", "industry", "revenue", "score", "lifecycle_stage",
+        "qualification_status", "source", "owner_id", "remarks", "custom_fields",
+    ]
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Leads"
+    sheet.append(columns)
+    for lead in leads:
+        sheet.append([
+            json.dumps(lead.get("custom_fields"), ensure_ascii=False)
+            if column == "custom_fields" and lead.get("custom_fields")
+            else lead.get(column)
+            for column in columns
+        ])
+
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    buffer.seek(0)
+    filename = f"insightpilots-leads-{now().strftime('%Y%m%d')}.xlsx"
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.patch("/leads/{lead_id}")

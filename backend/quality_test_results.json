@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T06:44:07.177878+00:00",
+  "generated_at": "2026-12-11T09:15:57.641997+00:00",
   "exitstatus": 0,
   "tests": {
     "tests/test_complete_testing_framework.py::test_unit_financial_tax_and_margin_calculations": "passed",
@@ -169,12 +169,12 @@
     "tests/test_customers_and_tickets.py::test_customer_portal_session": "passed",
     "tests/test_customers_and_tickets.py::test_support_desk_advanced_search_and_stats": "passed",
     "tests/test_customers_and_tickets.py::test_public_client_portal_flow": "passed",
-    "tests/test_denso_solwer_twms.py::test_build_denso_solwer_twms_sequence_structure": "passed",
-    "tests/test_denso_solwer_twms.py::test_enrollment_auto_populates_visible_drafts": "passed",
-    "tests/test_denso_solwer_twms.py::test_mailbox_analytics_and_sync": "passed",
-    "tests/test_denso_solwer_twms.py::test_direct_outreach_flow_without_campaign": "passed",
-    "tests/test_denso_solwer_twms.py::test_bulk_outreach_recipients_and_send": "passed",
-    "tests/test_denso_solwer_twms.py::test_single_email_has_body_and_collateral_together": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_build_denso_insightpilots_twms_sequence_structure": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_enrollment_auto_populates_visible_drafts": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_mailbox_analytics_and_sync": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_direct_outreach_flow_without_campaign": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_bulk_outreach_recipients_and_send": "passed",
+    "tests/test_denso_insightpilots_twms.py::test_single_email_has_body_and_collateral_together": "passed",
     "tests/test_email_accounts_and_sending.py::test_list_email_accounts_tenant_isolation": "passed",
     "tests/test_email_accounts_and_sending.py::test_email_account_default_and_disconnect": "passed",
     "tests/test_email_accounts_and_sending.py::test_cross_tenant_email_sending_prevention": "passed",
@@ -435,7 +435,7 @@
     "tests/test_signals_deal_rooms_renewals.py::test_autonomous_deal_rooms_and_map_milestones": "passed",
     "tests/test_signals_deal_rooms_renewals.py::test_renewals_pipeline_and_automated_qbr": "passed",
     "tests/test_signals_deal_rooms_renewals.py::test_predictive_revenue_forecast_and_deal_slippage": "passed",
-    "tests/test_signals_deal_rooms_renewals.py::test_ask_solwer_revops_analyst_natural_language": "passed",
+    "tests/test_signals_deal_rooms_renewals.py::test_ask_insightpilots_revops_analyst_natural_language": "passed",
     "tests/test_sme_ocr_agent.py::test_single_invoice_ocr_and_autonomous_lead_update": "failed",
     "tests/test_sme_ocr_agent.py::test_batch_multi_document_ocr_and_cumulative_aggregation": "passed",
     "tests/test_sme_ocr_agent.py::test_overdue_invoice_risk_detection": "passed",
@@ -520,6 +520,11 @@
     "tests/test_marketing_automation.py::test_http_request_action_with_ssrf_guard": "passed",
     "tests/test_marketing_automation.py::test_http_request_action_rejects_unsafe_url": "passed",
     "tests/test_ai_providers.py::test_converse_json_anthropic_native": "passed",
-    "tests/test_ai_providers.py::test_converse_json_falls_back_to_bedrock_on_provider_failure": "passed"
+    "tests/test_ai_providers.py::test_converse_json_falls_back_to_bedrock_on_provider_failure": "passed",
+    "tests/test_commerce_cpq.py::test_invoice_share_sign_and_pdf_flow": "passed",
+    "tests/test_telemetry.py::test_telemetry_disabled_by_default": "passed",
+    "tests/test_telemetry.py::test_otel_enabled_env_enables": "passed",
+    "tests/test_telemetry.py::test_otel_endpoint_implies_enabled": "passed",
+    "tests/test_telemetry.py::test_otel_sdk_disabled_wins": "passed"
   }
 }

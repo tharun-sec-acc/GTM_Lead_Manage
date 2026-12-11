@@ -34,6 +34,12 @@ services:
         COMMIT_SHA: c5e983e
     restart: unless-stopped
     env_file: .env
+    environment:
+      - OTEL_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - OTEL_SERVICE_NAME=insightpilots-api
+      - OTEL_METRICS_ENABLED=false
+      - OTEL_LOGS_ENABLED=false
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
       - "8000:8000"
@@ -63,6 +69,12 @@ services:
         COMMIT_SHA: c5e983e
     restart: unless-stopped
     env_file: .env
+    environment:
+      - OTEL_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - OTEL_SERVICE_NAME=insightpilots-worker
+      - OTEL_METRICS_ENABLED=false
+      - OTEL_LOGS_ENABLED=false
     command: celery -A app.tasks:celery_app worker --loglevel=INFO --concurrency=2
     volumes:
       - ./backend/app:/app/app
@@ -88,6 +100,12 @@ services:
         COMMIT_SHA: c5e983e
     restart: unless-stopped
     env_file: .env
+    environment:
+      - OTEL_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - OTEL_SERVICE_NAME=insightpilots-scheduler
+      - OTEL_METRICS_ENABLED=false
+      - OTEL_LOGS_ENABLED=false
     command: celery -A app.tasks:celery_app beat --loglevel=INFO --schedule=/app/attachments/celerybeat-schedule
     volumes:
       - ./backend/app:/app/app
@@ -115,6 +133,25 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    restart: unless-stopped
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
 
 volumes:
   postgres_data:
