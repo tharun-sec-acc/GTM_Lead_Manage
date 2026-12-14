@@ -164,6 +164,21 @@ export default function AnalyticsPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <Link
+ href="/analytics/communications"
+ className="secondary"
+ style={{
+ display: "inline-flex",
+ alignItems: "center",
+ gap: 6,
+ padding: "8px 14px",
+ fontSize: 13,
+ fontWeight: 600,
+ textDecoration: "none",
+ }}
+ >
+            <UiIcon name="chart" size={15} /> Communications
+          </Link>
+          <Link
  href="/crm"
  className="secondary"
  style={{

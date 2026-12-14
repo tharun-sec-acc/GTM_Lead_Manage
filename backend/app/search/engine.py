@@ -631,6 +631,91 @@ def execute_lightweight_search(
     except Exception as exc:
         logger.debug("Advertising search pass: %s", exc)
 
+    # -------------------------------------------------------------
+    # 9. Communication records: calls, transcripts, notes, facts, messages
+    # -------------------------------------------------------------
+    try:
+        from app.telephony.models import CallRecord
+        from app.crm.models import Activity
+        from app.conversations.models import ConversationMessage
+        from app.customer.models import CustomerFact
+
+        # Call transcripts / AI summaries / numbers — exclude simulated calls
+        # from business-facing snippets.
+        calls = list(db.scalars(select(CallRecord).where(
+            CallRecord.organization_id == org_id,
+            CallRecord.simulated == False,  # noqa: E712
+            or_(CallRecord.transcript.ilike(search_term),
+                CallRecord.ai_summary.ilike(search_term),
+                CallRecord.from_number.ilike(search_term),
+                CallRecord.to_number.ilike(search_term)),
+        ).limit(limit)).all())
+        for c in calls:
+            snippet = (c.ai_summary or c.transcript or
+                       f"{c.direction} call {c.status}")
+            results.append({
+                "type": "call",
+                "id": c.id,
+                "title": f"Call {c.direction} · {c.status}",
+                "subtitle": f"📞 {c.from_number} → {c.to_number} · {str(snippet)[:140]}",
+                "url": f"/call/{c.id}",
+                "lead_id": c.lead_id,
+                "_score": 0.8,
+            })
+
+        # Internal notes — personal-visibility notes never leak into search.
+        notes = list(db.scalars(select(Activity).where(
+            Activity.organization_id == org_id,
+            Activity.activity_type == "note",
+            or_(Activity.subject.ilike(search_term),
+                Activity.body.ilike(search_term)),
+            or_(Activity.activity_metadata.is_(None),
+                Activity.activity_metadata["visibility"].astext != "personal"),
+        ).limit(limit)).all())
+        for n in notes:
+            results.append({
+                "type": "note",
+                "id": n.id,
+                "title": n.subject or "Internal note",
+                "subtitle": f"📝 {(n.body or '')[:140]}",
+                "url": f"/omnichannel",
+                "lead_id": n.lead_id,
+                "_score": 0.75,
+            })
+
+        # Structured customer facts.
+        facts = list(db.scalars(select(CustomerFact).where(
+            CustomerFact.organization_id == org_id,
+            CustomerFact.fact_text.ilike(search_term),
+            CustomerFact.status != "superseded",
+        ).limit(limit)).all())
+        for fct in facts:
+            results.append({
+                "type": "customer_fact",
+                "id": fct.id,
+                "title": fct.fact_text[:80],
+                "subtitle": f"🧠 Customer fact · {fct.fact_type or 'general'} · {fct.status}",
+                "url": f"/omnichannel",
+                "lead_id": fct.lead_id,
+                "_score": 0.7,
+            })
+
+        # Message bodies (conversations are org-scoped already).
+        msgs = list(db.scalars(select(ConversationMessage).where(
+            ConversationMessage.body.ilike(search_term),
+        ).limit(limit)).all())
+        for m in msgs:
+            results.append({
+                "type": "message",
+                "id": m.id,
+                "title": f"{m.channel} message · {m.direction}",
+                "subtitle": f"💬 {(m.body or '')[:140]}",
+                "url": "/omnichannel",
+                "_score": 0.65,
+            })
+    except Exception as exc:
+        logger.debug("Communication search pass: %s", exc)
+
     # Deduplicate and sort by relevance score
     seen_ids = set()
     deduped_results = []
@@ -653,6 +738,10 @@ def execute_lightweight_search(
         "project": sum(1 for r in deduped_results if r["type"] == "project"),
         "bot_flow": sum(1 for r in deduped_results if r["type"] == "bot_flow"),
         "ad_campaign": sum(1 for r in deduped_results if r["type"] == "ad_campaign"),
+        "call": sum(1 for r in deduped_results if r["type"] == "call"),
+        "note": sum(1 for r in deduped_results if r["type"] == "note"),
+        "customer_fact": sum(1 for r in deduped_results if r["type"] == "customer_fact"),
+        "message": sum(1 for r in deduped_results if r["type"] == "message"),
     }
 
     # Generate Executive AI Search Synthesis

@@ -1,10 +1,17 @@
+import asyncio
+import json
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.events import service
+from app.events.models import CustomerEvent
 from app.events.schemas import (
     CustomerEventResponse,
     EventBatchIngest,
@@ -68,6 +75,79 @@ def get_event_stream(
         offset=offset,
         limit=limit,
     )
+
+
+@router.get("/live")
+async def live_event_stream(
+    request: Request,
+    after: str | None = Query(default=None,
+        description="ISO timestamp cursor for reconnect recovery"),
+    events: str | None = Query(default=None,
+        description="Comma-separated event_name filter"),
+    ctx: TenantContext = Depends(get_tenant_context),
+):
+    """Server-Sent Events tail of the durable customer_events log.
+
+    Postgres remains the authoritative store — this is a read projection.
+    Clients reconnect with ``after=<last event_time>`` to recover missed
+    events; the frontend dedupes by event id.
+    """
+    org_id = ctx.org_id
+    allowed = {e.strip() for e in events.split(",") if e.strip()} if events else None
+    try:
+        cursor = (datetime.fromisoformat(after.replace("Z", "+00:00"))
+                  if after else datetime.now(timezone.utc) - timedelta(seconds=30))
+    except ValueError:
+        cursor = datetime.now(timezone.utc) - timedelta(seconds=30)
+    if cursor.tzinfo is None:
+        cursor = cursor.replace(tzinfo=timezone.utc)
+
+    async def stream():
+        nonlocal cursor
+        seen: set[str] = set()
+        # Prime with recent backlog so reconnects don't miss events.
+        while True:
+            if await request.is_disconnected():
+                return
+            try:
+                with SessionLocal() as db:
+                    rows = db.scalars(select(CustomerEvent).where(
+                        CustomerEvent.organization_id == org_id,
+                        CustomerEvent.event_time >= cursor - timedelta(seconds=2),
+                    ).order_by(CustomerEvent.event_time.asc()).limit(200)).all()
+                for ev in rows:
+                    if ev.id in seen:
+                        continue
+                    seen.add(ev.id)
+                    if allowed and ev.event_name not in allowed:
+                        continue
+                    if ev.event_time and ev.event_time > cursor:
+                        cursor = ev.event_time
+                    payload = {
+                        "id": ev.id,
+                        "event": ev.event_name,
+                        "time": ev.event_time.isoformat() if ev.event_time else None,
+                        "actor_id": ev.actor_id,
+                        "lead_id": ev.lead_id,
+                        "contact_id": ev.contact_id,
+                        "source": ev.source,
+                        "properties": ev.properties or {},
+                    }
+                    yield f"data: {json.dumps(payload)}\n\n"
+                # Bound memory: keep only recent ids.
+                if len(seen) > 2000:
+                    seen = set(list(seen)[-1000:])
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("SSE poll failed for org %s", org_id[:8])
+            await asyncio.sleep(1.0)
+
+    return StreamingResponse(
+        stream(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache",
+                 "X-Accel-Buffering": "no",
+                 "Connection": "keep-alive"})
 
 
 @router.get("/types", response_model=list[EventTypeMetric])

@@ -54,13 +54,28 @@ def list_calls(db: Session, org_id: str) -> list[CallRecord]:
 
 
 def initiate_call(db: Session, org_id: str, user_id: str, data: CallInitiate) -> CallRecord:
-    """Start a manual call log without connecting to a carrier or audio session."""
+    """Dial a call. Real carrier engine when a provider is configured;
+    legacy log-only record for unconfigured/mock workspaces."""
     from app.models import Lead
+    from app.telephony import call_engine
 
     if data.lead_id and not db.scalar(select(Lead.id).where(
         Lead.id == data.lead_id, Lead.organization_id == org_id,
     )):
         raise HTTPException(status_code=404, detail="Lead not found.")
+
+    if call_engine.org_provider(db, org_id) not in ("mock", ""):
+        return call_engine.initiate_outbound_call(
+            db, org_id, user_id,
+            to_number=data.to_number,
+            from_number=data.from_number,
+            lead_id=data.lead_id,
+            deal_id=data.deal_id,
+            provider=data.provider,
+            metadata={"idempotency_key": data.idempotency_key}
+            if data.idempotency_key else None,
+        )
+
     setting = get_settings(db, org_id)
     call = CallRecord(
         organization_id=org_id,
@@ -71,6 +86,7 @@ def initiate_call(db: Session, org_id: str, user_id: str, data: CallInitiate) ->
         from_number=setting.phone_number,
         to_number=data.to_number.strip(),
         status="logging",
+        simulated=True,
     )
     db.add(call)
     db.commit()
@@ -99,18 +115,30 @@ def end_call(db: Session, org_id: str, call_id: str, data: CallUpdate) -> CallRe
 
 
 def get_telephony_token(db: Session, org_id: str, user_id: str) -> dict:
-    """Report whether this workspace can obtain a real browser calling token."""
-    setting = get_settings(db, org_id)
-    return {
-        "token": None,
-        "identity": f"agent_{user_id}",
-        "phone_number": setting.phone_number,
-        "provider": setting.provider,
-        "audio_available": False,
-        "recording_enabled": False,
-        "transcription_enabled": False,
-        "expires_at": None,
-    }
+    """Browser media credentials for the configured provider.
+
+    Returns real credentials (Twilio Voice SDK JWT, SIP.js/WSS endpoint for
+    Asterisk, or the gated simulator) — never fabricated tokens. When no
+    provider is configured the response says so explicitly.
+    """
+    from app.telephony import call_engine
+
+    try:
+        return call_engine.browser_credentials(db, org_id, user_id)
+    except Exception as exc:
+        setting = get_settings(db, org_id)
+        return {
+            "token": None,
+            "identity": f"agent_{user_id}",
+            "phone_number": setting.phone_number,
+            "provider": setting.provider,
+            "audio_available": False,
+            "recording_enabled": False,
+            "transcription_enabled": False,
+            "expires_at": None,
+            "simulated": False,
+            "error": str(exc),
+        }
 
 
 def handle_incoming_call(db: Session, org_id: str, from_number: str, to_number: str) -> CallRecord:

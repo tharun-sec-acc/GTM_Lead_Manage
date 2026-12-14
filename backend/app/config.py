@@ -100,6 +100,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/google/oauth/callback"
+    # Google Sign-In (login page). Uses the same OAuth client as Workspace;
+    # the client must list google_login_redirect_uri as an authorized
+    # redirect URI. Empty → derived from the request host at /auth/google/callback.
+    google_login_redirect_uri: str = ""
+    frontend_base_url: str = "http://localhost:3000"
     google_workspace_organizer_email: str = ""
     booking_calendar_organization_id: str = ""
     google_token_encryption_key: str = ""
@@ -120,6 +125,61 @@ class Settings(BaseSettings):
     zoho_crm_api_version: str = "v8"
     zoho_token_encryption_key: str = ""
     zoho_sync_enabled: bool = True
+
+    # LinkedIn OAuth 2.0 (Sign In with LinkedIn OIDC + Share on LinkedIn)
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_redirect_uri: str = "http://localhost:8000/linkedin/oauth/callback"
+    linkedin_scopes: str = "openid profile email w_member_social"
+    linkedin_token_encryption_key: str = ""
+
+    # Twilio OAuth 2.0 (Authorization Code grant — org-level OAuth apps)
+    twilio_oauth_client_id: str = ""
+    twilio_oauth_client_secret: str = ""
+    twilio_oauth_redirect_uri: str = "http://localhost:8000/twilio/oauth/callback"
+    twilio_oauth_scopes: str = "offline_access"
+
+    # Vonage (Ericsson) CPaaS — JWT app auth + VCC OAuth2 client credentials
+    vonage_application_id: str = ""
+    vonage_api_key: str = ""
+    vonage_api_secret: str = ""
+    vonage_private_key: str = ""
+    vonage_region: str = "emea"
+    vonage_from_number: str = ""
+
+    # Telephony engine (carrier-independent calling)
+    telephony_enabled: bool = True
+    telephony_simulator_enabled: bool = False
+    telephony_managed_calling_enabled: bool = False
+    telephony_default_concurrency: int = 5
+    telephony_max_call_duration_seconds: int = 14400
+    telephony_recording_enabled: bool = True
+    telephony_recording_retention_days: int = 90
+    telephony_transcription_enabled: bool = True
+    telephony_ai_analysis_enabled: bool = True
+    # Webhook base URL used for provider status callbacks (public HTTPS URL).
+    telephony_webhook_base_url: str = ""
+
+    # Asterisk / self-hosted engine (ARI is internal-only; never public)
+    asterisk_ari_url: str = ""
+    asterisk_ari_username: str = ""
+    asterisk_ari_password: str = ""
+    asterisk_ws_url: str = ""
+    asterisk_webhook_secret: str = ""
+    telephony_ice_servers: list = []
+
+    # BYO carrier env fallbacks (tenant vault takes precedence)
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_phone_number: str = ""
+    twilio_twiml_app_sid: str = ""
+    twilio_api_key_sid: str = ""
+    twilio_api_key_secret: str = ""
+    vonage_connection_id: str = ""
+    vonage_webhook_public_key: str = ""
+    telnyx_api_key: str = ""
+    telnyx_connection_id: str = ""
+    telnyx_webhook_public_key: str = ""
 
     # Multi-Tenant SaaS & Auth Settings
     jwt_secret_key: str = "gtm-production-super-secret-key-change-in-env-minimum-32-chars-2026"
@@ -153,6 +213,12 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_webhook_verify_token: str = ""
     meta_graph_version: str = "v21.0"
+    # Facebook Login for Business (WhatsApp + Messenger + Instagram OAuth)
+    meta_oauth_redirect_uri: str = "http://localhost:8000/meta/oauth/callback"
+    meta_oauth_scopes: str = ""
+    # Embedded Signup configuration_id from the Meta app dashboard (optional;
+    # when set, authorize uses config_id instead of scope for WhatsApp signup).
+    meta_oauth_config_id: str = ""
     google_ads_client_id: str = ""
     google_ads_client_secret: str = ""
     google_ads_developer_token: str = ""

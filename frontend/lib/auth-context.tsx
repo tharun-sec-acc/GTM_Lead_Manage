@@ -71,6 +71,7 @@ const PUBLIC_ROUTES = [
   "/forgot-password",
   "/reset-password",
   "/verify-email",
+  "/auth/callback",
   "/demo",
 ];
 

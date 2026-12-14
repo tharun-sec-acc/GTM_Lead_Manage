@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
 import UiIcon from "../../components/ui-icon";
+import GoogleSignInButton from "../../components/google-signin-button";
 
 const API_BASE = getApiBase();
 
@@ -17,6 +18,20 @@ export default function LoginPage() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
   const [devVerifyToken, setDevVerifyToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const gerr = new URLSearchParams(window.location.search).get("google_error");
+    if (gerr) {
+      const messages: Record<string, string> = {
+        access_denied: "Google sign-in was cancelled.",
+        email_unverified: "Your Google account email is not verified.",
+        account_disabled: "This account has been deactivated.",
+        token_exchange: "Google sign-in failed during token exchange. Please try again.",
+        google_error: "Google sign-in failed. Please try again.",
+      };
+      setError(messages[gerr] || "Google sign-in failed. Please try again.");
+    }
+  }, []);
   // Browser password managers and some paste paths write straight into the
   // DOM without firing React's change events, so the visible values can differ
   // from component state. Read the inputs at submit time instead.
@@ -272,6 +287,8 @@ export default function LoginPage() {
             {isLoading ? "Signing in..." : "Sign in to Platform"}
           </button>
         </form>
+
+        <GoogleSignInButton />
 
         <div style={{ marginTop: 28, textAlign: "center", borderTop: "1px solid var(--ip-surface-2)", paddingTop: 20 }}>
           <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>

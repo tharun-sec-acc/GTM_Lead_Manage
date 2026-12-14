@@ -104,6 +104,7 @@ def send_email_via_gmail(
     body_text: str | None = None,
     cc: list[str] | None = None,
     bcc: list[str] | None = None,
+    attachments: list[dict] | None = None,
     session: Session = None,
 ) -> dict[str, Any]:
     """Send an email using user's authorized Gmail account via users.messages.send."""
@@ -123,6 +124,12 @@ def send_email_via_gmail(
     msg.set_content(plain_content)
     if body_html:
         msg.add_alternative(body_html, subtype="html")
+    for att in attachments or []:
+        maintype, _, subtype = (att.get("content_type") or "application/octet-stream").partition("/")
+        msg.add_attachment(
+            att["content"], maintype=maintype or "application",
+            subtype=subtype or "octet-stream",
+            filename=att.get("filename") or "attachment")
 
     raw_base64 = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
 
@@ -163,6 +170,7 @@ def send_email_via_microsoft(
     body_text: str | None = None,
     cc: list[str] | None = None,
     bcc: list[str] | None = None,
+    attachments: list[dict] | None = None,
     session: Session = None,
 ) -> dict[str, Any]:
     """Send an email using user's authorized Microsoft Outlook account via Microsoft Graph me/sendMail."""
@@ -180,6 +188,13 @@ def send_email_via_microsoft(
         message_payload["ccRecipients"] = [{"emailAddress": {"address": c}} for c in cc]
     if bcc:
         message_payload["bccRecipients"] = [{"emailAddress": {"address": b}} for b in bcc]
+    if attachments:
+        message_payload["attachments"] = [{
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            "name": att.get("filename") or "attachment",
+            "contentType": att.get("content_type") or "application/octet-stream",
+            "contentBytes": base64.b64encode(att["content"]).decode("ascii"),
+        } for att in attachments]
 
     graph_url = f"{settings.microsoft_graph_base_url.rstrip('/')}/me/sendMail"
 
@@ -219,6 +234,7 @@ def send_email_via_account(
     body_text: str | None = None,
     cc: list[str] | None = None,
     bcc: list[str] | None = None,
+    attachments: list[dict] | None = None,
     lead_id: str | None = None,
     contact_id: str | None = None,
     user_id: str | None = None,
@@ -237,6 +253,7 @@ def send_email_via_account(
             body_text=body_text,
             cc=cc,
             bcc=bcc,
+            attachments=attachments,
             session=session,
         )
     elif conn.provider == "microsoft":
@@ -248,6 +265,7 @@ def send_email_via_account(
             body_text=body_text,
             cc=cc,
             bcc=bcc,
+            attachments=attachments,
             session=session,
         )
     else:

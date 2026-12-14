@@ -64,6 +64,20 @@ SUPPORTED_PROVIDERS = [
         ],
     },
     {
+        "provider": "vonage",
+        "name": "Vonage Voice, SMS & Contact Center",
+        "category": "voice_and_calling",
+        "description": "Ericsson Vonage CPaaS: programmable Voice, SMS/Messages API, Video and Vonage Contact Center. Uses JWT (RS256) application auth plus OAuth2 client credentials for VCC.",
+        "fields": [
+            {"key": "application_id", "label": "Vonage Application ID", "type": "text", "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"},
+            {"key": "api_key", "label": "API Key", "type": "text", "placeholder": "xxxxxxxx"},
+            {"key": "api_secret", "label": "API Secret", "type": "password", "placeholder": "••••••••"},
+            {"key": "private_key", "label": "Application Private Key (PEM)", "type": "password", "placeholder": "-----BEGIN PRIVATE KEY-----"},
+            {"key": "region", "label": "VCC Region", "type": "select", "options": ["emea", "nam", "apac"]},
+            {"key": "from_number", "label": "Vonage Sender Number", "type": "text", "placeholder": "+14155550100"},
+        ],
+    },
+    {
         "provider": "webrtc",
         "name": "In-Browser WebCalling Gateway",
         "category": "voice_and_calling",
@@ -445,6 +459,15 @@ def get_tenant_credential(session: Session, org_id: str, provider: str) -> Dict[
             "auth_token": getattr(settings, "twilio_auth_token", "") or "",
             "phone_number": getattr(settings, "twilio_phone_number", "") or "+1-555-0100",
             "twiml_app_sid": getattr(settings, "twilio_twiml_app_sid", "") or "",
+        }
+    elif provider == "vonage":
+        return {
+            "application_id": getattr(settings, "vonage_application_id", "") or "",
+            "api_key": getattr(settings, "vonage_api_key", "") or "",
+            "api_secret": getattr(settings, "vonage_api_secret", "") or "",
+            "private_key": getattr(settings, "vonage_private_key", "") or "",
+            "region": getattr(settings, "vonage_region", "emea") or "emea",
+            "from_number": getattr(settings, "vonage_from_number", "") or "",
         }
     elif provider == "exotel":
         return {

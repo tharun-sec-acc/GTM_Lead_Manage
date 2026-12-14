@@ -6,6 +6,68 @@ class CallInitiate(BaseModel):
     to_number: str = Field(..., max_length=32)
     lead_id: str | None = None
     deal_id: str | None = None
+    from_number: str | None = Field(default=None, max_length=32)
+    provider: str | None = Field(default=None, max_length=32)
+    idempotency_key: str | None = Field(default=None, max_length=80)
+
+
+class CallDialRequest(BaseModel):
+    """Real outbound call through the carrier engine (policy-enforced)."""
+    to_number: str = Field(..., max_length=32)
+    from_number: str | None = Field(default=None, max_length=32)
+    lead_id: str | None = None
+    deal_id: str | None = None
+    provider: str | None = Field(default=None, max_length=32)
+
+
+class CallHoldRequest(BaseModel):
+    on_hold: bool = True
+
+
+class CallTransferRequest(BaseModel):
+    target: str = Field(..., max_length=64)  # extension, SIP URI, or E.164
+
+
+class CallDispositionRequest(BaseModel):
+    disposition: str = Field(..., max_length=64)
+    notes: str | None = Field(default=None, max_length=4000)
+
+
+class CallNoteRequest(BaseModel):
+    note: str = Field(..., max_length=4000)
+
+
+class PhoneNumberCreate(BaseModel):
+    e164: str = Field(..., max_length=20)
+    provider: str = Field(..., max_length=32)
+    provider_number_id: str | None = Field(default=None, max_length=128)
+    friendly_name: str | None = Field(default=None, max_length=120)
+    assigned_user_id: str | None = None
+    monthly_cost_cents: int | None = None
+    currency: str | None = Field(default=None, max_length=3)
+
+
+class PhoneNumberAssign(BaseModel):
+    assigned_user_id: str | None = None
+    inbound_route: str | None = Field(default=None, max_length=40)
+
+
+class SipTrunkCreate(BaseModel):
+    name: str = Field(..., max_length=120)
+    host: str = Field(..., max_length=255)
+    port: int = Field(default=5060, ge=1, le=65535)
+    transport: str = Field(default="udp", pattern="^(udp|tcp|tls)$")
+    auth_type: str = Field(default="register", pattern="^(register|ip)$")
+    username: str | None = Field(default=None, max_length=120)
+    password: str | None = Field(default=None, max_length=200)
+    caller_ids: list[str] = Field(default_factory=list)
+    allowed_prefixes: list[str] = Field(default_factory=list)
+    max_channels: int = Field(default=2, ge=1, le=500)
+
+
+class CallBlockRequest(BaseModel):
+    phone_e164: str = Field(..., max_length=20)
+    reason: str | None = Field(default=None, max_length=120)
 
 
 class CallUpdate(BaseModel):
@@ -32,6 +94,14 @@ class CallResponse(BaseModel):
     sentiment: str | None
     disposition_code: str | None
     notes: str | None
+    provider: str | None = None
+    provider_call_id: str | None = None
+    simulated: bool = False
+    answered_at: datetime | None = None
+    billable_seconds: int | None = None
+    hangup_cause: str | None = None
+    sip_response_code: int | None = None
+    error_category: str | None = None
     created_at: datetime
     ended_at: datetime | None
 

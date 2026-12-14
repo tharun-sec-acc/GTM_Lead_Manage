@@ -87,6 +87,14 @@ function IntegrationsContent() {
  const [selectedPayload, setSelectedPayload] = useState<Record<string, any> | null>(null);
  const [replayingId, setReplayingId] = useState<string | null>(null);
 
+  // LinkedIn OAuth connection state
+ const [linkedinStatus, setLinkedinStatus] = useState<{ connected: boolean; status?: string; name?: string; email?: string; scopes?: string[] } | null>(null);
+ const [linkedinBusy, setLinkedinBusy] = useState(false);
+
+  // Meta (Facebook Login) OAuth connection state — WhatsApp/Messenger/Instagram
+ const [metaStatus, setMetaStatus] = useState<{ connected: boolean; status?: string; pages?: { id: string; name?: string }[] } | null>(null);
+ const [metaBusy, setMetaBusy] = useState(false);
+
   // Interactive Live Simulators State
  const [simGstin, setSimGstin] = useState("27AAACW1234F1Z5");
  const [gstinVerified, setGstinVerified] = useState(false);
@@ -110,6 +118,18 @@ function IntegrationsContent() {
 
  useEffect(() => {
  const tabParam = searchParams.get("tab");
+ const linkedinParam = searchParams.get("linkedin");
+ const metaParam = searchParams.get("meta");
+ if (metaParam === "connected") {
+ setStatusMsg("Meta connected — WhatsApp, Messenger and Instagram assets provisioned.");
+ } else if (metaParam === "error") {
+ setErrorMsg("Meta connection failed or was cancelled. Please try again.");
+ }
+ if (linkedinParam === "connected") {
+ setStatusMsg("LinkedIn connected successfully.");
+ } else if (linkedinParam === "error") {
+ setErrorMsg("LinkedIn connection failed or was cancelled. Please try again.");
+ }
  if (tabParam === "voice" || tabParam === "telephony") {
  setActiveTab("tenant_byo");
  setSelectedByoCategory("voice_and_calling");
@@ -120,11 +140,13 @@ function IntegrationsContent() {
 
  const loadStatus = async () => {
  try {
- const [resAuth, resConn, resLogs, resTenantCreds] = await Promise.all([
+ const [resAuth, resConn, resLogs, resTenantCreds, resLinkedin, resMeta] = await Promise.all([
  fetchWithAuth(`${API_BASE}/api/integrations/status`),
  fetchWithAuth(`${API_BASE}/connectors`),
  fetchWithAuth(`${API_BASE}/connectors/logs?limit=30`),
  fetchWithAuth(`${API_BASE}/api/tenant-integrations`),
+ fetchWithAuth(`${API_BASE}/api/linkedin/connection`),
+ fetchWithAuth(`${API_BASE}/api/meta/connection`),
  ]);
  if (resAuth.ok) {
  const data = await resAuth.json();
@@ -141,6 +163,12 @@ function IntegrationsContent() {
  if (resTenantCreds && resTenantCreds.ok) {
  const tData = await resTenantCreds.json();
  setTenantCreds(tData || []);
+ }
+ if (resLinkedin && resLinkedin.ok) {
+ setLinkedinStatus(await resLinkedin.json());
+ }
+ if (resMeta && resMeta.ok) {
+ setMetaStatus(await resMeta.json());
  }
  } catch {
       // quiet catch
@@ -243,6 +271,68 @@ function IntegrationsContent() {
  useEffect(() => {
  loadStatus();
  }, [organization?.id, token]);
+
+ const handleLinkedInConnect = async () => {
+ setLinkedinBusy(true);
+ setErrorMsg(null);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/linkedin/oauth/authorize`);
+ const data = await res.json().catch(() => null);
+ if (!res.ok || !data?.authorization_url) {
+ throw new Error(data?.detail || "LinkedIn OAuth is not configured on the server.");
+ }
+ window.location.href = data.authorization_url;
+ } catch (err: any) {
+ setLinkedinBusy(false);
+ setErrorMsg(err.message || "Failed to start LinkedIn connection.");
+ }
+ };
+
+ const handleMetaConnect = async () => {
+ setMetaBusy(true);
+ setErrorMsg(null);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/meta/oauth/authorize`);
+ const data = await res.json().catch(() => null);
+ if (!res.ok || !data?.authorization_url) {
+ throw new Error(data?.detail || "Meta OAuth is not configured on the server.");
+ }
+ window.location.href = data.authorization_url;
+ } catch (err: any) {
+ setMetaBusy(false);
+ setErrorMsg(err.message || "Failed to start Meta connection.");
+ }
+ };
+
+ const handleMetaDisconnect = async () => {
+ if (!confirm("Disconnect Meta? WhatsApp, Messenger and Instagram channel accounts will be disabled.")) return;
+ setMetaBusy(true);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/meta/disconnect`, { method: "POST" });
+ if (!res.ok) throw new Error("Disconnect failed.");
+ setStatusMsg("Meta integrations disconnected.");
+ await loadStatus();
+ } catch (err: any) {
+ setErrorMsg(err.message || "Failed to disconnect Meta.");
+ } finally {
+ setMetaBusy(false);
+ }
+ };
+
+ const handleLinkedInDisconnect = async () => {
+ if (!confirm("Disconnect LinkedIn? Stored OAuth tokens will be revoked locally.")) return;
+ setLinkedinBusy(true);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/linkedin/disconnect`, { method: "POST" });
+ if (!res.ok) throw new Error("Disconnect failed.");
+ setStatusMsg("LinkedIn disconnected.");
+ await loadStatus();
+ } catch (err: any) {
+ setErrorMsg(err.message || "Failed to disconnect LinkedIn.");
+ } finally {
+ setLinkedinBusy(false);
+ }
+ };
 
  const handleDisconnect = async (provider: string, displayName: string) => {
  if (!confirm(`Are you sure you want to disconnect ${displayName}? OAuth tokens will be revoked.`)) return;
@@ -830,6 +920,80 @@ function IntegrationsContent() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--ip-line)", paddingTop: 10 }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ip-success)" }}><UiIcon name="check" size={11} /> Active live link</span>
                   <button type="button" onClick={() => setConfigModalItem({ id: "apollo", name: "Apollo.io B2B Intelligence", type: "apollo", category: "Lead Intelligence" })} style={{ fontSize: 11.5, padding: "4px 10px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>Configure</button>
+                </div>
+              </div>
+
+ {/* LinkedIn OAuth 2.0 */}
+              <div className="hover-elevate" style={{ background: "var(--ip-paper)", borderRadius: 12, padding: 18, border: "1px solid var(--ip-line)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 20 }}><UiIcon name="link" size={16} /></span>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>LinkedIn OAuth</strong>
+                    </div>
+                    <span style={{ fontSize: 10, fontWeight: 800, background: linkedinStatus?.connected ? "var(--ip-success-soft)" : "var(--ip-surface-2)", color: linkedinStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)", padding: "2px 6px", borderRadius: 4 }}>
+                      {linkedinStatus?.connected ? "Connected" : "OAuth 2.0"}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", lineHeight: 1.45 }}>
+                    Sign In with LinkedIn (OIDC) + Share on LinkedIn. Publish member and organization page posts, resolve member profiles, and list administered org pages. No credential paste — tokens are stored encrypted per workspace.
+                  </p>
+                  {linkedinStatus?.connected && (linkedinStatus.name || linkedinStatus.email) && (
+                    <p style={{ fontSize: 11.5, color: "var(--ip-ink)", margin: "0 0 10px 0", fontWeight: 600 }}>
+                      {linkedinStatus.name || linkedinStatus.email}
+                    </p>
+                  )}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--ip-line)", paddingTop: 10, gap: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: linkedinStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)" }}>
+                    {linkedinStatus?.connected ? <><UiIcon name="check" size={11} /> {linkedinStatus.email || "Member linked"}</> : "Not connected"}
+                  </span>
+                  {linkedinStatus?.connected ? (
+                    <button type="button" onClick={handleLinkedInDisconnect} disabled={linkedinBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "var(--ip-error-soft)", border: "1px solid var(--ip-error)", color: "var(--ip-error)", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>
+                      Disconnect
+                    </button>
+                  ) : (
+                    <button type="button" onClick={handleLinkedInConnect} disabled={linkedinBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "#0A66C2", border: "none", color: "#ffffff", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}>
+                      {linkedinBusy ? "Redirecting…" : "Connect with LinkedIn"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+ {/* Meta (Facebook Login) — WhatsApp + Messenger + Instagram */}
+              <div className="hover-elevate" style={{ background: "var(--ip-paper)", borderRadius: 12, padding: 18, border: "1px solid var(--ip-line)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 20 }}><UiIcon name="chat" size={16} /></span>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>Meta — WhatsApp, Messenger &amp; Instagram</strong>
+                    </div>
+                    <span style={{ fontSize: 10, fontWeight: 800, background: metaStatus?.connected ? "var(--ip-success-soft)" : "var(--ip-surface-2)", color: metaStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)", padding: "2px 6px", borderRadius: 4 }}>
+                      {metaStatus?.connected ? "Connected" : "OAuth 2.0"}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", lineHeight: 1.45 }}>
+                    One Facebook Login authorizes all Meta channels. Automatically provisions a Messenger account per Facebook Page and Instagram DM accounts for linked professional accounts. WhatsApp phone numbers are registered after Embedded Signup via the assets endpoint.
+                  </p>
+                  {metaStatus?.connected && (metaStatus.pages?.length ?? 0) > 0 && (
+                    <p style={{ fontSize: 11.5, color: "var(--ip-ink)", margin: "0 0 10px 0", fontWeight: 600 }}>
+                      {metaStatus.pages!.map(p => p.name || p.id).join(", ")}
+                    </p>
+                  )}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--ip-line)", paddingTop: 10, gap: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: metaStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)" }}>
+                    {metaStatus?.connected ? <><UiIcon name="check" size={11} /> {(metaStatus.pages?.length ?? 0)} page(s) linked</> : "Not connected"}
+                  </span>
+                  {metaStatus?.connected ? (
+                    <button type="button" onClick={handleMetaDisconnect} disabled={metaBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "var(--ip-error-soft)", border: "1px solid var(--ip-error)", color: "var(--ip-error)", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>
+                      Disconnect
+                    </button>
+                  ) : (
+                    <button type="button" onClick={handleMetaConnect} disabled={metaBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "#1877F2", border: "none", color: "#ffffff", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}>
+                      {metaBusy ? "Redirecting…" : "Connect with Meta"}
+                    </button>
+                  )}
                 </div>
               </div>
 

@@ -1,11 +1,33 @@
-from fastapi import APIRouter, Depends, status
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_current_user, get_tenant_context, require_role
 from app.auth.models import User
+from app.auth.security import encrypt_token
 from app.database import get_db
+from app.telephony import call_engine
+from app.telephony.numbers import inspect_number, normalize_e164
+from app.telephony.policy import PolicyViolation
+from app.telephony.providers import CAPABILITIES, list_providers, resolve_adapter
+from app.telephony.providers.base import ProviderError, UnsupportedCapability
+from app.telephony.models import (
+    CallBlocklist,
+    TelephonyPhoneNumber,
+    TelephonySipTrunk,
+)
 from app.telephony.schemas import (
+    CallBlockRequest,
+    CallDialRequest,
+    CallHoldRequest,
     CallInitiate,
+    CallNoteRequest,
+    CallTransferRequest,
+    PhoneNumberAssign,
+    PhoneNumberCreate,
+    SipTrunkCreate,
     CallUpdate,
     CallResponse,
     TelephonySettingUpdate,
@@ -35,7 +57,10 @@ def dial_call(
     tenant: TenantContext = Depends(require_role("rep")),
     db: Session = Depends(get_db),
 ):
-    return service.initiate_call(db, tenant.organization_id, tenant.user_id, data)
+    try:
+        return service.initiate_call(db, tenant.organization_id, tenant.user_id, data)
+    except PolicyViolation as exc:
+        _policy_error(exc)
 
 
 @router.post("/calls/{call_id}/hangup", response_model=CallResponse)
@@ -333,3 +358,561 @@ def record_call_disposition(
     return {"call_id": call.id, "disposition": disposition, "crm_activity_logged": bool(call.lead_id)}
 
 
+
+
+# ==========================================================================
+# Carrier engine: providers, numbers, trunks, call control, webhooks
+# ==========================================================================
+
+def _policy_error(exc: PolicyViolation):
+    raise HTTPException(status_code=exc.http_status,
+                        detail={"code": exc.code, "message": str(exc)})
+
+
+def _provider_error(exc: Exception):
+    if isinstance(exc, UnsupportedCapability):
+        raise HTTPException(status_code=422,
+                            detail={"code": "unsupported_capability",
+                                    "message": str(exc)})
+    if isinstance(exc, ProviderError):
+        raise HTTPException(status_code=502,
+                            detail={"code": exc.category, "message": str(exc)})
+    raise exc
+
+
+@router.get("/providers")
+def list_telephony_providers(
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Capability registry + this org's configured provider."""
+    configured = call_engine.org_provider(db, tenant.organization_id)
+    connected = {}
+    for p in ("twilio", "vonage", "telnyx"):
+        try:
+            from app.tenant_integrations.service import get_tenant_credential
+            creds = get_tenant_credential(db, tenant.organization_id, p) or {}
+            connected[p] = bool(creds)
+        except Exception:
+            connected[p] = False
+    return {
+        "configured_provider": configured,
+        "simulator_enabled": call_engine.simulator_allowed(),
+        "managed_calling_enabled": bool(
+            __import__("app.config", fromlist=["settings"]).settings
+            .telephony_managed_calling_enabled),
+        "providers": [
+            {**p, "connected": connected.get(p["provider"], p["provider"] == configured)}
+            for p in list_providers()
+        ],
+    }
+
+
+@router.get("/providers/{provider}/verify")
+def verify_provider(
+    provider: str,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    try:
+        adapter = resolve_adapter(db, tenant.organization_id, provider)
+    except Exception as exc:
+        _provider_error(exc)
+    try:
+        return adapter.verify_credentials()
+    except Exception as exc:
+        _provider_error(exc)
+
+
+@router.get("/providers/{provider}/health")
+def provider_health(
+    provider: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    try:
+        adapter = resolve_adapter(db, tenant.organization_id, provider)
+    except Exception as exc:
+        _provider_error(exc)
+    try:
+        return adapter.health_check()
+    except Exception as exc:
+        _provider_error(exc)
+
+
+# ------------------------------ phone numbers -----------------------------
+
+@router.get("/numbers")
+def list_phone_numbers(
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    return list(db.scalars(select(TelephonyPhoneNumber).where(
+        TelephonyPhoneNumber.organization_id == tenant.organization_id
+    ).order_by(TelephonyPhoneNumber.created_at)).all())
+
+
+@router.post("/numbers", status_code=status.HTTP_201_CREATED)
+def register_phone_number(
+    data: PhoneNumberCreate,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Register an org-owned number (BYOC import or provisioned)."""
+    try:
+        e164 = normalize_e164(data.e164)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    info = inspect_number(e164)
+    existing = db.scalar(select(TelephonyPhoneNumber).where(
+        TelephonyPhoneNumber.organization_id == tenant.organization_id,
+        TelephonyPhoneNumber.e164 == e164))
+    if existing:
+        raise HTTPException(status_code=409, detail="Number already registered.")
+    num = TelephonyPhoneNumber(
+        organization_id=tenant.organization_id,
+        provider=data.provider,
+        provider_number_id=data.provider_number_id,
+        e164=e164,
+        country=info.country_code or None,
+        number_type=info.number_type,
+        friendly_name=data.friendly_name,
+        assigned_user_id=data.assigned_user_id,
+        monthly_cost_cents=data.monthly_cost_cents,
+        currency=data.currency,
+        capabilities=["voice"],
+    )
+    db.add(num)
+    db.commit()
+    db.refresh(num)
+    return num
+
+
+@router.get("/numbers/search")
+def search_provider_numbers(
+    country: str | None = None,
+    area_code: str | None = None,
+    limit: int = 10,
+    provider: str | None = None,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Search purchasable numbers on the org's provider (read-only)."""
+    try:
+        adapter = call_engine.resolve_org_adapter(db, tenant.organization_id, provider)
+        return {"provider": adapter.provider, "numbers":
+                adapter.search_numbers(country=country, area_code=area_code,
+                                       limit=min(limit, 50))}
+    except Exception as exc:
+        _provider_error(exc)
+
+
+@router.post("/numbers/{number_id}/assign")
+def assign_phone_number(
+    number_id: str,
+    data: PhoneNumberAssign,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    num = db.scalar(select(TelephonyPhoneNumber).where(
+        TelephonyPhoneNumber.id == number_id,
+        TelephonyPhoneNumber.organization_id == tenant.organization_id))
+    if not num:
+        raise HTTPException(status_code=404, detail="Number not found.")
+    num.assigned_user_id = data.assigned_user_id
+    if data.inbound_route:
+        num.inbound_route = data.inbound_route
+    db.commit()
+    return num
+
+
+@router.post("/numbers/{number_id}/release")
+def release_phone_number(
+    number_id: str,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    num = db.scalar(select(TelephonyPhoneNumber).where(
+        TelephonyPhoneNumber.id == number_id,
+        TelephonyPhoneNumber.organization_id == tenant.organization_id))
+    if not num:
+        raise HTTPException(status_code=404, detail="Number not found.")
+    num.status = "released"
+    db.commit()
+    return {"id": num.id, "status": "released"}
+
+
+# --------------------------------- SIP trunks ------------------------------
+
+@router.get("/trunks")
+def list_sip_trunks(
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    trunks = db.scalars(select(TelephonySipTrunk).where(
+        TelephonySipTrunk.organization_id == tenant.organization_id)).all()
+    return [{
+        "id": t.id, "name": t.name, "host": t.host, "port": t.port,
+        "transport": t.transport, "auth_type": t.auth_type,
+        "username": t.username, "caller_ids": t.caller_ids,
+        "allowed_prefixes": t.allowed_prefixes,
+        "max_channels": t.max_channels, "is_active": t.is_active,
+        "has_password": bool(t.password_encrypted),
+        "sync_status": t.sync_status, "sync_error": t.sync_error,
+        "last_sync_at": t.last_sync_at.isoformat() if t.last_sync_at else None,
+    } for t in trunks]
+
+
+@router.post("/trunks/{trunk_id}/sync")
+def sync_sip_trunk(
+    trunk_id: str,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Provision this trunk to the Asterisk engine and verify it loaded."""
+    from app.telephony import asterisk_provisioner
+    trunk = db.scalar(select(TelephonySipTrunk).where(
+        TelephonySipTrunk.id == trunk_id,
+        TelephonySipTrunk.organization_id == tenant.organization_id))
+    if not trunk:
+        raise HTTPException(status_code=404, detail="Trunk not found.")
+    asterisk_provisioner.sync_trunk(db, trunk)
+    db.refresh(trunk)
+    return {"id": trunk.id, "sync_status": trunk.sync_status,
+            "sync_error": trunk.sync_error}
+
+
+@router.post("/trunks-sync-all")
+def sync_all_sip_trunks(
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Reconcile every trunk + extension for this org against the engine."""
+    from app.telephony import asterisk_provisioner
+    trunks = db.scalars(select(TelephonySipTrunk).where(
+        TelephonySipTrunk.organization_id == tenant.organization_id)).all()
+    results = [asterisk_provisioner.sync_trunk(db, t) for t in trunks]
+    return {"synced": len(results),
+            "statuses": {t.id: t.sync_status for t in results}}
+
+
+# ------------------------------ agent extensions --------------------------
+
+@router.get("/extensions")
+def list_extensions(
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.models import TelephonyExtension
+    rows = db.scalars(select(TelephonyExtension).where(
+        TelephonyExtension.organization_id == tenant.organization_id)).all()
+    return [{"id": e.id, "extension": e.extension,
+             "display_name": e.display_name, "is_active": e.is_active,
+             "sync_status": e.sync_status, "user_id": e.user_id}
+            for e in rows]
+
+
+@router.post("/extensions", status_code=status.HTTP_201_CREATED)
+def provision_extension(
+    data: dict | None = None,
+    tenant: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    """Get-or-create the caller's SIP WebRTC endpoint on Asterisk.
+
+    Returns SIP credentials for the SIP.js softphone. Passwords are returned
+    once here over TLS; they are stored encrypted at rest.
+    """
+    from app.telephony import asterisk_provisioner
+    from app.telephony.models import TelephonyExtension
+    from app.auth.security import decrypt_token
+    target_user = (data or {}).get("user_id") or tenant.user_id
+    if target_user != tenant.user_id and tenant.role not in ("admin", "manager"):
+        raise HTTPException(status_code=403, detail="Cannot provision for other users.")
+    try:
+        ext = asterisk_provisioner.provision_extension(
+            db, tenant.organization_id, target_user,
+            display_name=(data or {}).get("display_name"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {
+        "id": ext.id, "extension": ext.extension,
+        "sip_username": ext.sip_username,
+        "sip_password": decrypt_token(ext.password_encrypted),
+        "display_name": ext.display_name,
+        "sync_status": ext.sync_status,
+    }
+
+
+@router.post("/trunks", status_code=status.HTTP_201_CREATED)
+def create_sip_trunk(
+    data: SipTrunkCreate,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """BYO SIP trunk config. Password is encrypted; engine provisioning is
+    handled by the Asterisk sync job (record validated + stored here)."""
+    host = data.host.strip().lower()
+    if "://" in host or "@" in host or any(c.isspace() for c in host):
+        raise HTTPException(status_code=422, detail="Invalid SIP host.")
+    caller_ids = []
+    for cid in data.caller_ids:
+        try:
+            caller_ids.append(normalize_e164(cid))
+        except ValueError:
+            raise HTTPException(status_code=422,
+                                detail=f"Invalid caller ID: {cid}")
+    trunk = TelephonySipTrunk(
+        organization_id=tenant.organization_id,
+        name=data.name.strip(),
+        host=host,
+        port=data.port,
+        transport=data.transport,
+        auth_type=data.auth_type,
+        username=data.username.strip() if data.username else None,
+        password_encrypted=(encrypt_token(data.password)
+                            if data.password else None),
+        caller_ids=caller_ids,
+        allowed_prefixes=[p.strip() for p in data.allowed_prefixes if p.strip()],
+        max_channels=data.max_channels,
+    )
+    db.add(trunk)
+    db.commit()
+    db.refresh(trunk)
+    return {"id": trunk.id, "name": trunk.name, "host": trunk.host,
+            "port": trunk.port, "is_active": trunk.is_active,
+            "provisioning": "pending_engine_sync"}
+
+
+@router.delete("/trunks/{trunk_id}")
+def delete_sip_trunk(
+    trunk_id: str,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    trunk = db.scalar(select(TelephonySipTrunk).where(
+        TelephonySipTrunk.id == trunk_id,
+        TelephonySipTrunk.organization_id == tenant.organization_id))
+    if not trunk:
+        raise HTTPException(status_code=404, detail="Trunk not found.")
+    db.delete(trunk)
+    db.commit()
+    return {"deleted": True}
+
+
+# ------------------------------- call control -----------------------------
+
+@router.post("/calls", response_model=CallResponse, status_code=status.HTTP_201_CREATED)
+def dial_call_engine(
+    data: CallDialRequest,
+    tenant: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    """Real outbound call through the configured carrier (policy-enforced)."""
+    try:
+        return call_engine.initiate_outbound_call(
+            db, tenant.organization_id, tenant.user_id,
+            to_number=data.to_number, from_number=data.from_number,
+            lead_id=data.lead_id, deal_id=data.deal_id,
+            provider=data.provider)
+    except PolicyViolation as exc:
+        _policy_error(exc)
+    except (ProviderError, UnsupportedCapability) as exc:
+        _provider_error(exc)
+
+
+@router.post("/calls/{call_id}/hold", response_model=CallResponse)
+def hold_call(
+    call_id: str,
+    data: CallHoldRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    return call_engine.hold_call(db, tenant.organization_id, call_id,
+                                 on_hold=data.on_hold)
+
+
+@router.post("/calls/{call_id}/transfer", response_model=CallResponse)
+def transfer_call(
+    call_id: str,
+    data: CallTransferRequest,
+    tenant: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    try:
+        return call_engine.transfer_call(db, tenant.organization_id, call_id,
+                                         target=data.target)
+    except PolicyViolation as exc:
+        _policy_error(exc)
+
+
+@router.post("/calls/{call_id}/notes")
+def add_call_note(
+    call_id: str,
+    data: CallNoteRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.models import CallRecord
+    call = db.scalar(select(CallRecord).where(
+        CallRecord.id == call_id,
+        CallRecord.organization_id == tenant.organization_id))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    stamp = datetime.now(timezone.utc).strftime("%H:%M")
+    call.notes = ((call.notes or "") + f"\n[{stamp}] {data.note}").strip()
+    db.commit()
+    return {"call_id": call.id, "notes": call.notes}
+
+
+@router.get("/calls/{call_id}/recording")
+def get_call_recording(
+    call_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.models import CallRecord
+    call = db.scalar(select(CallRecord).where(
+        CallRecord.id == call_id,
+        CallRecord.organization_id == tenant.organization_id))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    if not call.recording_url:
+        raise HTTPException(status_code=404, detail="No recording available.")
+    if call.recording_path:
+        # Locally stored recording — stream through the API so tenant
+        # isolation and authorization are always enforced.
+        from fastapi.responses import FileResponse
+        from app.telephony.recording_pipeline import recording_file_for_call
+        path = recording_file_for_call(call)
+        if path is None:
+            raise HTTPException(status_code=404,
+                                detail="Recording file unavailable.")
+        return FileResponse(str(path), media_type="audio/wav",
+                            filename=f"call-{call.id}.wav")
+    return {"call_id": call.id, "recording_url": call.recording_url,
+            "recording": "provider_managed"}
+
+
+@router.get("/calls/{call_id}/transcript")
+def get_call_transcript(
+    call_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.models import CallRecord
+    call = db.scalar(select(CallRecord).where(
+        CallRecord.id == call_id,
+        CallRecord.organization_id == tenant.organization_id))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    return {"call_id": call.id, "transcript": call.transcript,
+            "ai_summary": call.ai_summary, "sentiment": call.sentiment,
+            "available": bool(call.transcript)}
+
+
+@router.get("/calls/{call_id}/analysis")
+def get_call_analysis(
+    call_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.models import CallRecord
+    call = db.scalar(select(CallRecord).where(
+        CallRecord.id == call_id,
+        CallRecord.organization_id == tenant.organization_id))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    return {
+        "call_id": call.id,
+        "ai_summary": call.ai_summary,
+        "sentiment": call.sentiment,
+        "disposition_code": call.disposition_code,
+        "billable_seconds": call.billable_seconds,
+        "hangup_cause": call.hangup_cause,
+        "error_category": call.error_category,
+        "provider": call.provider,
+        "simulated": call.simulated,
+    }
+
+
+# --------------------------------- blocklist -------------------------------
+
+@router.get("/blocklist")
+def list_blocklist(
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    return list(db.scalars(select(CallBlocklist).where(
+        CallBlocklist.organization_id == tenant.organization_id)).all())
+
+
+@router.post("/blocklist", status_code=status.HTTP_201_CREATED)
+def add_blocklist_entry(
+    data: CallBlockRequest,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    try:
+        e164 = normalize_e164(data.phone_e164)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    existing = db.scalar(select(CallBlocklist).where(
+        CallBlocklist.organization_id == tenant.organization_id,
+        CallBlocklist.phone_e164 == e164))
+    if existing:
+        raise HTTPException(status_code=409, detail="Already blocked.")
+    entry = CallBlocklist(organization_id=tenant.organization_id,
+                          phone_e164=e164, reason=data.reason)
+    db.add(entry)
+    db.commit()
+    return entry
+
+
+@router.delete("/blocklist/{entry_id}")
+def remove_blocklist_entry(
+    entry_id: str,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    entry = db.scalar(select(CallBlocklist).where(
+        CallBlocklist.id == entry_id,
+        CallBlocklist.organization_id == tenant.organization_id))
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found.")
+    db.delete(entry)
+    db.commit()
+    return {"deleted": True}
+
+
+# --------------------------------- webhooks -------------------------------
+
+@router.post("/webhooks/{provider}")
+async def provider_webhook(provider: str, request: Request,
+                           db: Session = Depends(get_db)):
+    """Public carrier webhook endpoint. Signature-verified per provider;
+    events normalized + deduplicated into the call state machine. Tenant
+    identity comes from trusted provider payload fields, never from
+    caller-supplied org ids (except the dev-only simulator)."""
+    if provider not in CAPABILITIES:
+        raise HTTPException(status_code=404, detail="Unknown provider.")
+    body = await request.body()
+    url = str(request.url)
+    headers = {k.lower(): v for k, v in request.headers.items()}
+
+    adapter, _org_id = call_engine.resolve_webhook_adapter(db, provider, body)
+    if adapter is None:
+        raise HTTPException(status_code=404, detail="Provider not configured.")
+
+    try:
+        verified = adapter.verify_webhook(headers=headers, body=body, url=url)
+    except Exception:
+        verified = False
+    if not verified:
+        raise HTTPException(status_code=401, detail="Invalid webhook signature.")
+
+    content_type = request.headers.get("content-type", "")
+    events = adapter.normalize_event(body=body, content_type=content_type)
+    results = [call_engine.apply_provider_event(
+        db, provider=provider, adapter=adapter, event=ev) for ev in events]
+    return {"received": len(events), "results": results}

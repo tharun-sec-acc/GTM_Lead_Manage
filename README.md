@@ -13,19 +13,22 @@ This file is the single source of truth for the repository: architecture, featur
 ```text
 GTM_Lead_Manage/
 ├── backend/                  # FastAPI application (Python 3.13)
-│   ├── app/                  # ~45 feature modules (see §3)
-│   ├── migrations/           # Alembic migrations (0001 → 0045+)
-│   ├── tests/                # pytest suite (~64 files, 500+ tests)
+│   ├── app/                  # ~50 feature modules (see §3)
+│   │   └── observability/    # business metrics, spans, redaction, coverage registry
+│   ├── migrations/           # Alembic migrations (0001 → 0052)
+│   ├── tests/                # pytest suite (~64 files, 550+ tests)
 │   ├── requirements.txt      # runtime deps
 │   ├── requirements-dev.txt  # test deps
 │   └── requirements.lock     # pinned versions
 ├── frontend/                 # Next.js 15 App Router (React 19, TypeScript)
 │   ├── app/                  # 53 page routes + /api/health
 │   ├── components/           # shared workspace components
-│   ├── lib/                  # client helpers, types
+│   ├── lib/                  # client helpers, types, observability RUM
 │   └── tests/                # Playwright e2e specs
 ├── scripts/                  # db_backup.sh, db_restore.sh, smoke tests
-├── docker-compose.yml        # local stack (db, redis, api, frontend, worker, scheduler)
+├── observability/            # full OTel stack: prometheus/, tempo/, loki/, grafana/, collector/
+├── docker-compose.yml        # local stack (db, redis, api, frontend, worker, scheduler, jaeger)
+├── docker-compose.observability.yml  # optional Prometheus+Tempo+Loki+Grafana overlay
 ├── docker-compose.prod.yml   # production stack
 ├── .github/workflows/        # CI verify pipeline
 ├── .env.example              # local env template
@@ -108,8 +111,8 @@ Permissions adapt to roles (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 
 | 2 | **Intelligence** | `/intelligence`, `/market-intelligence` | Autonomous web crawling, AWS Bedrock Claude synthesis, tech-stack extraction, competitor mentions, 62-source automotive signals, market webhooks |
 | 3 | **Prospecting** | `/prospecting`, `/leads/[id]` | Apollo search & multi-provider enrichment, multi-sheet XLSX import, email/phone verification, Lead 360 dossier (timeline, campaigns, replies, meetings, finances) |
 | 4 | **CRM & Pipelines** | `/crm` | Custom pipelines, 5 default B2B stages, opportunity aging, weighted forecast, deal-risk scoring, industry templates, HubSpot/Salesforce/Zoho import wizard, two-way Zoho sync |
-| 5 | **Voice & Telephony** | `/telephony`, `/call/[id]` | WebRTC softphone, carrier inbound routing, call recording, AI transcript + sentiment, disposition codes, Sarvam voice-agent tools, public WebCall text demo |
-| 6 | **Engage & Outreach** | `/followups`, `/omnichannel`, `/inbox` | Gmail/Microsoft OAuth mailboxes, 1:1 & bulk outreach, multi-step sequences, draft/sequence approvals, attachments, reply classification, unified omnichannel inbox (WhatsApp/SMS/email/chat) |
+| 5 | **Voice & Telephony** | `/telephony`, `/call/[id]` | Carrier-independent engine (Twilio/Vonage/Telnyx/Asterisk/SIP-trunk/simulator), policy-enforced outbound dialing, canonical call state machine + idempotent provider events, BYO phone numbers & SIP trunks, call blocklist, WebRTC softphone token endpoint, recording/transcript/sentiment, Sarvam voice-agent tools |
+| 6 | **Engage & Outreach** | `/followups`, `/omnichannel`, `/inbox` | Gmail/Microsoft/Zoho OAuth mailboxes, 1:1 & bulk outreach, multi-step sequences, unified omnichannel inbox — **WhatsApp Cloud API** (text, templates w/ components, interactive replies, media send/receive, reactions, locations, contacts, read receipts + typing, 24h-window enforcement, delivery-error capture), **Messenger & Instagram DM** (Meta OAuth-provisioned), **LinkedIn** (OAuth, member/org posts — no DM API exists), SMS, web chat |
 | 7 | **Marketing & Ads** | `/advertising`, `/campaigns` | Meta & Google Ads connections, spend/CPL metrics, conversion upload, audience targeting, first-touch campaign attribution |
 | 8 | **Website & Forms** | `/advertising`, `/p/[slug]` | Public honeypot-protected lead forms, GDPR consent, UTM capture, automatic CRM lead creation, embeddable snippets |
 | 9 | **Calendar & Meetings** | `/meetings`, `/book/[slug]` | Public scheduling links, Google Meet & Teams conferencing, hold reservations, AI Minutes-of-Meeting, artifact sync |
@@ -145,7 +148,7 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 | Identity, auth, RBAC, org switching | ✅ Implemented | JWT cookies, verification, password reset, invites, audit logs |
 | CRM core (companies, contacts, pipelines, opportunities) | ✅ Implemented | 6-stage pipelines, weighted forecast, deal risk AI |
 | Unified Customer 360 + tickets + portals | ✅ Implemented | SLA timers, health radar, magic-link portals |
-| Voice & telephony | ✅ Implemented | WebRTC softphone, recording/transcript/sentiment |
+| Voice & telephony | ✅ Engine implemented · ⚠️ PSTN unverified | Carrier abstraction (Twilio/Vonage/Telnyx/Asterisk/simulator), policy-enforced dialing, state machine + idempotent webhooks; live carrier calls blocked on credentials |
 | Commerce, CPQ, proposals, e-sign, invoicing | ✅ Implemented | Public signing w/ IP+timestamp audit; internal audit trail is **not** a legal e-signature (see §7) |
 | Project delivery from won deals | ✅ Implemented | `/projects/from-deal/{id}` handoff |
 | Marketing automation journeys | ✅ Implemented | Triggers, conditions, delays, approval gates, SSRF-guarded HTTP nodes |
@@ -162,6 +165,12 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 | AI revenue agents & ICP | ✅ Implemented | 4 agent roles, confidence + token audit trail |
 | Revenue attribution & lifecycle | ✅ Implemented | 5 attribution models, closed-won linkage |
 | Privacy, DSAR & preference center | ✅ Implemented | Export, erasure, granular opt-outs |
+| Full-stack observability | ✅ Implemented | OTel traces/metrics/logs → Jaeger (dev) or Prometheus+Tempo+Loki+Grafana (full stack); business spans, 20+ `insightpilots.*` metrics, browser RUM, secure telemetry ingest, 6 dashboards + 5 alerts |
+| OAuth integrations — LinkedIn | ✅ Implemented | OIDC sign-in + Share on LinkedIn (member/org posts, page listing); org-bound state, token refresh |
+| OAuth integrations — Meta | ✅ Implemented | One Facebook Login provisions WhatsApp + Messenger + Instagram channel accounts; Embedded Signup asset registration endpoint |
+| OAuth integrations — Twilio | ✅ Implemented | Authorization Code grant + refresh tokens; Bearer calls to api.twilio.com |
+| Vonage CPaaS | ✅ Implemented | JWT (RS256) app auth + VCC OAuth2 client_credentials; SMS/voice/VCC client, live balance verify |
+| WhatsApp Cloud API depth | ✅ Implemented | All inbound message types, template components, media up/download, interactive messages, error-code classification, 24h window |
 
 ---
 
@@ -171,7 +180,13 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 - Registration atomically creates `Organization` + `owner` user. Cookies: `access_token` (2h) / `refresh_token` (14d), `HttpOnly`, `SameSite=Lax`. Expired access tokens trigger silent `/auth/refresh` rotation. `auth_allow_anonymous_fallback` hard-returns `False` in production.
 
 ### B. Voice & Softphone
-- `POST /telephony/token` issues WebRTC device tokens. Inbound carrier webhooks match caller ID to CRM leads and route to the softphone. On completion: recording archive → speech-to-text transcript → sentiment + disposition.
+- `POST /telephony/token` returns **real** browser-media credentials for the org's configured provider: Twilio Voice SDK JWT (requires `api_key_sid`/`api_key_secret` in tenant creds — OAuth alone can't mint Voice grants), SIP.js/WSS endpoint for Asterisk, or the gated simulator. Unconfigured workspaces get an explicit `audio_available: false`.
+- `POST /telephony/calls` (and legacy `/calls/dial`) runs the full policy pipeline: E.164 validation → premium-rate block → destination allowlist → org blocklist → calling window → concurrency limit → caller-ID ownership → durable `CallRecord` → provider leg. `provider=mock`/unconfigured refuses with `provider_not_configured` — nothing is simulated silently.
+- Carrier webhooks `POST /telephony/webhooks/{provider}` are signature-verified (Twilio HMAC-SHA1, Telnyx Ed25519, Vonage JWT, Asterisk shared secret) and normalized into append-only `telephony_call_events` with dedupe on `(provider, provider_event_id)` — the state machine tolerates out-of-order/duplicate delivery and terminal states are sticky.
+- Provider adapters live in `app/telephony/providers/` (base protocol + capability registry `CAPABILITIES`): `twilio` (OAuth bearer + REST Calls/TwiML + Voice token), `vonage` (JWT NCCO Voice API), `telnyx` (Call Control v2), `asterisk` (ARI originate/hangup + SIP.js WSS), `simulator` (dev-only, gated by `TELEPHONY_SIMULATOR_ENABLED` + non-production).
+- BYO SIP trunks (`/telephony/trunks`) store encrypted credentials with SSRF-guarded host validation. `POST /telephony/trunks/{id}/sync` provisions them to the live Asterisk engine (`app/telephony/asterisk_provisioner.py`): regenerates PJSIP endpoint/AOR/auth/identify/registration sections into a shared volume, reloads via AMI `Reload` (call-safe), then verifies the endpoint via ARI — trunks/extensions only become `sync_status=active` when the engine confirms them. `GET /ari/endpoints` drift check via `reconcile()`.
+- Optional self-hosted engine: `docker compose -f docker-compose.yml -f docker-compose.telephony.yml --profile telephony up -d` (Asterisk 20 + Coturn; ARI 8088 internal-only, AMI 5038 internal-only, WSS 8089, RTP 10000-10100). Full PJSIP/ARI/AMI/dialplan config in `telephony/asterisk/`; `entrypoint.sh` generates the WSS cert + injects secrets. `POST /telephony/extensions` provisions per-user WebRTC endpoints (extension 1000+, SIP digest creds) — verified live: endpoints report `active` in ARI.
+- Inbound carrier webhooks match caller ID to CRM leads and route to the softphone. On completion: recording archive → speech-to-text transcript → sentiment + disposition.
 
 ### C. Commerce, E-Sign & Payments
 - Quotes compute line-item pricing with discounts. Public proposal review at `GET /commerce/public/proposals/{id}`; external signing via `POST .../sign` records signer name/email, client IP, UTC timestamp → proposal `signed`, quote `accepted`. Stripe/Razorpay webhooks at `POST /commerce/webhooks/{provider}` mark invoices paid. Razorpay verification checks provider order, payment id, tenant/invoice refs, currency, amount, capture status — browser success claims cannot settle invoices.
@@ -193,9 +208,9 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 
 ## 6. Database & Migrations
 
-Alembic-managed, strictly additive, tenant-scoped. Chain: `0001` → `0046_invoice_digital_signing` (head), plus hash-revision files (`08704140955b`, `90a32bdfdc2e`, `a23dfc0ad970`). Notable milestones:
+Alembic-managed, strictly additive, tenant-scoped. Chain: `0001` → `0052_telephony_runtime` (head), plus hash-revision files (`08704140955b`, `90a32bdfdc2e`, `a23dfc0ad970`). Notable milestones:
 
-- `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering.
+- `0052` telephony runtime (extensions, trunk sync state, call pipeline status) · `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering · `0046` invoice digital signing · `0047` LinkedIn OAuth states · `0048` Meta OAuth states · `0049` Twilio OAuth states · `0050` telephony engine (numbers/trunks/blocklist/call events + CallRecord carrier fields) · `0051` customer context (identities/facts/briefings/merge audit) · `0052` telephony runtime (SIP extensions, trunk/extension engine sync, recording/transcript/summary pipeline status).
 
 Migration `0044`'s `down_revision` must reference revision id `'0043'` (not the filename slug) — verified fixed 2026-12-11.
 
@@ -212,7 +227,7 @@ Verified during the 2026-12-10/11 audit. Severity: H=high, M=medium, L=low.
 | D-02 | H | Integrations | ✅ VERIFIED — Studio labels reflect real Meta review status (`submit-meta`/`refresh-meta`); simulated approvals shown as drafts |
 | D-03 | M | Billing | ⚠️ OPEN — multi-currency price books & minor-unit consistency need verification before claiming international billing |
 | D-04 | M | Automation | ✅ CLOSED — SSRF guard confirmed on workflow HTTP nodes |
-| D-05 | M | Telephony | ⛔ BLOCKED — no verified PSTN credentials; international calling/E2E encryption not claimable |
+| D-05 | M | Telephony | ⚠️ PARTIAL — carrier-independent engine shipped (providers, policy, state machine, webhooks, tests 12/12); **live PSTN verification still blocked on real carrier credentials**. International calling/E2E encryption not claimable until live tests pass |
 | D-06 | M | E-sign | ⚠️ OPEN — proposal/invoice signature capture is an internal audit trail (typed-name consent + SHA-256 doc hash + IP/timestamp), not a legally certified e-signature; external provider adapter (e.g. DocuSign/Adobe Sign) required for legal weight |
 | D-07 | L | Landing | ✅ BY DESIGN — fixed field set (name/email/phone/company/message) for v1 |
 | D-08 | L | Docs | ✅ CLOSED — all reports consolidated into this file |
@@ -299,6 +314,24 @@ Before production DB changes, verify a backup/restore using staging data (`scrip
 
 Enable per process with `OTEL_ENABLED=true` or by setting `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `http://jaeger:4318`); `OTEL_SDK_DISABLED=true` always wins. `OTEL_SERVICE_NAME` distinguishes `insightpilots-api` / `-worker` / `-scheduler`. Compose enables it by default and ships Jaeger — UI at `http://localhost:16686`. For non-Jaeger backends (Tempo, Honeycomb, Datadog, Grafana Cloud) point `OTEL_EXPORTER_OTLP_ENDPOINT` at their OTLP/HTTP intake. Disabled by default in tests/dev so nothing changes unless opted in.
 
+### Full observability stack (optional)
+
+`docker-compose.observability.yml` adds the production-grade pipeline alongside the app:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+| Component | URL | Purpose |
+| :--- | :--- | :--- |
+| Grafana | http://localhost:3001 | 6 provisioned dashboards (Platform, API, Celery, AI/Agents, Integrations, RUM) + 5 alert rules; Tempo↔Loki↔Prometheus linked |
+| Prometheus | http://localhost:9090 | Metrics scrape + 30d/8GB retention |
+| Tempo | via Grafana Explore | Traces, 14d retention |
+| Loki | http://localhost:3100 | Logs, 30d retention |
+| Jaeger | http://localhost:16686 | Dev traces (always on) |
+
+Business instrumentation lives in `backend/app/observability/` (metrics registry, `business_span`/`@observed`, sensitive-key redaction, coverage registry) and covers the AI router, research orchestrator, workflow engine, payments, Celery task outcomes, and security audit events. Frontend ships `instrumentation.ts` (Next.js server OTel), browser RUM, and a hardened `/api/telemetry` ingest endpoint (64KB cap, rate limit, attribute filtering). Collector pipeline (`observability/collector/config.yaml`) applies memory limits, resource normalization, health filtering, and attribute redaction. Retention policy: traces 14d, logs 30d, infra metrics 30d; compliance/financial evidence stays in the app DB, never in sampled telemetry. See `docs/observability/` for ARCHITECTURE, METRIC_CATALOG, TELEMETRY_COVERAGE, OPERATIONS_RUNBOOK and VERIFICATION_REPORT. EC2 sizing guidance: one `t3.xlarge` + 120GB gp3 for the full stack.
+
 ---
 
 ## 11. Security & Governance
@@ -316,3 +349,83 @@ Enable per process with `OTEL_ENABLED=true` or by setting `OTEL_EXPORTER_OTLP_EN
 ## 12. Design System
 
 Warm cream background `#faf8f5`, white cards `#ffffff`, borders `#eae6df`, obsidian primary buttons `#0f172a`, indigo accents `#4f46e5`/`#6366f1`. Sidebar is full-height scrollable with an active 3px indigo indicator; secondary/modal buttons use high-contrast slate `#334155` on white — no white-on-white clipping. Mobile viewports (390px) have no horizontal overflow; data tables scroll within wrappers.
+
+---
+
+## 13. Recent Work & Roadmap
+
+### What shipped (latest pass)
+
+**Observability — full stack**
+- New `app/observability/` package: 20+ `insightpilots.*` metrics, `business_span`/`@observed` helpers, sensitive-key redaction, coverage registry.
+- Instrumented: AI router (Bedrock/Anthropic/OpenAI-compatible + fallback), research orchestrator (job + per-agent spans), workflow engine, payments/invoice signing/Razorpay webhooks, Celery task outcomes via signals.
+- **Critical fix**: `tasks.py` module-level `init_telemetry("insightpilots-worker")` ran before `main.py`'s init (via `company_intelligence.api` import), so API spans were mislabeled and FastAPI was never instrumented — now honors `OTEL_SERVICE_NAME` and re-attempts app instrumentation idempotently. Verified live in Jaeger.
+- Frontend: `instrumentation.ts` (Next.js server OTel via `@vercel/otel`), browser RUM (web-vitals, fetch timing, errors), hardened `/api/telemetry` ingest.
+- Infra: dev collector upgrade + `docker-compose.observability.yml` (Prometheus/Tempo/Loki/Grafana), 6 dashboards + 5 alerts provisioned. Retention: traces 14d, logs 30d, metrics 30d/8GB.
+
+**WhatsApp Cloud API — production depth**
+- `WhatsAppClient` v23.0: `send_interactive`, `send_media`, `send_reaction`, `send_location`, `send_contacts`, `mark_as_read` (typing indicator), `get_media_url`/`download_media`/`upload_media`, `delete_template`.
+- `WhatsAppApiError` with structured code/subcode/fbtrace + `whatsapp_error_kind()` classification (131047 re-engagement, 131026 unreachable, 130429 rate-limit, 131049 template-paused, …).
+- Webhook now ingests **all** message types (interactive replies, media, location, contacts, reactions, orders) and surfaces `statuses[].errors[]` as failed deliveries.
+- `send_outbound` enforces Meta's 24h customer-service window for free-form replies and supports `template_components`/`template_language`.
+
+**OAuth integrations — every provider that offers OAuth now has it**
+- **LinkedIn** (`app/linkedin/`): Sign In with LinkedIn OIDC + Share on LinkedIn; member/org posts, page listing, token refresh; org-bound hashed state. No DM API exists (partner-gated) — capabilities endpoint says so honestly.
+- **Meta** (`app/meta/`): one Facebook Login flow provisions WhatsApp + Messenger + Instagram `ConversationAccount`s automatically; `POST /meta/assets/whatsapp` registers Embedded-Signup phone numbers; `MetaMessagingClient` + `messenger` channel wired into `send_outbound`.
+- **Twilio** (`app/twilio/`): Authorization Code grant + refresh tokens, Bearer calls to api.twilio.com, account discovery.
+- **Vonage** (`app/vonage/`): JWT RS256 app auth + VCC OAuth2 client_credentials; SMS/voice/VCC client, live balance verify in tenant test endpoint.
+- All OAuth states are hashed, single-use, 15-min TTL, org+user bound; tokens Fernet-encrypted on `OAuthConnection`.
+
+### What is about to happen / open items
+
+**Unified customer context (`app/customer/`, migration 0051)**
+- `CommunicationIdentity`: per-channel address (E.164/email/provider id) → lead/contact link with provenance, verified flag, unresolved/ambiguous states. Deterministic matching only — ambiguous identities go to review, never auto-merge; manual link/unlink fully audited (`identity_merge_audit`).
+- `customer_timeline`: chronological cross-channel feed (messages + calls + CRM activities) per lead/contact — the projection reused by every customer view.
+- `customer_context`: right-panel payload (identity, conversations, calls, opportunities, tasks, pinned notes, briefing) — deterministic, no LLM on hot path.
+- `CustomerFact`: structured facts with source/evidence/confidence/status (`ai_inferred`→`human_confirmed`/`disputed`/`superseded`); inferred facts never overwrite confirmed ones.
+- `CustomerBriefing`: versioned cached briefing — deterministic base always works, AI enrichment via `converse_json` degrades gracefully.
+- `attention_signals`: deterministic indicators (missed call, awaiting reply >24h, overdue tasks, stale opportunities, unread).
+- Notes API: categorized/pinnable/internal notes on `crm_activities` with visibility (personal/team/org), edit history, author-only edit/delete.
+- Wiring: `ingest_inbound` resolves identities + backfills conversation lead + emits `message.received`; telephony inbound calls resolve voice identity; terminal call events write CRM activity + emit `call.completed`/`call.missed` (idempotent).
+
+**Telephony (previous pass)**
+- ~~Carrier abstraction, policy engine, call state machine, webhooks~~ — **done** (12/12 engine tests).
+- **Blocked on credentials**: live Twilio/Vonage/Telnyx verification, real PSTN inbound+outbound audio tests, SIPp load tests (5→100 concurrent calls), Telnyx WebRTC credential connection, Vonage Client SDK browser path.
+- **Shipped this pass**: real Asterisk 20 runtime (PJSIP WSS/UDP transports, DTLS-SRTP WebRTC endpoints, ARI + AMI, MixMonitor recording, click-to-call + blind-transfer dialplan contexts), dynamic trunk/extension provisioning with engine-verified sync states, SIP.js browser softphone (`components/softphone-dock.tsx`, persistent in app shell), recording→transcription(faster-whisper, CPU)→AI-summary Celery pipeline with tenant-isolated storage + authenticated playback, real AMI blind transfer + ARI hold.
+- **Omnichannel frontend (this pass)**: `components/customer-intelligence-panel.tsx` mounted in the `/omnichannel` right pane — contact methods + verified identities, attention signals, lifecycle/qualification, opportunities, open tasks, recent calls, pinned notes, AI briefing (cached + manual refresh), customer facts with confirm/dispute, lazy unified cross-channel timeline, categorized internal notes with pinning. Softphone dock now does incoming-call screen-pop: resolves caller via `/customer/identities/resolve` → deterministic context (name/company/stage/open opps), unknown callers flagged unresolved — no LLM wait.
+- **Global search**: `execute_lightweight_search` now covers call transcripts/AI summaries/numbers (simulated excluded), internal notes (personal-visibility excluded), customer facts, and message bodies — org-scoped throughout.
+
+**This pass — realtime, post-call intelligence, identity merge, analytics**
+- **Realtime events**: `GET /api/events/live` — authenticated SSE tail over the durable `customer_events` log (Postgres stays authoritative; no Redis dependency). Org-scoped, optional `events=` name filter, `after=` ISO cursor for reconnect recovery, 1s poll, disconnect-aware. Frontend `lib/use-live-events.ts` (fetch+ReadableStream so Bearer auth works; EventSource can't set headers) with backoff + cursor replay + id dedupe; wired into `/omnichannel` to refresh inbox/thread on `message.received`, `call.*`, `conversation.*`, `note.created`, `customer.updated`.
+- **Post-call fact extraction**: `recording_pipeline.extract_call_facts` — after transcription+summary, `converse_json` extracts typed facts (requirement/objection/question/commitment/product_interest/budget/timeline/competitor/decision_maker/next_action) with verbatim evidence + confidence → `customer_facts` rows (`ai_inferred`, source=`call_record`, never overwriting confirmed facts), then refreshes the customer briefing and emits `call.facts_extracted`. New `fact_status` column (migration `0053_call_fact_status`), idempotent per call. Also fixed `summarize_call`'s broken `converse_json` invocation (wrong signature → always failed).
+- **Identity merge** (`app/customer/merge.py` + `/api/customer/*`):
+  - `GET /leads/{id}/duplicates` — deterministic candidates (shared normalized email/phone across lead/contact/identity records) + heuristic same-company matches with explainable reasons; dismissed pairs suppressed.
+  - `POST /leads/merge-preview` — per-source record counts (identities/conversations/calls/facts/contacts/activities/opportunities/tasks) + field differences + conflicts, before commit.
+  - `POST /leads/merge` — transactional: moves all record types to survivor, deactivates clashing contacts, fills empty survivor fields (explicit `field_overrides` win), marks sources `merged_into_id`, writes immutable `identity_merge_audit` snapshot. Manager+ role, org-scoped.
+  - `POST /merges/{audit_id}/restore` — moves back only records still pointing at the survivor; reassigned/deleted records and post-merge field edits are reported as conflicts, never overwritten.
+  - `POST /leads/{id}/duplicates/{other}/dismiss`, `GET /merges` audit list.
+  - UI: duplicate candidates + review-merge modal (counts, conflicts, confirm) inside `customer-intelligence-panel.tsx`.
+- **Communication analytics**: `GET /api/analytics/communications?days=&channel=&agent_id=` (`app/analytics/comms.py`) — overview (interactions, active/unanswered/unread/resolved, channel distribution), messaging (in/out, delivery/read rates, failures, avg first-response), voice (total/answered/missed/failed, answer rate, avg duration, talk time, outcomes, providers — **simulated calls excluded and reported separately**), team workload (open/overdue tasks). Frontend `/analytics/communications` dashboard + link from `/analytics`.
+- **Verified**: migration `0053` at head; 5/5 new merge tests + 20/20 customer-context/asterisk tests pass in-container; `tsc --noEmit` clean.
+
+**Google Sign-In (`app/auth/google_login.py`)**
+- `GET /auth/google/start` → 302 to Google OIDC consent (`openid email profile`); state+redirect+nonce carried in an HttpOnly SameSite=Lax cookie (`google_login_state`, 10 min), compared constant-time on callback — login-CSRF safe. `?redirect=` sanitized to local paths only.
+- `GET /auth/google/callback` → code exchange (`httpx` → oauth2.googleapis.com/token), `id_token` verified via `google.oauth2.id_token.verify_oauth2_token` (aud/iss/exp/email_verified enforced). New users are provisioned verified with a random unusable password hash + personal org (owner); existing users reuse their first active membership. Normal `access_token`/`refresh_token` JWTs + auth cookies issued — downstream auth identical to password login. `AuditLog` records `user_google_signup`/`user_google_login`.
+- `GET /auth/google/status` → `{enabled}` so the UI self-hides when unconfigured.
+- Errors redirect to `/login?google_error=<reason>` (access_denied, email_unverified, account_disabled, token_exchange).
+- Tracing: callback wrapped in `business_span("auth.google_login")` with bounded attributes (provider, email domain only — no PII); token-exchange/verify failures logged + span-marked.
+- Frontend: shared `components/google-signin-button.tsx` on `/login` and `/register` (hidden unless configured); `app/auth/callback/page.tsx` consumes `#access_token`/`#refresh_token` fragment (never hits server logs), validates via `/auth/me`, stores `gtm_access_token`, full-navigates to the sanitized redirect.
+- Config: reuses `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (same client as Workspace — whitelist `{BACKEND}/auth/google/callback` too); new `GOOGLE_LOGIN_REDIRECT_URI` + `FRONTEND_BASE_URL` settings; documented in `.env.example` / `.env.production.example`.
+- Verified: 6/6 new tests (status gating, consent redirect, signup provisioning, bad-state rejection, unverified-email error, existing-user org reuse); 24/24 auth regression tests pass; `tsc --noEmit` clean. Live Google consent requires real OAuth client credentials — external setup, not code.
+
+**Still open**
+- **Not yet built**: unified multi-channel composer (existing per-channel composer remains), left-panel SLA/snooze/missed-call filter tabs, WebSocket transport (SSE used per spec's one-way allowance), provider-URL recording download for non-Asterisk providers, attended transfer, SIPp harness, live PSTN verification (carrier credentials — D-05 open), mobile VoIP app.
+
+1. **Meta Embedded Signup JS snippet** — backend (`config_id` authorize + `/meta/assets/whatsapp`) is ready; needs the Meta JS SDK on the frontend to capture `waba_id`/`phone_number_id` during WhatsApp onboarding.
+2. **Messenger/Instagram inbound webhooks** — outbound send works; inbound needs per-page webhook subscription + a `/public/webhooks/meta` endpoint.
+3. **Inbound WhatsApp media rendering** — media ids are stored in `provider_payload`; `download_media` exists but no inbox UI/endpoint renders attachments yet.
+4. **Twilio token consumers** — OAuth plumbing is ready but telephony is currently WebRTC/mock; wire `TwilioOAuthClient.api_request()` when real Twilio SMS/voice REST calls land.
+5. **LinkedIn org scopes** — add `w_organization_social`/`rw_organization_admin` to `LINKEDIN_SCOPES` only after the LinkedIn app has Community Management/Marketing products approved.
+6. **Observability stack first run** — `docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d` (heavy image pulls); dashboards provisioned but queries unverified against live data.
+7. **90-day aggregated metrics tier** — needs Thanos/Mimir or remote_write; local Prometheus TSDB can't retain that long.
+8. **EC2 sizing** — recommended one `t3.xlarge` + 120GB gp3 for app + full observability stack.

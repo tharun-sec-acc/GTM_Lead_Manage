@@ -51,10 +51,14 @@ from app.meetings.service import meeting_service
 from app.booking.routes import router as booking_router
 from app.booking.models import Booking
 from app.zoho.routes import router as zoho_router
+from app.linkedin.routes import router as linkedin_router
+from app.meta.routes import router as meta_router
+from app.twilio.routes import router as twilio_router
 from app.market_intelligence.routes import router as market_intelligence_router
 from app.auth.routes import router as auth_router
 from app.auth.organizations import router as org_router, public_router as public_invitations_router
 from app.auth.integrations import router as integrations_router
+from app.auth.google_login import router as google_login_router
 from app.billing.routes import router as billing_router
 from app.crm.routes import router as crm_router
 from app.advertising.routes import (
@@ -77,6 +81,7 @@ from app.commerce.routes import router as commerce_router
 from app.customers.routes import router as customers_router
 from app.projects.routes import router as projects_router
 from app.telephony.routes import router as telephony_router
+from app.customer.routes import router as customer_router
 from app.analytics.routes import router as analytics_router
 from app.events.routes import router as events_router
 from app.deliverability.routes import router as deliverability_router
@@ -118,6 +123,8 @@ app = FastAPI(
 init_telemetry(app=app, service_name="insightpilots-api")
 app.include_router(auth_router)
 app.include_router(auth_router, prefix="/api")
+app.include_router(google_login_router)
+app.include_router(google_login_router, prefix="/api")
 app.include_router(org_router)
 app.include_router(org_router, prefix="/api")
 app.include_router(public_invitations_router)
@@ -146,6 +153,8 @@ app.include_router(projects_router)
 app.include_router(projects_router, prefix="/api")
 app.include_router(telephony_router)
 app.include_router(telephony_router, prefix="/api")
+app.include_router(customer_router)
+app.include_router(customer_router, prefix="/api")
 app.include_router(analytics_router)
 app.include_router(analytics_router, prefix="/api")
 app.include_router(events_router)
@@ -187,6 +196,12 @@ app.include_router(booking_router)
 app.include_router(booking_router, prefix="/api")
 app.include_router(zoho_router)
 app.include_router(zoho_router, prefix="/api")
+app.include_router(linkedin_router)
+app.include_router(linkedin_router, prefix="/api")
+app.include_router(meta_router)
+app.include_router(meta_router, prefix="/api")
+app.include_router(twilio_router)
+app.include_router(twilio_router, prefix="/api")
 app.include_router(market_intelligence_router)
 app.include_router(admin_router)
 app.include_router(admin_router, prefix="/api")

@@ -32,10 +32,13 @@ from app.conversations.models import (
 )
 from app.conversations.providers import (
     ChannelNotConfigured,
+    MetaMessagingClient,
     ProviderError,
     SendingDisabled,
     SmsClient,
+    WhatsAppApiError,
     WhatsAppClient,
+    whatsapp_error_kind,
 )
 from app.email_sender import EmailSendError, send_email_via_account
 from app.models import Lead
@@ -160,8 +163,8 @@ def upsert_account(
     credentials: dict | None = None,
     config: dict | None = None,
 ) -> ConversationAccount:
-    if channel not in ("whatsapp", "sms"):
-        raise ValueError("Messaging accounts exist for WhatsApp and SMS only.")
+    if channel not in ("whatsapp", "sms", "messenger", "instagram", "linkedin"):
+        raise ValueError("Messaging accounts exist for WhatsApp, SMS, Messenger, Instagram and LinkedIn.")
     account = session.scalar(
         select(ConversationAccount).where(
             ConversationAccount.organization_id == organization.id,
@@ -363,6 +366,40 @@ def create_conversation(
     return conversation
 
 
+def conversation_for_channel(
+    session: Session,
+    organization: Organization,
+    *,
+    channel: str,
+    lead_id: str,
+    user_id: str | None = None,
+) -> Conversation:
+    """Find-or-create the active conversation for (lead, channel).
+
+    Reuses the most recently active non-resolved conversation so channel
+    switches in the composer don't fragment threads; creates one only when
+    none exists.
+    """
+    if channel not in VALID_CHANNELS:
+        raise ValueError(f"Unknown channel '{channel}'.")
+    existing = session.scalar(
+        select(Conversation)
+        .where(
+            Conversation.organization_id == organization.id,
+            Conversation.channel == channel,
+            Conversation.lead_id == lead_id,
+            Conversation.status != "resolved",
+        )
+        .order_by(Conversation.last_message_at.desc())
+        .limit(1)
+    )
+    if existing is not None:
+        return existing
+    return create_conversation(
+        session, organization, channel=channel, lead_id=lead_id,
+        assignee_id=user_id)
+
+
 def ingest_inbound(
     session: Session,
     organization: Organization,
@@ -439,6 +476,42 @@ def ingest_inbound(
             source="inbound_message",
             lead_id=conversation.lead_id,
         )
+
+    # Unified customer identity: resolve/link the sender's channel identity
+    # and backfill the conversation's lead when a deterministic match exists.
+    try:
+        from app.customer import service as customer_service
+        identity = customer_service.resolve_identity(
+            session, organization.id, channel, sender_address,
+            source="inbound_message")
+        session.flush()
+        if identity.lead_id and not conversation.lead_id:
+            conversation.lead_id = identity.lead_id
+            session.commit()
+    except Exception:
+        logger.exception("Identity resolution failed for %s/%s",
+                         channel, sender_address[:40])
+
+    # Domain event for automation (idempotent on external_id).
+    try:
+        from app.events.schemas import EventIngest
+        from app.events.service import record_event
+        record_event(session, organization.id, EventIngest(
+            event_name="message.received",
+            actor_id=sender_address,
+            actor_type="contact",
+            lead_id=conversation.lead_id,
+            contact_id=conversation.contact_id,
+            source=f"channel:{channel}",
+            properties={"conversation_id": conversation.id,
+                        "channel": channel},
+            idempotency_key=(f"msg:{external_id}" if external_id
+                             else f"msg:{conversation.id}:{message.id}"),
+        ))
+        session.commit()
+    except Exception:
+        logger.exception("Failed to record message.received event")
+
     return conversation, message, True
 
 
@@ -461,6 +534,33 @@ def record_note(
     return message
 
 
+WHATSAPP_WINDOW_HOURS = 24
+
+
+def _require_open_whatsapp_window(session: Session, conversation: Conversation) -> None:
+    """Enforce Meta's 24h customer-service window for free-form replies.
+
+    Free-form text is only allowed within 24h of the customer's last inbound
+    message; outside it, an approved template is required.
+    """
+    last_inbound = session.scalar(
+        select(func.max(ConversationMessage.created_at)).where(
+            ConversationMessage.conversation_id == conversation.id,
+            ConversationMessage.direction == "inbound",
+        )
+    )
+    if last_inbound is None:
+        # No inbound on record: let Meta decide — it rejects with 131047
+        # (reengagement_required), which we already classify on the message.
+        return
+    elapsed = now() - last_inbound
+    if elapsed.total_seconds() > WHATSAPP_WINDOW_HOURS * 3600:
+        raise ProviderError(
+            "WhatsApp's 24-hour reply window has closed. "
+            "Send an approved message template instead of free-form text."
+        )
+
+
 def _recipient(conversation: Conversation, lead: Lead | None) -> str:
     if lead is None:
         raise ValueError("This conversation is not linked to a lead with a reachable address.")
@@ -468,9 +568,9 @@ def _recipient(conversation: Conversation, lead: Lead | None) -> str:
         if not lead.email:
             raise ValueError("The linked lead has no email address.")
         return lead.email
-    if conversation.channel in ("instagram", "linkedin"):
+    if conversation.channel in ("instagram", "linkedin", "messenger"):
         extra = lead.extra or {}
-        handle = extra.get(f"{conversation.channel}_handle") or lead.email or lead.phone or lead.company_name
+        handle = extra.get(f"{conversation.channel}_handle") or extra.get("instagram_handle") or lead.email or lead.phone or lead.company_name
         return str(handle)
     if not lead.phone:
         raise ValueError("The linked lead has no phone number.")
@@ -511,6 +611,45 @@ def _messaging_account(
     return account
 
 
+_EMAIL_ATTACHMENT_MAX_TOTAL = 8 * 1024 * 1024  # 8 MB outbound cap
+
+
+def _load_outbound_attachments(session: Session, organization: Organization,
+                               attachment_ids: list[str] | None):
+    """Resolve uploaded EmailAttachment rows into send payloads.
+
+    Org-scoped, complete uploads only; total size capped. Returns
+    ``[{filename, content_type, content: bytes}]`` or None.
+    """
+    if not attachment_ids:
+        return None
+    from app.models import EmailAttachment
+    from app.storage import StorageError, get_storage
+
+    wanted = list(dict.fromkeys(attachment_ids))
+    rows = session.scalars(select(EmailAttachment).where(
+        EmailAttachment.id.in_(wanted),
+        EmailAttachment.organization_id == organization.id,
+        EmailAttachment.upload_status == "complete",
+    )).all()
+    if len(rows) != len(wanted):
+        raise ValueError("One or more attachments were not found or are not fully uploaded.")
+    storage = get_storage()
+    out, total = [], 0
+    for att in rows:
+        total += att.size_bytes or 0
+        if total > _EMAIL_ATTACHMENT_MAX_TOTAL:
+            raise ValueError("Attachments exceed the 8 MB outbound limit.")
+        try:
+            data = storage.retrieve(att.storage_key)
+        except StorageError as exc:
+            raise ValueError(f"Attachment {att.filename_safe} is unavailable.") from exc
+        out.append({"filename": att.filename_safe,
+                    "content_type": att.content_type,
+                    "content": data})
+    return out
+
+
 def send_outbound(
     session: Session,
     organization: Organization,
@@ -520,9 +659,14 @@ def send_outbound(
     user_id: str | None,
     subject: str | None = None,
     template_name: str | None = None,
+    template_language: str | None = None,
+    template_components: list | None = None,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    attachment_ids: list[str] | None = None,
 ) -> ConversationMessage:
     """Send (or record, for web chat) an outbound reply."""
-    if conversation.channel not in {"web_chat", "email", "whatsapp", "sms"}:
+    if conversation.channel not in {"web_chat", "email", "whatsapp", "sms", "instagram", "messenger"}:
         raise ChannelNotConfigured("This conversation supports internal notes. Outbound replies are unavailable for its channel.")
     if organization.id != conversation.organization_id:
         raise ValueError("Conversation not found in this workspace.")
@@ -530,6 +674,8 @@ def send_outbound(
         raise SendingDisabled(
             "Outbound messaging is disabled by configuration (CONVERSATION_SEND_ENABLED=false)."
         )
+    if attachment_ids and conversation.channel != "email":
+        raise ValueError("Attachments are currently supported for email replies only.")
 
     lead = session.get(Lead, conversation.lead_id) if conversation.lead_id else None
     if lead and lead.organization_id != organization.id:
@@ -561,6 +707,8 @@ def send_outbound(
     try:
         if conversation.channel == "email":
             connection = _email_connection(session, organization)
+            email_attachments = _load_outbound_attachments(
+                session, organization, attachment_ids)
             result = send_email_via_account(
                 session,
                 connection,
@@ -568,6 +716,9 @@ def send_outbound(
                 subject=(subject or conversation.subject or "Re: your enquiry")[:500],
                 body_html=body.replace("\n", "<br />"),
                 body_text=body,
+                cc=cc,
+                bcc=bcc,
+                attachments=email_attachments,
                 lead_id=conversation.lead_id,
                 user_id=user_id,
                 org_id=organization.id,
@@ -585,9 +736,12 @@ def send_outbound(
                 result = client.send_template(
                     recipient or "",
                     template_name,
-                    language=(account.config or {}).get("template_language", "en"),
+                    language=template_language
+                    or (account.config or {}).get("template_language", "en"),
+                    components=template_components,
                 )
             else:
+                _require_open_whatsapp_window(session, conversation)
                 result = client.send_text(recipient or "", body)
             message.external_id = result.get("message_id")
             if not message.external_id:
@@ -604,17 +758,36 @@ def send_outbound(
             message.status = "sent"
             message.sent_at = now()
             account.last_used_at = now()
+        elif conversation.channel in ("messenger", "instagram"):
+            account = _messaging_account(
+                session, organization, conversation.channel, conversation.channel_account_id
+            )
+            credentials = account_credentials(account)
+            client = MetaMessagingClient(
+                account.sender_id, credentials.get("access_token"), conversation.channel
+            )
+            result = client.send(recipient or "", body)
+            message.external_id = result.get("message_id")
+            message.status = "sent"
+            message.sent_at = now()
+            account.last_used_at = now()
         else:
             # Website chat: delivered by our own widget, no external transport.
             message.status = "sent"
             message.sent_at = now()
-        message.provider_payload = {"channel": conversation.channel}
+        payload_meta = {"channel": conversation.channel}
+        if conversation.channel == "email" and attachment_ids:
+            payload_meta["attachments"] = [
+                {"id": aid} for aid in attachment_ids]
+        message.provider_payload = payload_meta
     except (ChannelNotConfigured, SendingDisabled, ConsentBlocked) as exc:
         session.rollback()
         raise
     except (ProviderError, EmailSendError) as exc:
         message.status = "failed"
-        message.error = str(exc)[:1000]
+        kind = whatsapp_error_kind(exc)
+        detail = f"{kind}: {exc}" if kind else str(exc)
+        message.error = detail[:1000]
         session.commit()
         raise ProviderError(str(exc)) from exc
 

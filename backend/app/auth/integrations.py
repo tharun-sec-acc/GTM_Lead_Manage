@@ -143,6 +143,62 @@ def get_integrations_status(
         "connect_url": None,
     }
 
+    # LinkedIn OAuth status
+    li_conn = conn_by_provider.get("linkedin")
+    li_metadata = (li_conn.connection_metadata or {}) if li_conn else {}
+    linkedin_configured = bool(settings.linkedin_client_id)
+    linkedin_status = {
+        "provider": "linkedin",
+        "display_name": "LinkedIn (Sign In with LinkedIn + Share on LinkedIn)",
+        "connected": li_conn is not None and li_conn.status == "connected",
+        "status": li_conn.status if li_conn else ("configured" if linkedin_configured else "not_connected"),
+        "account_email": li_conn.account_email if li_conn else "",
+        "member_name": li_metadata.get("name"),
+        "scopes": li_conn.scopes if li_conn else [],
+        "capabilities": ["member_posts", "organization_posts", "org_page_listing", "member_profile_lookup"],
+        "updated_at": li_conn.updated_at if li_conn else None,
+        "error_message": li_conn.error_message if li_conn else None,
+        "connect_url": "/api/linkedin/oauth/authorize",
+        "configured": linkedin_configured,
+    }
+
+    # Meta (Facebook Login) status — covers WhatsApp, Messenger, Instagram
+    meta_conn = conn_by_provider.get("meta")
+    meta_metadata = (meta_conn.connection_metadata or {}) if meta_conn else {}
+    meta_pages = meta_metadata.get("pages") or []
+    meta_status = {
+        "provider": "meta",
+        "display_name": "Meta (WhatsApp, Messenger, Instagram — Facebook Login)",
+        "connected": meta_conn is not None and meta_conn.status == "connected",
+        "status": meta_conn.status if meta_conn else "not_connected",
+        "account_email": meta_conn.account_email if meta_conn else "",
+        "pages": meta_pages,
+        "scopes": meta_conn.scopes if meta_conn else [],
+        "capabilities": ["whatsapp_cloud_api", "messenger_dm", "instagram_dm", "page_asset_discovery"],
+        "updated_at": meta_conn.updated_at if meta_conn else None,
+        "error_message": meta_conn.error_message if meta_conn else None,
+        "connect_url": "/api/meta/oauth/authorize",
+    }
+
+    # Twilio OAuth status (Authorization Code grant)
+    twilio_conn = conn_by_provider.get("twilio")
+    twilio_metadata = (twilio_conn.connection_metadata or {}) if twilio_conn else {}
+    twilio_configured = bool(settings.twilio_oauth_client_id)
+    twilio_status = {
+        "provider": "twilio",
+        "display_name": "Twilio Voice, SMS & WhatsApp (OAuth 2.0)",
+        "connected": twilio_conn is not None and twilio_conn.status == "connected",
+        "status": twilio_conn.status if twilio_conn else ("configured" if twilio_configured else "not_connected"),
+        "account_email": twilio_conn.account_email if twilio_conn else "",
+        "account_sid": twilio_metadata.get("account_sid") or (twilio_conn.account_id if twilio_conn else None),
+        "scopes": twilio_conn.scopes if twilio_conn else [],
+        "capabilities": ["voice_calls", "sms", "whatsapp_via_twilio", "oauth_tokens"],
+        "updated_at": twilio_conn.updated_at if twilio_conn else None,
+        "error_message": twilio_conn.error_message if twilio_conn else None,
+        "connect_url": "/api/twilio/oauth/authorize",
+        "configured": twilio_configured,
+    }
+
     return {
         "organization_id": org_id,
         "organization_name": ctx.organization.name,
@@ -150,6 +206,9 @@ def get_integrations_status(
             google_status,
             ms_status,
             zoho_status,
+            linkedin_status,
+            meta_status,
+            twilio_status,
             apollo_status,
             bedrock_status,
         ],
@@ -164,7 +223,7 @@ def disconnect_integration(
 ):
     """Disconnect an external integration provider and revoke/purge tokens."""
     provider = provider.lower().strip()
-    if provider not in ("google", "microsoft", "zoho"):
+    if provider not in ("google", "microsoft", "zoho", "linkedin", "meta", "twilio"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown provider.")
 
     connections = session.scalars(

@@ -9,6 +9,7 @@ import ProductSelector from "./product-selector";
 import ExplorerGeometry from "./explorer-geometry";
 import RecentWorkspaceRecords from "./recent-workspace-records";
 import CommandPalette from "./command-palette";
+import SoftphoneDock from "./softphone-dock";
 import { useAuth } from "../lib/auth-context";
 import { getApiBase } from "../lib/api-config";
 import { workspaces } from "../lib/workspace-nav";
@@ -494,6 +495,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div id="workspace-content" tabIndex={-1}>{children}</div>
       </div>
       <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <SoftphoneDock />
     </div>
   );
 }

@@ -184,6 +184,7 @@ _REQUIRED_SETTINGS = {
     "google_workspace": ("client_id", "client_secret"),
     "microsoft_graph": ("client_id", "client_secret"),
     "zoho_crm": ("client_id", "client_secret"),
+    "vonage": ("application_id", "api_key", "api_secret", "private_key"),
 }
 
 
@@ -207,6 +208,16 @@ def test_integration(
             client.list_templates()
             mode = "provider_verified"
             message = "Meta confirmed access to WhatsApp message templates. Sending and webhooks require separate checks."
+        elif provider == "vonage":
+            from app.vonage.client import VonageAPIError, VonageClient
+            secrets = service.read_saved_secrets(credential)
+            vonage = VonageClient({k: str(v) for k, v in secrets.items()})
+            balance = vonage.get_balance()
+            mode = "provider_verified"
+            message = (
+                f"Vonage authenticated. Balance: {balance.get('value', '?')} "
+                f"{balance.get('currency', '')}.".strip()
+            )
         else:
             secrets = service.read_saved_secrets(credential)
             for key in _REQUIRED_SETTINGS[provider]:
@@ -219,6 +230,9 @@ def test_integration(
     except (ValueError, ChannelNotConfigured) as exc:
         mode, message, error_status = "missing_fields", str(exc), 400
     except ProviderError as exc:
+        mode, message, error_status = "provider_check_failed", str(exc), 502
+    except Exception as exc:
+        # Provider-specific clients (e.g. VonageAPIError) surface here.
         mode, message, error_status = "provider_check_failed", str(exc), 502
 
     latency_ms = max(1, int((time.perf_counter() - t0) * 1000))

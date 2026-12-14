@@ -7,6 +7,9 @@ import { ChannelBrandIcon } from "../../components/brand-icon";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
 import workspace from "./workspace.module.css";
+import CustomerIntelligencePanel from "../../components/customer-intelligence-panel";
+import UnifiedComposer from "../../components/unified-composer";
+import { useLiveEvents } from "../../lib/use-live-events";
 
 const API_BASE = getApiBase();
 
@@ -131,9 +134,9 @@ export default function OmnichannelInboxPage() {
  const [loading, setLoading] = useState<boolean>(true);
  const [inboxUnavailable, setInboxUnavailable] = useState(false);
  const [searchQuery, setSearchQuery] = useState<string>("");
- const [composerText, setComposerText] = useState<string>("");
- const [replyChannel, setReplyChannel] = useState<string>("whatsapp");
- const [isSending, setIsSending] = useState<boolean>(false);
+ const [composerInject, setComposerInject] = useState<{ text: string; nonce: number } | null>(null);
+ const injectComposerText = (text: string) =>
+   setComposerInject({ text, nonce: Date.now() });
  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   // Lead 360 Inline Editing State
@@ -270,7 +273,6 @@ export default function OmnichannelInboxPage() {
  if (res.ok) {
  const detail: ConversationItem = await res.json();
  setSelectedConv(detail);
- setReplyChannel(replyLabels[detail.channel] ? detail.channel : "note");
  if (detail.lead_360) {
  setLeadForm({
  company_name: detail.lead_360.company_name || "",
@@ -295,45 +297,14 @@ export default function OmnichannelInboxPage() {
  loadConversations(requested || undefined);
  }, [organization?.id, token]);
 
- const handleSendMessage = async (e: React.FormEvent) => {
- e.preventDefault();
- if (!composerText.trim() || !selectedConvId || !selectedConv || (replyChannel !== "note" && replyChannel !== selectedConv.channel)) return;
- setIsSending(true);
- setStatusNotice(null);
-
- try {
- const isNote = replyChannel === "note";
- const endpoint = isNote
- ? `${API_BASE}/api/inbox/${selectedConvId}/notes`
- : `${API_BASE}/api/inbox/${selectedConvId}/messages`;
-
- const payload = isNote
- ? { body: composerText.trim() }
- : { body: composerText.trim(), subject: selectedConv?.subject };
-
- const res = await fetchWithAuth(endpoint, {
- method: "POST",
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify(payload),
- });
-
- if (res.ok) {
- setComposerText("");
- const receipt = await res.json();
- setStatusNotice(isNote ? "Internal note saved." : receipt.status === "sent" ? "Message accepted by the channel." : "Message recorded.");
- await loadConversationDetail(selectedConvId);
- loadConversations(selectedConvId);
- } else {
- const err = await res.json().catch(() => ({}));
- setStatusNotice(typeof err.detail === "string" ? err.detail : "Could not send this message.");
+ // Real-time: refresh inbox + open thread on inbound comms/call events.
+ useLiveEvents((ev) => {
+ if (["message.received", "call.completed", "call.missed",
+ "conversation.assigned", "conversation.updated",
+ "note.created", "customer.updated"].includes(ev.event)) {
+ void loadConversations(selectedConvId || undefined);
  }
- } catch {
- setStatusNotice("Could not confirm the request. Check the conversation before retrying.");
- } finally {
- setIsSending(false);
- setTimeout(() => setStatusNotice(null), 4000);
- }
- };
+ }, { enabled: !!token });
 
  const handleUpdateLeadStatus = async (newStage: string) => {
  if (!selectedConv?.lead_id) return;
@@ -372,11 +343,6 @@ export default function OmnichannelInboxPage() {
  } finally {
  setIsSavingLead(false);
  }
- };
-
- const insertFollowupDraft = () => {
-   if (!selectedConv) return;
-   setComposerText("Hello, I?m following up on our conversation. Is there any additional information I can share, or would you like to discuss next steps?");
  };
 
  const filteredConversations = conversations.filter((c) => {
@@ -998,9 +964,7 @@ export default function OmnichannelInboxPage() {
                           <div style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
                           {m.is_bot_draft && selectedConv.channel === "whatsapp" && (
                             <button type="button" className="secondary" onClick={() => {
-                              setComposerText(m.body);
-                              setReplyChannel("whatsapp");
-                              document.getElementById("inbox-reply")?.focus();
+                              injectComposerText(m.body);
                             }}>Use draft in reply</button>
                           )}
                         </div>
@@ -1072,93 +1036,27 @@ export default function OmnichannelInboxPage() {
  )}
               </div>
 
- {/* Omnichannel Composer */}
-              <form onSubmit={handleSendMessage} style={{ padding: "16px 20px", borderTop: "1px solid var(--ip-surface-2)", background: "var(--ip-surface)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
- {/* Channel Switcher Dropdown */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ip-muted)" }}>REPLY VIA:</span>
-                    <select
- value={replyChannel}
- onChange={(e) => setReplyChannel(e.target.value)}
- style={{
- padding: "5px 10px",
- borderRadius: 6,
- border: "1px solid var(--ip-line-strong)",
- fontSize: 12,
- fontWeight: 700,
- background: "var(--ip-surface)",
+ {/* Unified multi-channel composer */}
+              <UnifiedComposer
+ conversation={{
+ id: selectedConv.id,
+ channel: selectedConv.channel,
+ subject: selectedConv.subject,
+ lead_id: selectedConv.lead_id,
+ lead_name: selectedConv.lead_name,
+ lead_email: selectedConv.lead_email,
+ lead_phone: selectedConv.lead_phone,
+ messages: selectedConv.messages,
  }}
- >
-                      {replyLabels[selectedConv.channel] && <option value={selectedConv.channel}>{replyLabels[selectedConv.channel]}</option>}
-                      <option value="note"> Internal Note (Team Only)</option>
-                    </select>
-                  </div>
-
-                  <button
- type="button"
- onClick={insertFollowupDraft}
- style={{
- padding: "5px 12px",
- borderRadius: 6,
- background: "var(--ip-primary-soft)",
- color: "var(--ip-primary)",
- border: "1px solid var(--ip-line-strong)",
- fontSize: 11.5,
- fontWeight: 700,
- cursor: "pointer",
- display: "flex",
- alignItems: "center",
- gap: 4,
+ channelCaps={channelCaps}
+ injectText={composerInject}
+ onSent={() => {
+ if (selectedConvId) {
+ loadConversationDetail(selectedConvId);
+ loadConversations(selectedConvId);
+ }
  }}
- >
-                    Use follow-up draft
-                  </button>
-                </div>
-
-                <textarea
- id="inbox-reply"
- aria-label="Reply or internal note"
- rows={3}
- value={composerText}
- onChange={(e) => setComposerText(e.target.value)}
- placeholder={`Type response to dispatch via ${replyChannel.toUpperCase()}...`}
- style={{
- width: "100%",
- padding: "10px 14px",
- borderRadius: 8,
- border: "1px solid var(--ip-line-strong)",
- fontSize: 13,
- resize: "none",
- fontFamily: "inherit",
- }}
- required
-                />
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-                  <div style={{ display: "flex", gap: 6 }}>
-
-                  </div>
-
-                  <button
- type="submit"
- disabled={isSending}
- style={{
- padding: "8px 20px",
- background: replyChannel === "whatsapp" ? "var(--ip-success)" : replyChannel === "instagram" ? "#db2777" : replyChannel === "linkedin" ? "var(--ip-info)" : "var(--ip-ink)",
- color: "var(--ip-on-primary)",
- borderRadius: 6,
- border: "none",
- fontSize: 13,
- fontWeight: 700,
- cursor: isSending ? "not-allowed" : "pointer",
- boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
- }}
- >
- {isSending ? "Sending..." : `Send ${replyChannel.toUpperCase()}`}
-                  </button>
-                </div>
-              </form>
+ />
             </>
  ) : (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--ip-muted)" }}>
@@ -1183,6 +1081,9 @@ export default function OmnichannelInboxPage() {
  maxHeight: "780px",
  overflowY: "auto",
  }}>
+          {selectedConv.lead_id && (
+            <CustomerIntelligencePanel leadId={selectedConv.lead_id} />
+          )}
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 }}>
               <span style={{ fontSize: 11, fontWeight: 800, color: "var(--ip-primary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
@@ -1432,8 +1333,7 @@ export default function OmnichannelInboxPage() {
  type="button"
  title="Direct WhatsApp"
  onClick={() => {
- setReplyChannel("whatsapp");
- if (c.phone) setComposerText(`Hi ${c.name?.split(" ")[0]}, `);
+ if (c.phone) injectComposerText(`Hi ${c.name?.split(" ")[0]}, `);
  }}
  style={{ background: "var(--ip-success-soft)", border: "1px solid var(--ip-success-soft)", color: "var(--ip-success)", borderRadius: 4, padding: "2px 6px", fontSize: 11, cursor: "pointer" }}
  >

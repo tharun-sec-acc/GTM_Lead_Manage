@@ -1,0 +1,111 @@
+# Optional telephony profile — self-hosted Asterisk + Coturn.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.telephony.yml --profile telephony up -d
+# The API/worker do NOT require this profile; CPaaS providers (Twilio,
+# Vonage, Telnyx) work without it.
+#
+# Network requirements:
+#   - WSS signalling : 8089/tcp (TLS — put behind a TLS terminator or use wss)
+#   - SIP signalling : 5060/udp+tcp, 5061/tcp (TLS trunks only)
+#   - RTP media       : 10000-10100/udp (adjust rtp.conf to match)
+#   - ARI/HTTP        : 8088/tcp — INTERNAL ONLY, never publish publicly
+#   - AMI             : 5038/tcp — disabled; do not expose
+services:
+  asterisk:
+    image: andrius/asterisk:20
+    container_name: insightpilots-asterisk
+    profiles: ["telephony"]
+    restart: unless-stopped
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5061:5061/tcp"
+      - "8089:8089/tcp"   # WSS for SIP.js browser clients
+      - "10000-10100:10000-10100/udp"
+      # NOTE: ARI 8088 intentionally NOT published — reach it via the
+      # internal docker network only (api service uses http://asterisk:8088).
+    entrypoint: ["/etc/asterisk/entrypoint.sh"]
+    volumes:
+      - ./telephony/asterisk:/etc/asterisk
+      - asterisk_dynamic:/etc/asterisk/dynamic
+      - asterisk_recordings:/var/spool/asterisk/monitor
+      - asterisk_spool:/var/spool/asterisk
+    environment:
+      - ASTERISK_UID=asterisk
+      - ASTERISK_ARI_PASSWORD=${ASTERISK_ARI_PASSWORD:-insightpilots-dev}
+      - ASTERISK_AMI_PASSWORD=${ASTERISK_AMI_PASSWORD:-insightpilots-ami-dev}
+      - EXTERNAL_MEDIA_IP=${EXTERNAL_MEDIA_IP:-127.0.0.1}
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'core show uptime' >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  coturn:
+    image: coturn/coturn:4.6
+    container_name: insightpilots-coturn
+    profiles: ["telephony"]
+    restart: unless-stopped
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "5349:5349"
+      - "49160-49200:49160-49200/udp"
+    command: >
+      --listening-port=3478
+      --tls-listening-port=5349
+      --fingerprint
+      --lt-cred-mech
+      --use-auth-secret
+      --static-auth-secret=${TURN_SHARED_SECRET:-dev-only-turn-secret}
+      --realm=insightpilots.local
+      --external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}
+      --min-port=49160
+      --max-port=49200
+    networks:
+      - default
+
+
+  # ---- runtime sync: shared volumes + engine credentials for api/worker ----
+  api:
+    volumes:
+      - asterisk_dynamic:/asterisk-dynamic
+      - asterisk_recordings:/asterisk-monitor:ro
+      - call_recordings:/recordings
+    environment:
+      - ASTERISK_DYNAMIC_DIR=/asterisk-dynamic
+      - ASTERISK_MONITOR_DIR=/asterisk-monitor
+      - RECORDINGS_DIR=/recordings
+      - ASTERISK_ARI_URL=http://asterisk:8088
+      - ASTERISK_ARI_USERNAME=insightpilots
+      - ASTERISK_ARI_PASSWORD=${ASTERISK_ARI_PASSWORD:-insightpilots-dev}
+      - ASTERISK_AMI_HOST=asterisk
+      - ASTERISK_AMI_PORT=5038
+      - ASTERISK_AMI_USERNAME=insightpilots
+      - ASTERISK_AMI_PASSWORD=${ASTERISK_AMI_PASSWORD:-insightpilots-ami-dev}
+      - ASTERISK_WS_URL=${ASTERISK_WS_URL:-wss://localhost:8089/ws}
+
+  worker:
+    volumes:
+      - asterisk_dynamic:/asterisk-dynamic
+      - asterisk_recordings:/asterisk-monitor:ro
+      - call_recordings:/recordings
+    environment:
+      - ASTERISK_DYNAMIC_DIR=/asterisk-dynamic
+      - ASTERISK_MONITOR_DIR=/asterisk-monitor
+      - RECORDINGS_DIR=/recordings
+      - ASTERISK_ARI_URL=http://asterisk:8088
+      - ASTERISK_ARI_USERNAME=insightpilots
+      - ASTERISK_ARI_PASSWORD=${ASTERISK_ARI_PASSWORD:-insightpilots-dev}
+      - ASTERISK_AMI_HOST=asterisk
+      - ASTERISK_AMI_PORT=5038
+      - ASTERISK_AMI_USERNAME=insightpilots
+      - ASTERISK_AMI_PASSWORD=${ASTERISK_AMI_PASSWORD:-insightpilots-ami-dev}
+
+volumes:
+  asterisk_recordings:
+  asterisk_spool:
+  asterisk_dynamic:
+  call_recordings:

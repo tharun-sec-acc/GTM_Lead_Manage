@@ -360,3 +360,7 @@ def _obs_failure(sender=None, task_id=None, **_kw):
 @task_retry.connect
 def _obs_retry(sender=None, task_id=None, **_kw):
     _obs_finish(sender, task_id, "retry")
+
+
+# Register telephony pipeline tasks with the worker.
+import app.telephony.recording_pipeline  # noqa: E402,F401

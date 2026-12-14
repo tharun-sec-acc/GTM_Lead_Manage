@@ -148,6 +148,45 @@ webhook_events = _meter.create_counter(
 )
 
 # ---------------------------------------------------------------------------
+# Telephony
+# ---------------------------------------------------------------------------
+telephony_calls_started = _meter.create_counter(
+    "insightpilots.telephony.calls.started",
+    description="Outbound call attempts by provider and initial status.",
+    unit="{call}",
+)
+telephony_calls_answered = _meter.create_counter(
+    "insightpilots.telephony.calls.answered",
+    description="Calls that reached answered/in-progress state.",
+    unit="{call}",
+)
+telephony_calls_completed = _meter.create_counter(
+    "insightpilots.telephony.calls.completed",
+    description="Calls reaching a terminal state, by provider and outcome.",
+    unit="{call}",
+)
+telephony_calls_failed = _meter.create_counter(
+    "insightpilots.telephony.calls.failed",
+    description="Call setup or carrier failures by provider.",
+    unit="{call}",
+)
+telephony_call_duration = _meter.create_histogram(
+    "insightpilots.telephony.call.duration",
+    description="Answered call duration in minutes.",
+    unit="min",
+)
+telephony_provider_errors = _meter.create_counter(
+    "insightpilots.telephony.provider.errors",
+    description="Carrier adapter errors by provider and category.",
+    unit="{error}",
+)
+telephony_webhook_events = _meter.create_counter(
+    "insightpilots.telephony.webhook.events",
+    description="Carrier webhook events by provider and outcome.",
+    unit="{event}",
+)
+
+# ---------------------------------------------------------------------------
 # Helpers — keep call sites one-liners
 # ---------------------------------------------------------------------------
 

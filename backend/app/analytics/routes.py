@@ -24,6 +24,22 @@ def get_analytics_overview(
     return service.get_analytics_overview(db, tenant.organization_id)
 
 
+@router.get("/communications")
+def get_communication_analytics(
+    days: int = 30,
+    channel: str | None = None,
+    agent_id: str | None = None,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Omnichannel + voice analytics. Simulated calls are excluded from
+    PSTN metrics and reported separately."""
+    from app.analytics import comms
+    return comms.communication_analytics(
+        db, tenant.organization_id, days=min(max(days, 1), 365),
+        channel=channel, agent_id=agent_id)
+
+
 @router.get("/attribution", response_model=AttributionModelResponse)
 def get_revenue_attribution(
     model: str = "first_touch",

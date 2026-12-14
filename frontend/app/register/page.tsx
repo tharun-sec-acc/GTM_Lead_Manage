@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
 import UiIcon from "../../components/ui-icon";
+import GoogleSignInButton from "../../components/google-signin-button";
 
 const API_BASE = getApiBase();
 
@@ -365,6 +366,8 @@ export default function RegisterPage() {
  {isLoading ? "Setting up workspace..." : "Create Organization & Account"}
           </button>
         </form>
+
+        <GoogleSignInButton redirect="/overview" />
 
         <div style={{ marginTop: 24, textAlign: "center", borderTop: "1px solid var(--ip-surface-2)", paddingTop: 18 }}>
           <p style={{ fontSize: 13, color: "var(--ip-muted)", margin: 0 }}>

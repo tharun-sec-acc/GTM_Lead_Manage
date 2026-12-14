@@ -4,11 +4,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Channel = Literal["email", "whatsapp", "sms", "instagram", "linkedin", "web_chat"]
+Channel = Literal["email", "whatsapp", "sms", "instagram", "linkedin", "messenger", "web_chat"]
 
 
 class AccountCreate(BaseModel):
-    channel: Literal["whatsapp", "sms", "instagram", "linkedin"]
+    channel: Literal["whatsapp", "sms", "instagram", "linkedin", "messenger"]
     provider: str = Field(min_length=1, max_length=40)
     sender_id: str | None = Field(default=None, max_length=120)
     display_name: str | None = Field(default=None, max_length=200)
@@ -30,6 +30,14 @@ class ReplyRequest(BaseModel):
     body: str = Field(min_length=1, max_length=8000)
     subject: str | None = Field(default=None, max_length=300)
     template_name: str | None = Field(default=None, max_length=120)
+    template_language: str | None = Field(default=None, max_length=20)
+    # Meta template components, e.g. [{"type":"body","parameters":[{"type":"text","text":"Ada"}]}]
+    template_components: list[dict[str, Any]] | None = None
+    # Email-only fields; ignored by other channels.
+    cc: list[str] | None = Field(default=None, max_length=20)
+    bcc: list[str] | None = Field(default=None, max_length=20)
+    # IDs of previously uploaded standalone EmailAttachment rows.
+    attachment_ids: list[str] | None = Field(default=None, max_length=10)
 
 
 class NoteRequest(BaseModel):

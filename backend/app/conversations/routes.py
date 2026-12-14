@@ -8,11 +8,12 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
-from app.auth.models import AuditLog, Organization, OrganizationMember
+from app.auth.models import AuditLog, OAuthConnection, Organization, OrganizationMember
 from app.config import settings
 from app.conversations import service
 from app.conversations.models import Conversation, ConversationAccount, ConversationMessage
@@ -112,6 +113,15 @@ def list_channel_capabilities(
         select(ConversationAccount).where(ConversationAccount.organization_id == ctx.org_id)
     ).all()
     connected_channels = {a.channel for a in accounts if a.status == "connected"}
+    # LinkedIn connects via OAuth (not a ConversationAccount), so check both.
+    linkedin_oauth = session.scalar(
+        select(OAuthConnection).where(
+            OAuthConnection.organization_id == ctx.org_id,
+            OAuthConnection.provider == "linkedin",
+            OAuthConnection.status == "connected",
+        ).limit(1)
+    )
+    linkedin_connected = "linkedin" in connected_channels or linkedin_oauth is not None
     return {
         "channels": [
             {
@@ -132,14 +142,28 @@ def list_channel_capabilities(
             {
                 "channel": "instagram",
                 "connected": "instagram" in connected_channels,
-                "capabilities": ["direct_reply_when_authorized"] if "instagram" in connected_channels else [],
-                "note": "Requires authorized Meta Instagram Business connection; unsupported actions disabled.",
+                "capabilities": ["direct_reply", "media_when_authorized"] if "instagram" in connected_channels else [],
+                "note": "Provisions automatically via Meta OAuth (Settings → Integrations → Meta).",
+            },
+            {
+                "channel": "messenger",
+                "connected": "messenger" in connected_channels,
+                "capabilities": ["direct_reply", "quick_replies_when_authorized"] if "messenger" in connected_channels else [],
+                "note": "Provisions automatically via Meta OAuth — one account per Facebook Page.",
             },
             {
                 "channel": "linkedin",
-                "connected": "linkedin" in connected_channels,
-                "capabilities": ["inmail_when_authorized"] if "linkedin" in connected_channels else [],
-                "note": "Requires authorized LinkedIn organization integration; unsupported actions disabled.",
+                "connected": linkedin_connected,
+                "capabilities": (
+                    ["share_posts", "organization_posts", "member_profile_lookup", "internal_notes"]
+                    if linkedin_connected else []
+                ),
+                "note": (
+                    "LinkedIn OAuth connected. Member/org posting via /api/linkedin/posts; "
+                    "1:1 messaging requires LinkedIn's restricted Sales Navigator partner API."
+                    if linkedin_connected else
+                    "Requires LinkedIn OAuth connection (Settings → Integrations → LinkedIn)."
+                ),
             },
         ]
     }
@@ -235,6 +259,33 @@ def create_conversation(
     return service.conversation_detail(session, conversation)
 
 
+class ForChannelRequest(BaseModel):
+    channel: str = Field(min_length=1, max_length=20)
+    lead_id: str
+
+
+@router.post("/for-channel")
+def conversation_for_channel(
+    data: ForChannelRequest,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    """Find-or-create the active conversation for a lead on a channel —
+    used by the unified composer when switching channels."""
+    lead = session.get(Lead, data.lead_id)
+    if not lead or lead.organization_id != ctx.org_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
+    try:
+        conv = service.conversation_for_channel(
+            session, ctx.organization, channel=data.channel,
+            lead_id=data.lead_id,
+            user_id=ctx.user.id if ctx.user else None)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    session.commit()
+    return service.conversation_detail(session, conv)
+
+
 @router.get("/{conversation_id}")
 def get_conversation(
     conversation_id: str,
@@ -305,6 +356,11 @@ def reply(
             user_id=ctx.user.id if ctx.user else None,
             subject=data.subject,
             template_name=data.template_name,
+            template_language=data.template_language,
+            template_components=data.template_components,
+            cc=data.cc,
+            bcc=data.bcc,
+            attachment_ids=data.attachment_ids,
         )
     except SendingDisabled as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
@@ -323,6 +379,50 @@ def reply(
     )
     session.commit()
     return service.serialize_message(message)
+
+
+@router.post("/{conversation_id}/draft")
+def ai_draft_reply(
+    conversation_id: str,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    """AI-assisted reply draft grounded in the recent thread. The agent
+    always reviews/edits before sending — nothing is dispatched."""
+    conversation = _conversation_or_404(session, ctx, conversation_id)
+    messages = session.scalars(
+        select(ConversationMessage)
+        .where(ConversationMessage.conversation_id == conversation.id)
+        .order_by(ConversationMessage.created_at.desc())
+        .limit(12)
+    ).all()
+    thread = [
+        {"direction": m.direction, "channel": m.channel,
+         "body": (m.body or "")[:1000]}
+        for m in reversed(messages)
+    ]
+    try:
+        from app.ai.service import converse_json
+        result = converse_json(
+            "You are drafting a reply for a sales/support agent. "
+            "Write a concise, professional reply in the same language as "
+            "the customer. Do not invent facts, prices or commitments. "
+            "Respond with JSON: {\"body\": \"<reply text>\"}.",
+            {"channel": conversation.channel,
+             "subject": conversation.subject,
+             "thread": thread},
+            org_id=ctx.organization_id)
+        body = ""
+        if isinstance(result, dict):
+            body = str(result.get("body") or result.get("draft") or "")
+        elif isinstance(result, str):
+            body = result
+    except Exception as exc:
+        logger.warning("AI draft failed for conversation %s: %s",
+                       conversation.id, exc)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            "AI drafting is unavailable right now.") from exc
+    return {"body": body[:8000]}
 
 
 @router.post("/{conversation_id}/notes", status_code=201)
@@ -569,17 +669,15 @@ async def whatsapp_webhook(request: Request, session: Session = Depends(get_db))
                 continue
 
             for message in value.get("messages", []):
-                if message.get("type") not in (None, "text"):
-                    continue
-                text = (message.get("text") or {}).get("body")
-                if not text:
+                inbound = _extract_whatsapp_inbound(message)
+                if inbound is None:
                     continue
                 service.ingest_inbound(
                     session,
                     organization,
                     channel="whatsapp",
                     sender_address=str(message.get("from")),
-                    body=text,
+                    body=inbound["body"],
                     external_id=str(message.get("id") or "") or None,
                     external_thread_id=str(message.get("from")),
                     provider_payload=message,
@@ -596,10 +694,108 @@ async def whatsapp_webhook(request: Request, session: Session = Depends(get_db))
                         ConversationMessage.external_id == str(external_id),
                     )
                 )
-                if record:
-                    record.status = str(delivery.get("status") or record.status)[:20]
-                    session.commit()
+                if not record:
+                    continue
+                status_value = str(delivery.get("status") or "")
+                if status_value:
+                    record.status = status_value[:20]
+                # Meta reports failures inside statuses[].errors[] — surface
+                # them on the message instead of silently keeping "sent".
+                errors = delivery.get("errors") or []
+                if errors:
+                    first = errors[0] if isinstance(errors[0], dict) else {}
+                    code = first.get("code")
+                    title = first.get("title") or first.get("message") or "delivery failed"
+                    record.status = "failed"
+                    record.error = f"Meta {code}: {title}"[:1000] if code else str(title)[:1000]
+                session.commit()
     return {"status": "ok", "stored": stored}
+
+
+def _extract_whatsapp_inbound(message: dict) -> dict | None:
+    """Normalize every Cloud API inbound message type to stored text.
+
+    Media/location/contacts keep their structured payload in
+    ``provider_payload`` (stored verbatim); ``body`` gets a readable
+    placeholder or caption so the inbox stays usable without media rendering.
+    """
+    msg_type = message.get("type") or "text"
+    block = message.get(msg_type) or {}
+    if msg_type == "contacts" and isinstance(block, list):
+        # Cloud API puts the contact array directly on message.contacts.
+        contacts = block
+        names = []
+        for c in contacts[:5]:
+            name = ((c.get("name") or {}).get("formatted_name")
+                    or (c.get("name") or {}).get("first_name") or "")
+            if name:
+                names.append(name)
+        body = "Shared contact" + (": " + ", ".join(names) if names else "")
+        return {"body": body}
+
+    if msg_type == "text":
+        body = (block.get("body") or "").strip()
+        return {"body": body} if body else None
+
+    if msg_type == "interactive":
+        interactive = block or {}
+        itype = interactive.get("type")
+        if itype == "button_reply":
+            reply = interactive.get("button_reply") or {}
+            body = (reply.get("title") or "").strip()
+        elif itype == "list_reply":
+            reply = interactive.get("list_reply") or {}
+            body = (reply.get("title") or reply.get("description") or "").strip()
+        elif itype == "nfm_reply":
+            body = "Submitted a form response."
+        else:
+            body = ""
+        return {"body": body or "[interactive message]"}
+
+    if msg_type == "button":
+        body = ((block.get("text") or "")).strip()
+        return {"body": body or "[button reply]"}
+
+    if msg_type in ("image", "document", "video", "audio", "sticker"):
+        caption = (block.get("caption") or "").strip()
+        label = {"image": "Photo", "document": "Document", "video": "Video",
+                 "audio": "Voice message", "sticker": "Sticker"}[msg_type]
+        body = caption or f"[{label}]"
+        return {"body": body}
+
+    if msg_type == "location":
+        name = (block.get("name") or "").strip()
+        address = (block.get("address") or "").strip()
+        coords = f"({block.get('latitude')}, {block.get('longitude')})"
+        parts = [p for p in (name, address, coords) if p]
+        return {"body": "Shared location: " + " — ".join(parts)}
+
+    if msg_type == "contacts":
+        # Nested variant (some payloads wrap the array under "contacts").
+        contacts = block.get("contacts") or [] if isinstance(block, dict) else []
+        names = []
+        for c in contacts[:5]:
+            name = ((c.get("name") or {}).get("formatted_name")
+                    or (c.get("name") or {}).get("first_name") or "")
+            if name:
+                names.append(name)
+        body = "Shared contact" + (": " + ", ".join(names) if names else "")
+        return {"body": body}
+
+    if msg_type == "reaction":
+        emoji = (block.get("emoji") or "").strip()
+        return {"body": f"Reacted {emoji}" if emoji else "[reaction]"}
+
+    if msg_type == "order":
+        return {"body": "[order message]"}
+
+    if msg_type == "system":
+        body = ((block.get("body") or "")).strip()
+        return {"body": body or "[system message]"}
+
+    # Unknown/future types: keep a placeholder so the conversation timeline
+    # shows something arrived; raw payload remains in provider_payload.
+    return {"body": f"[{msg_type} message]"}
 
 
 @webhook_router.post("/sms")
