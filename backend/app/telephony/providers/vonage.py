@@ -18,6 +18,12 @@ from app.telephony.providers.base import (
     ProviderError,
     UnsupportedCapability,
 )
+from app.resilience import (
+    CircuitBreakerConfig,
+    RetryConfig,
+    get_circuit_breaker,
+    retry_with_backoff,
+)
 
 VONAGE_CALLS_URL = "https://api.nexmo.com/v1/calls"
 
@@ -28,6 +34,18 @@ class VonageVoiceAdapter:
 
     def __init__(self, credentials: dict[str, Any]):
         self.creds = credentials or {}
+        # Phase 3: Provider resilience
+        self._circuit_breaker = get_circuit_breaker(
+            "vonage",
+            CircuitBreakerConfig(failure_threshold=5, recovery_timeout=60.0)
+        )
+        self._retry_config = RetryConfig(
+            max_attempts=3,
+            initial_delay=1.0,
+            max_delay=30.0,
+            exponential_base=2.0,
+            jitter=True,
+        )
 
     def _client(self):
         from app.vonage.client import VonageClient
@@ -91,29 +109,44 @@ class VonageVoiceAdapter:
             "answer_url": [answer_url],
             "event_url": [event_url] if event_url else [],
         }
+
+        def _make_call():
+            try:
+                resp = httpx.post(
+                    VONAGE_CALLS_URL, json=body,
+                    headers={"Authorization": f"Bearer {self._token()}",
+                             "Content-Type": "application/json"},
+                    timeout=20.0)
+            except httpx.HTTPError as exc:
+                raise ProviderError(f"Vonage call failed: {exc}",
+                                    category="network_error") from exc
+            try:
+                data = resp.json()
+            except ValueError:
+                data = {}
+            if resp.status_code >= 400:
+                raise ProviderError(
+                    f"Vonage error {resp.status_code}: {data.get('title') or resp.text[:200]}",
+                    category="provider_rejected", status_code=resp.status_code)
+            uuid = data.get("uuid")
+            if not uuid:
+                raise ProviderError("Vonage returned no call uuid.",
+                                    category="provider_rejected")
+            return CallLeg(provider_call_id=uuid, status="started",
+                           raw={"conversation_uuid": data.get("conversation_uuid")})
+
+        # Phase 3: Provider resilience with circuit breaker and retry
         try:
-            resp = httpx.post(
-                VONAGE_CALLS_URL, json=body,
-                headers={"Authorization": f"Bearer {self._token()}",
-                         "Content-Type": "application/json"},
-                timeout=20.0)
-        except httpx.HTTPError as exc:
-            raise ProviderError(f"Vonage call failed: {exc}",
-                                category="network_error") from exc
-        try:
-            data = resp.json()
-        except ValueError:
-            data = {}
-        if resp.status_code >= 400:
-            raise ProviderError(
-                f"Vonage error {resp.status_code}: {data.get('title') or resp.text[:200]}",
-                category="provider_rejected", status_code=resp.status_code)
-        uuid = data.get("uuid")
-        if not uuid:
-            raise ProviderError("Vonage returned no call uuid.",
-                                category="provider_rejected")
-        return CallLeg(provider_call_id=uuid, status="started",
-                       raw={"conversation_uuid": data.get("conversation_uuid")})
+            return self._circuit_breaker.call(
+                lambda: retry_with_backoff(_make_call, self._retry_config)
+            )
+        except Exception as exc:
+            if "Circuit breaker" in str(exc):
+                raise ProviderError(
+                    f"Vonage service temporarily unavailable: {exc}",
+                    category="service_unavailable"
+                ) from exc
+            raise
 
     def hangup_call(self, provider_call_id: str) -> dict[str, Any]:
         resp = httpx.put(

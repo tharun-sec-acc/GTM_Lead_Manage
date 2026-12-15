@@ -30,6 +30,12 @@ from app.telephony.providers.base import (
     ProviderError,
     UnsupportedCapability,
 )
+from app.resilience import (
+    CircuitBreakerConfig,
+    RetryConfig,
+    get_circuit_breaker,
+    retry_with_backoff,
+)
 
 TWILIO_API = "https://api.twilio.com/2010-04-01"
 TWILIO_V2010_HOST = "api.twilio.com"
@@ -44,6 +50,18 @@ class TwilioVoiceAdapter:
         self.session = session
         self.org_id = organization_id
         self.creds = credentials or {}
+        # Phase 3: Provider resilience
+        self._circuit_breaker = get_circuit_breaker(
+            f"twilio_{organization_id}",
+            CircuitBreakerConfig(failure_threshold=5, recovery_timeout=60.0)
+        )
+        self._retry_config = RetryConfig(
+            max_attempts=3,
+            initial_delay=1.0,
+            max_delay=30.0,
+            exponential_base=2.0,
+            jitter=True,
+        )
 
     # ------------------------------------------------------------- auth ----
     def _oauth_token(self) -> str | None:
@@ -92,22 +110,38 @@ class TwilioVoiceAdapter:
             headers["Authorization"] = "Basic " + base64.b64encode(
                 f"{sid}:{auth_token}".encode()).decode()
         url = f"{TWILIO_API}/Accounts/{sid}{path}"
+
+        def _make_request():
+            try:
+                resp = httpx.request(method, url, headers=headers, timeout=20.0, **kwargs)
+            except httpx.HTTPError as exc:
+                raise ProviderError(f"Twilio request failed: {exc}",
+                                    category="network_error") from exc
+            try:
+                data = resp.json()
+            except ValueError:
+                data = {"raw": resp.text[:500]}
+            if resp.status_code >= 400:
+                msg = data.get("message") or f"HTTP {resp.status_code}"
+                raise ProviderError(f"Twilio error: {msg}",
+                                    category="provider_rejected",
+                                    provider_code=str(data.get("code", "")) or None,
+                                    status_code=resp.status_code)
+            return data
+
+        # Phase 3: Provider resilience with circuit breaker and retry
         try:
-            resp = httpx.request(method, url, headers=headers, timeout=20.0, **kwargs)
-        except httpx.HTTPError as exc:
-            raise ProviderError(f"Twilio request failed: {exc}",
-                                category="network_error") from exc
-        try:
-            data = resp.json()
-        except ValueError:
-            data = {"raw": resp.text[:500]}
-        if resp.status_code >= 400:
-            msg = data.get("message") or f"HTTP {resp.status_code}"
-            raise ProviderError(f"Twilio error: {msg}",
-                                category="provider_rejected",
-                                provider_code=str(data.get("code", "")) or None,
-                                status_code=resp.status_code)
-        return data
+            return self._circuit_breaker.call(
+                lambda: retry_with_backoff(_make_request, self._retry_config)
+            )
+        except Exception as exc:
+            # Circuit breaker open or retry exhausted
+            if "Circuit breaker" in str(exc):
+                raise ProviderError(
+                    f"Twilio service temporarily unavailable: {exc}",
+                    category="service_unavailable"
+                ) from exc
+            raise
 
     # --------------------------------------------------------- lifecycle ---
     def verify_credentials(self) -> dict[str, Any]:

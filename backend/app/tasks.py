@@ -51,6 +51,17 @@ celery_app.conf.update(
     },
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    # Phase 3: Resource management and workload isolation
+    worker_max_tasks_per_child=1000,  # Restart worker after 1000 tasks to prevent memory leaks
+    worker_max_memory_per_child=512000,  # 512MB memory limit per worker child (in KB)
+    task_time_limit=3600,  # 1 hour hard limit for any task
+    task_soft_time_limit=3300,  # 55 minutes soft limit (allows graceful shutdown)
+    # Queue-specific concurrency limits
+    worker_concurrency=4,  # Default concurrency per worker
+    # Task retry configuration
+    task_default_retry_delay=60,  # 1 minute default retry delay
+    task_max_retries=3,  # Max 3 retries by default
+    # Beat schedule with resource-aware intervals
     beat_schedule={
         "measure-backlog": {"task": "app.tasks.measure_backlog", "schedule": 60.0},
         "resume-workflow-delays": {"task": "app.tasks.resume_delays", "schedule": 30.0},
