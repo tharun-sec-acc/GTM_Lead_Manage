@@ -53,11 +53,9 @@ export default function DealRoomsPage() {
 
  const loadData = async () => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/deal-rooms`, { headers, cache: "no-store" });
+ const res = await fetch(`${API}/api/deal-rooms`, { credentials: "include", headers, cache: "no-store" });
  if (res.ok) {
  const data = await res.json();
  setRooms(data);
@@ -78,14 +76,12 @@ export default function DealRoomsPage() {
 
  const toggleMilestone = async (milestoneId: string, currentCompleted: boolean) => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = {
         "Content-Type": "application/json",
  Accept: "application/json",
  };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- await fetch(`${API}/api/deal-rooms/milestones/${milestoneId}`, {
+ await fetch(`${API}/api/deal-rooms/milestones/${milestoneId}`, { credentials: "include",
  method: "PATCH",
  headers,
  body: JSON.stringify({ is_completed: !currentCompleted }),
@@ -109,14 +105,12 @@ export default function DealRoomsPage() {
  const generateRazorpayDealLink = async (room: DealRoom) => {
  setRzpLoading(true);
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const h: Record<string, string> = {
         "Content-Type": "application/json",
  Accept: "application/json",
  };
- if (token) h["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/commerce/razorpay/payment-link`, {
+ const res = await fetch(`${API}/commerce/razorpay/payment-link`, { credentials: "include",
  method: "POST",
  headers: h,
  body: JSON.stringify({

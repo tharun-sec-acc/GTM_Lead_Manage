@@ -124,7 +124,7 @@ interface ConversationItem {
 }
 
 export default function OmnichannelInboxPage() {
- const { fetchWithAuth, organization, token } = useAuth();
+ const { fetchWithAuth, organization, user } = useAuth();
  const [conversations, setConversations] = useState<ConversationItem[]>([]);
  const [activeChannel, setActiveChannel] = useState<string>("all");
  const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -295,7 +295,7 @@ export default function OmnichannelInboxPage() {
  useEffect(() => {
  const requested = new URLSearchParams(window.location.search).get("conversation");
  loadConversations(requested || undefined);
- }, [organization?.id, token]);
+ }, [organization?.id, user?.id]);
 
  // Real-time: refresh inbox + open thread on inbound comms/call events.
  useLiveEvents((ev) => {
@@ -304,7 +304,7 @@ export default function OmnichannelInboxPage() {
  "note.created", "customer.updated"].includes(ev.event)) {
  void loadConversations(selectedConvId || undefined);
  }
- }, { enabled: !!token });
+ }, { enabled: !!user });
 
  const handleUpdateLeadStatus = async (newStage: string) => {
  if (!selectedConv?.lead_id) return;

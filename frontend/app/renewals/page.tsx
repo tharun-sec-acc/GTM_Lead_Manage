@@ -47,11 +47,9 @@ export default function RenewalsPage() {
 
  const loadData = async () => {
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/renewals`, { headers, cache: "no-store" });
+ const res = await fetch(`${API}/api/renewals`, { credentials: "include", headers, cache: "no-store" });
  if (res.ok) {
  setContracts(await res.json());
  }
@@ -69,11 +67,9 @@ export default function RenewalsPage() {
  const handleGenerateQBR = async (contractId: string) => {
  setGeneratingQBR(true);
  try {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = { Accept: "application/json" };
- if (token) headers["Authorization"] = `Bearer ${token}`;
 
- const res = await fetch(`${API}/api/renewals/${contractId}/generate-qbr`, {
+ const res = await fetch(`${API}/api/renewals/${contractId}/generate-qbr`, { credentials: "include",
  method: "POST",
  headers,
  });
@@ -368,10 +364,8 @@ export default function RenewalsPage() {
           <button
             type="button"
             onClick={async () => {
-              const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
               const headers: Record<string, string> = { Accept: "application/json" };
-              if (token) headers["Authorization"] = `Bearer ${token}`;
-              const res = await fetch(`${API}/api/renewals/revenue-analytics`, { headers, cache: "no-store" });
+              const res = await fetch(`${API}/api/renewals/revenue-analytics`, { credentials: "include", headers, cache: "no-store" });
               if (res.ok) setRevAnalytics(await res.json());
             }}
             style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-paper)", fontWeight: 600, cursor: "pointer" }}

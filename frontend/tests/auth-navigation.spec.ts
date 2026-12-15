@@ -33,3 +33,17 @@ for (const { redirect, destination } of [
     await expect(page).toHaveURL(destination);
   });
 }
+
+
+test("Google callback uses the cookie session and discards stale browser credentials", async ({ page }) => {
+  await page.route("**/auth/me", route => {
+    expect(route.request().headers().authorization).toBeUndefined();
+    return route.fulfill({ json: { id: "cookie-user", full_name: "Cookie User", email: "user@example.test" } });
+  });
+  await page.addInitScript(() => {
+    if (location.pathname === "/auth/callback") localStorage.setItem("gtm_access_token", "stale");
+  });
+  await page.goto("/auth/callback?redirect=%2Fsettings%2Fprofile#access_token=ignored");
+  await expect(page).toHaveURL("/settings/profile");
+  expect(await page.evaluate(() => localStorage.getItem("gtm_access_token"))).toBeNull();
+});

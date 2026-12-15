@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# GTMProspecting — PostgreSQL Production Automated Backup & Verification Script
+# GTMProspecting â€” PostgreSQL Production Automated Backup & Verification Script
 # ==============================================================================
 set -euo pipefail
 
@@ -10,50 +10,45 @@ DB_CONTAINER="${DB_CONTAINER:-gtm_lead_manage-db-1}"
 DB_USER="${POSTGRES_USER:-prospecting}"
 DB_NAME="${POSTGRES_DB:-prospecting}"
 TIMESTAMP=$(date -u +"%Y%m%d_%H%M%SZ")
-BACKUP_FILE="${BACKUP_DIR}/gtmprospecting_${DB_NAME}_${TIMESTAMP}.dump"
-CHECKSUM_FILE="${BACKUP_FILE}.sha256"
+umask 077
+[[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ && "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || exit 2
+mkdir -p "$BACKUP_DIR"
 
-echo "=== GTMProspecting Backup Started: ${TIMESTAMP} ==="
-mkdir -p "${BACKUP_DIR}"
-chmod 700 "${BACKUP_DIR}"
-
-# 1. Check if DB container is active and healthy
-if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "ERROR: Target database container '${DB_CONTAINER}' is not running!" >&2
+prefix="gtmprospecting_${DB_NAME}_"
+file="${prefix}${TIMESTAMP}.dump"
+key="${BACKUP_PASSPHRASE_FILE:-}"
+if [[ -n "$key" ]]; then
+    [[ -s "$key" ]] || { echo "Missing backup passphrase file" >&2; exit 1; }
+    file+=".gpg"
+elif [[ "${ENVIRONMENT:-}" == production || "${BACKUP_REQUIRE_ENCRYPTION:-}" == 1 ]]; then
+    echo "BACKUP_PASSPHRASE_FILE is required" >&2
     exit 1
 fi
-
-echo "-> Dumping database '${DB_NAME}' from container '${DB_CONTAINER}'..."
-# Dump using PostgreSQL custom format (-F c) which includes compression and supports pg_restore verification
-docker exec "${DB_CONTAINER}" pg_dump -U "${DB_USER}" -d "${DB_NAME}" -F c -b -v > "${BACKUP_FILE}"
-
-# 2. Backup Integrity Verification
-echo "-> Verifying backup archive integrity..."
-if [ ! -s "${BACKUP_FILE}" ]; then
-    echo "ERROR: Backup file was created empty! Removing file." >&2
-    rm -f "${BACKUP_FILE}"
-    exit 1
+if [[ -n "$key" ]]; then key=$(realpath "$key"); fi
+cd "$BACKUP_DIR"
+tmp=$(mktemp .backup.XXXXXXXX)
+trap 'rm -f -- "$tmp" "$tmp.sha256"' EXIT
+dump() { docker exec "$DB_CONTAINER" pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc -b; }
+archive() {
+    if [[ -n "$key" ]]; then
+        gpg --batch --pinentry-mode loopback --passphrase-file "$key" --decrypt < "$tmp"
+    else
+        cat "$tmp"
+    fi
+}
+if [[ -n "$key" ]]; then
+    dump | gpg --batch --pinentry-mode loopback --passphrase-file "$key" --symmetric --cipher-algo AES256 > "$tmp"
+else
+    dump > "$tmp"
 fi
-
-# Verify using docker pg_restore list table of contents
-if ! docker run --rm -i postgres:17 pg_restore --list < "${BACKUP_FILE}" > /dev/null 2>&1; then
-    echo "ERROR: Backup verification failed! Archive is corrupted." >&2
-    rm -f "${BACKUP_FILE}"
-    exit 1
-fi
-echo "-> Archive integrity verified successfully."
-
-# 3. Generate SHA-256 Checksum
-echo "-> Computing SHA-256 checksum..."
-sha256sum "${BACKUP_FILE}" > "${CHECKSUM_FILE}"
-chmod 600 "${BACKUP_FILE}" "${CHECKSUM_FILE}"
-
-BACKUP_SIZE=$(du -h "${BACKUP_FILE}" | cut -f1)
-echo "-> Backup created: ${BACKUP_FILE} (Size: ${BACKUP_SIZE})"
-
-# 4. Enforce Retention Policy
-echo "-> Pruning backups older than ${RETENTION_DAYS} days..."
-find "${BACKUP_DIR}" -type f \( -name "*.dump" -o -name "*.sha256" \) -mtime "+${RETENTION_DAYS}" -print -delete || true
-
-echo "=== GTMProspecting Backup Completed Successfully ==="
-exit 0
+# Read the entire archive, including data blocks, before publishing.
+archive | docker exec -i "$DB_CONTAINER" pg_restore --file=- > /dev/null
+digest=$(sha256sum "$tmp")
+echo "${digest%% *}  $file" > "$tmp.sha256"
+[[ ! -e "$file" ]] || exit 1
+mv "$tmp" "$file"
+mv "$tmp.sha256" "$file.sha256"
+echo "Verified backup $file"
+find . -maxdepth 1 -type f \
+    \( -name "${prefix}*.dump" -o -name "${prefix}*.dump.gpg" -o -name "${prefix}*.dump.sha256" -o -name "${prefix}*.dump.gpg.sha256" \) \
+    -mtime "+$RETENTION_DAYS" -delete

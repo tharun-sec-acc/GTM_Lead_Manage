@@ -45,17 +45,12 @@ export interface SoftphoneEvents {
   onCallEnded?: (detail?: string) => void;
 }
 
-function authHeaders(): Record<string, string> {
-  const token = typeof window !== "undefined"
-    ? localStorage.getItem("gtm_access_token") : null;
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 export async function fetchSoftphoneCreds(): Promise<SoftphoneCreds> {
   const base = getApiBase();
-  const res = await fetch(`${base}/api/telephony/token`, {
+  const res = await fetch(`${base}/api/telephony/token`, { credentials: "include",
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -66,9 +61,9 @@ export async function fetchSoftphoneCreds(): Promise<SoftphoneCreds> {
 
 export async function provisionExtension(): Promise<void> {
   const base = getApiBase();
-  const res = await fetch(`${base}/api/telephony/extensions`, {
+  const res = await fetch(`${base}/api/telephony/extensions`, { credentials: "include",
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: "{}",
   });
   if (!res.ok) {

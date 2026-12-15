@@ -3,7 +3,6 @@ import { getApiBase } from "./api-config";
 export const API = getApiBase();
 
 export async function intelligenceRequest<T>(path: string, method = "GET", data?: unknown): Promise<T> {
-  const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
   const traceId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
   const headers: Record<string, string> = {
     "X-Trace-Id": traceId,
@@ -12,11 +11,8 @@ export async function intelligenceRequest<T>(path: string, method = "GET", data?
   if (data !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
-  const response = await fetch(API + path, {
+  const response = await fetch(API + path, { credentials: "include",
     method, cache: "no-store",
     headers,
     ...(data === undefined ? {} : { body: JSON.stringify(data) }),

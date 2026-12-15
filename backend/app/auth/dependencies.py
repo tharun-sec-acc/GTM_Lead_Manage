@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import Organization, OrganizationMember, RevokedToken, User
 from app.auth.security import decode_jwt_token, token_session_is_stale
 from app.config import settings
+from app.tenancy import bind_tenant
 from app.database import get_db
 
 logger = logging.getLogger(__name__)
@@ -188,8 +189,10 @@ def get_tenant_context(
             if member:
                 org = session.get(Organization, target_org_id)
 
+        if x_org_id and not org and not user.is_superadmin:
+            raise HTTPException(status_code=403, detail="Workspace access denied.")
         # Fallback to first active membership
-        if not org:
+        if not org and not (x_org_id and user.is_superadmin):
             member = session.scalar(
                 select(OrganizationMember)
                 .where(
@@ -206,11 +209,13 @@ def get_tenant_context(
             org = session.get(Organization, target_org_id) if target_org_id else get_default_organization(session)
 
         if org:
+            bind_tenant(session, org.id)
             return TenantContext(user=user, organization=org, member=member)
 
     # Anonymous / Unauthenticated
     if settings.anonymous_fallback_active:
         default_org = get_default_organization(session)
+        bind_tenant(session, default_org.id)
         return TenantContext(user=None, organization=default_org, is_anonymous_fallback=True)
 
     raise HTTPException(

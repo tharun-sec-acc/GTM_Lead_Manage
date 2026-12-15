@@ -19,6 +19,7 @@ from app.company_intelligence.models import (
     ResearchFact,
     ResearchSource,
 )
+from app.tenancy import bind_tenant
 from app.events.models import CustomerEvent
 from app.models import Contact, Lead
 
@@ -101,8 +102,12 @@ def calculate_opportunity_score(
     # 3. Engagement (E) - 0 to 100
     engagement_score = 10
     engagement_breakdown = []
+    if lead.organization_id:
+        bind_tenant(session, lead.organization_id)
     events_count = session.scalar(
-        select(func.count(CustomerEvent.id)).where(CustomerEvent.lead_id == lead.id)
+        select(func.count(CustomerEvent.id)).where(
+            CustomerEvent.organization_id == lead.organization_id, CustomerEvent.lead_id == lead.id,
+        )
     ) or 0
     if events_count > 0:
         added_e = min(events_count * 15, 50)

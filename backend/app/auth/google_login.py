@@ -10,7 +10,7 @@ Flow:
     GET /auth/google/start     → 302 to Google consent (state in HttpOnly cookie)
     GET /auth/google/callback  → verify id_token → find-or-create user+org
                                → set auth cookies → 303 to frontend
-                                  /auth/callback#access_token=…&refresh_token=…
+                                  /auth/callback?redirect=...
     GET /auth/google/status    → whether sign-in is configured
 
 Security notes:
@@ -85,7 +85,8 @@ def _frontend_url() -> str:
 
 def _safe_redirect(path: str | None) -> str:
     """Only local absolute paths are honored — never external URLs."""
-    if path and path.startswith("/") and not path.startswith("//"):
+    if (path and path.startswith("/") and not path.startswith("//")
+            and "\\" not in path and not any(ord(c) <= 32 or ord(c) == 127 for c in path)):
         return path
     return "/overview"
 
@@ -274,10 +275,8 @@ def google_login_callback(request: Request,
         refresh_token, _, _ = create_refresh_token(
             user.id, org.id, session_epoch=user.session_epoch)
 
-    target = _frontend_url() + "/auth/callback#" + urlencode({
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "redirect": state.get("redirect", "/overview"),
+    target = _frontend_url() + "/auth/callback?" + urlencode({
+        "redirect": _safe_redirect(state.get("redirect")),
     })
     resp = RedirectResponse(target, status_code=303,
                             headers={"Cache-Control": "no-store",

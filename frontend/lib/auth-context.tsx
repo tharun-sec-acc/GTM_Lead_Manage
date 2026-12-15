@@ -90,7 +90,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [organization, setOrganization] = useState<OrganizationProfile | null>(null);
   const [organizations, setOrganizations] = useState<OrganizationProfile[]>([]);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const router = useRouter();
   const pathname = usePathname();
@@ -108,20 +107,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ].some((prefix) => path.startsWith(prefix));
   };
 
-  const loadCurrentUser = async (jwtToken?: string | null) => {
-    let activeToken = jwtToken !== undefined ? jwtToken : (typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null);
-
+  const loadCurrentUser = async () => {
     try {
-      const headers: Record<string, string> = {};
-      if (activeToken) {
-        headers["Authorization"] = `Bearer ${activeToken}`;
-      }
-
-      // 1. Attempt /auth/me with Bearer token or HttpOnly cookie
       let res: Response;
       try {
         res = await fetch(getEndpoint("/auth/me"), {
-          headers,
           credentials: "include",
         });
       } catch {
@@ -138,13 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             credentials: "include",
           });
           if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            activeToken = refreshData.access_token;
-            if (activeToken && typeof window !== "undefined") {
-              localStorage.setItem("gtm_access_token", activeToken);
-            }
             res = await fetch(getEndpoint("/auth/me"), {
-              headers: { Authorization: `Bearer ${activeToken}` },
               credentials: "include",
             });
           }
@@ -170,19 +154,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.organizations) {
           setOrganizations(data.organizations);
         }
-        setToken(activeToken);
-        if (activeToken && typeof window !== "undefined") {
-          localStorage.setItem("gtm_access_token", activeToken);
-        }
       } else {
-        // Token invalid or expired
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("gtm_access_token");
-        }
         setUser(null);
         setOrganization(null);
         setOrganizations([]);
-        setToken(null);
       }
     } catch {
       // Offline or network error
@@ -192,7 +167,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    loadCurrentUser();
+    localStorage.removeItem("gtm_access_token");
+    if (pathname === "/auth/callback") {
+      setIsLoading(false);
+      return;
+    }
+    void loadCurrentUser();
   }, []);
 
   useEffect(() => {
@@ -221,12 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(apiErrorMessage(err.detail, "Invalid email or password"));
       }
 
-      const data = await res.json();
-      if (typeof window !== "undefined") {
-        localStorage.setItem("gtm_access_token", data.access_token);
-      }
-      setToken(data.access_token);
-      await loadCurrentUser(data.access_token);
+      await loadCurrentUser();
       router.push(loginDestination(redirectTo));
     } finally {
       setIsLoading(false);
@@ -268,10 +243,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     setIsLoading(true);
     try {
-      const activeToken = token || (typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null);
       await fetch(getEndpoint("/auth/logout"), {
         method: "POST",
-        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
         credentials: "include",
       });
     } catch {
@@ -283,30 +256,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setOrganization(null);
       setOrganizations([]);
-      setToken(null);
       setIsLoading(false);
       router.push("/login");
     }
   };
 
   const switchOrganization = async (orgId: string) => {
-    if (!token) return;
+    if (!user) return;
     setIsLoading(true);
     try {
       const res = await fetch(getEndpoint(`/auth/switch-org/${orgId}`), {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
         credentials: "include",
       });
       if (res.ok) {
-        const data = await res.json();
-        if (typeof window !== "undefined") {
-          localStorage.setItem("gtm_access_token", data.access_token);
-        }
-        setToken(data.access_token);
-        await loadCurrentUser(data.access_token);
+        await loadCurrentUser();
       }
     } finally {
       setIsLoading(false);
@@ -319,9 +283,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchWithAuth = async (url: string, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers || {});
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
     if (organization?.id) {
       headers.set("X-Organization-Id", organization.id);
     }
@@ -355,7 +316,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         organization,
         organizations,
-        token,
+        token: null,
         isAuthenticated: !!user,
         isLoading,
         login,

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context
 from app.database import SessionLocal, get_db
+from app.tenancy import bind_tenant
 from app.events import service
 from app.events.models import CustomerEvent
 from app.events.schemas import (
@@ -111,6 +112,7 @@ async def live_event_stream(
                 return
             try:
                 with SessionLocal() as db:
+                    bind_tenant(db, org_id)
                     rows = db.scalars(select(CustomerEvent).where(
                         CustomerEvent.organization_id == org_id,
                         CustomerEvent.event_time >= cursor - timedelta(seconds=2),
@@ -203,7 +205,7 @@ def get_connected_customer_journey(
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found.")
 
-    activities = db.scalars(select(Activity).where(Activity.lead_id == lead_id)).all()
+    activities = db.scalars(select(Activity).where(Activity.organization_id == org_id, Activity.lead_id == lead_id)).all()
     opps = db.scalars(select(Opportunity).where(Opportunity.organization_id == org_id, Opportunity.lead_id == lead_id)).all()
     quotes = db.scalars(select(Quote).where(Quote.organization_id == org_id, Quote.lead_id == lead_id)).all()
     deal_rooms = db.scalars(select(DealRoom).where(DealRoom.organization_id == org_id, DealRoom.lead_id == lead_id)).all()

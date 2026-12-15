@@ -16,8 +16,7 @@ export interface LiveEvent {
 
 /**
  * Authenticated SSE client over GET /api/events/live.
- * Uses fetch+ReadableStream so the Bearer token can be sent (EventSource
- * cannot set headers). Reconnects with backoff and replays missed events
+ * Uses a credentialed fetch stream with HttpOnly cookies. Reconnects with backoff and replays missed events
  * via the `after` cursor; callers should dedupe by event id.
  */
 export function useLiveEvents(
@@ -45,10 +44,9 @@ export function useLiveEvents(
           const filter = optsRef.current.events?.length
             ? `&events=${optsRef.current.events.join(",")}` : "";
           const after = lastTime ? `&after=${encodeURIComponent(lastTime)}` : "";
-          const token = localStorage.getItem("gtm_access_token");
           const res = await fetch(
             `${base}/api/events/live?${after.slice(1)}${filter}`,
-            { headers: token ? { Authorization: `Bearer ${token}` } : {},
+            { credentials: "include",
               signal: controller.signal });
           if (!res.ok || !res.body) {
             await new Promise(r => setTimeout(r, retryMs));

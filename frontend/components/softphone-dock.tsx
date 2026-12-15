@@ -22,9 +22,7 @@ export default function SoftphoneDock() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const authHeaders = (): Record<string, string> => {
-    const t = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
     const h: Record<string, string> = { "Content-Type": "application/json" };
-    if (t) h.Authorization = `Bearer ${t}`;
     return h;
   };
 
@@ -33,7 +31,7 @@ export default function SoftphoneDock() {
     setCallerInfo(null);
     try {
       const base = getApiBase();
-      const r = await fetch(`${base}/api/customer/identities/resolve`, {
+      const r = await fetch(`${base}/api/customer/identities/resolve`, { credentials: "include",
         method: "POST", headers: authHeaders(),
         body: JSON.stringify({ channel: "voice", address: caller }),
       });
@@ -43,7 +41,7 @@ export default function SoftphoneDock() {
         setCallerInfo({ unresolved: true });
         return;
       }
-      const c = await fetch(`${base}/api/customer/leads/${ident.lead_id}/context`, { headers: authHeaders() });
+      const c = await fetch(`${base}/api/customer/leads/${ident.lead_id}/context`, { credentials: "include", headers: authHeaders() });
       if (!c.ok) { setCallerInfo({ unresolved: true }); return; }
       const ctx = await c.json();
       setCallerInfo({

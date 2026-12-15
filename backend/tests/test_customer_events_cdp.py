@@ -174,3 +174,12 @@ def test_event_cdp_multi_tenant_isolation(client, auth_setup):
     assert res_b.status_code == 200
     assert res_b.json()["total"] == 0
     assert len(res_b.json()["events"]) == 0
+
+
+def test_event_references_are_scoped(client, auth_setup):
+    headers = login(client, "user_b@beta.com")
+    foreign = {"event_name": "visit", "lead_id": auth_setup["lead_a"].id}
+    assert client.post("/events/track", headers=headers, json=foreign).status_code == 404
+    for field in ("workflow_id", "campaign_id", "contact_id"):
+        payload = {"event_name": "visit", field: "missing"}
+        assert client.post("/events/track", headers=headers, json=payload).status_code == 404

@@ -14,6 +14,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.config import settings
+from app.commerce.money import minor_units
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +83,8 @@ class RazorpayService:
         notes: Optional[Dict[str, Any]] = None,
         currency: str = "INR",
     ) -> Dict[str, Any]:
-        """Creates a Razorpay Order. Amount is converted to paise (INR * 100)."""
-        amount_paise = int(round(amount_inr * 100))
+        """Creates a Razorpay Order. Amount is converted to currency minor units."""
+        amount_paise = minor_units(amount_inr, currency)
         receipt_id = receipt or f"rcpt_{uuid.uuid4().hex[:10]}"
         payload = {
             "amount": amount_paise,
@@ -135,7 +136,7 @@ class RazorpayService:
         notes: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Creates a hosted payment link (UPI, Netbanking, Credit Card, Wallets)."""
-        amount_paise = int(round(amount_inr * 100))
+        amount_paise = minor_units(amount_inr, "INR")
         ref_id = reference_id or f"inv_{uuid.uuid4().hex[:8]}"
         payload = {
             "amount": amount_paise,
@@ -231,7 +232,7 @@ class RazorpayService:
         notes: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Creates a recurring subscription plan (daily, weekly, monthly, yearly)."""
-        amount_paise = int(round(amount_inr * 100))
+        amount_paise = minor_units(amount_inr, "INR")
         rzp_period = period.lower()
         if rzp_period in ("month", "monthly"):
             rzp_period = "monthly"
@@ -346,7 +347,7 @@ class RazorpayService:
         """Creates a full or partial refund for a settled payment."""
         payload: Dict[str, Any] = {"notes": notes or {}}
         if amount_inr is not None:
-            payload["amount"] = int(round(amount_inr * 100))
+            payload["amount"] = minor_units(amount_inr, "INR")
 
         if self.is_configured:
             try:

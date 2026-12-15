@@ -2999,7 +2999,7 @@ kbd, .kbd {
   padding: 0 32px;
   min-height: 46px;
   border-bottom: 1px solid var(--ip-line);
-  background: color-mix(in srgb, var(--ip-surface) 60%, transparent);
+  background: var(--ip-surface);
 }
 .workspace-context-links {
   display: flex;

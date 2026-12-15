@@ -103,18 +103,14 @@ function getDefaultCopy(step: number, companyName: string = "your company", cont
 }
 
 async function request<T>(path: string, method = "GET", data?: unknown): Promise<T> {
- const token = typeof window !== "undefined" ? localStorage.getItem("gtm_access_token") : null;
  const headers: Record<string, string> = {
  Accept: "application/json",
  };
- if (token) {
- headers["Authorization"] = `Bearer ${token}`;
- }
  if (data !== undefined) {
  headers["Content-Type"] = "application/json";
  }
 
- const response = await fetch(API + path, {
+ const response = await fetch(API + path, { credentials: "include",
  method,
  headers,
  ...(data === undefined ? {} : { body: JSON.stringify(data) }),
@@ -272,7 +268,7 @@ function MasterDraftEditor({
  try {
  const form = new FormData();
  form.append("file", file);
- const res = await fetch(`${API}/messages/${message.id}/attachments`, {
+ const res = await fetch(`${API}/messages/${message.id}/attachments`, { credentials: "include",
  method: "POST",
  body: form,
  });
@@ -292,7 +288,7 @@ function MasterDraftEditor({
 
  async function deleteAttachment(id: string) {
  try {
- const res = await fetch(`${API}/messages/${message.id}/attachments/${id}`, {
+ const res = await fetch(`${API}/messages/${message.id}/attachments/${id}`, { credentials: "include",
  method: "DELETE",
  });
  if (!res.ok) throw new Error("Delete failed");
@@ -524,7 +520,7 @@ function FollowUpStepEditor({
  try {
  const form = new FormData();
  form.append("file", file);
- const res = await fetch(`${API}/messages/${message.id}/attachments`, {
+ const res = await fetch(`${API}/messages/${message.id}/attachments`, { credentials: "include",
  method: "POST",
  body: form,
  });
@@ -544,7 +540,7 @@ function FollowUpStepEditor({
 
  async function deleteAttachment(id: string) {
  try {
- const res = await fetch(`${API}/messages/${message.id}/attachments/${id}`, {
+ const res = await fetch(`${API}/messages/${message.id}/attachments/${id}`, { credentials: "include",
  method: "DELETE",
  });
  if (!res.ok) throw new Error("Delete failed");

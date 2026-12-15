@@ -270,3 +270,26 @@ body { font-family: var(--ip-font, "Inter", system-ui, -apple-system, "Segoe UI"
 }
 .record-section-nav a:hover { background: var(--ip-primary-soft); color: var(--ip-primary); }
 .relationship-actions { margin-bottom: 16px; }
+
+
+.appearance-controls, .appearance-controls [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.appearance-controls button, .appearance-selects select {
+  color: var(--ip-ink);
+  background: var(--ip-surface);
+  border: 1px solid var(--ip-line);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.appearance-controls button[aria-pressed="true"] {
+  background: var(--ip-primary);
+  color: var(--ip-on-primary);
+}
+.appearance-selects { display: none; }
+@media (max-width: 640px) {
+  .appearance-controls [role="group"] { display: none; }
+  .appearance-selects { display: flex; flex-wrap: wrap; gap: 8px; }
+}

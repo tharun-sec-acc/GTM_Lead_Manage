@@ -1,5 +1,6 @@
+import json
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -201,6 +202,10 @@ def test_slot_generator():
 def test_public_booking_flow(workspace, monkeypatch):
     client, factory = workspace
 
+    today = datetime.now(timezone.utc).date()
+    friday = today + timedelta(days=7 + (4 - today.weekday()) % 7)
+    day = friday.isoformat()
+
     # Mock Google & Outlook providers
     monkeypatch.setattr(
         GoogleCalendarProvider, "is_connected", lambda session: True
@@ -215,8 +220,8 @@ def test_public_booking_flow(workspace, monkeypatch):
         "get_busy_intervals",
         lambda session, s, e: [
             (
-                datetime(2026, 11, 20, 10, 0, tzinfo=timezone.utc),
-                datetime(2026, 11, 20, 10, 30, tzinfo=timezone.utc),
+                datetime.combine(friday, time(10, 0), tzinfo=timezone.utc),
+                datetime.combine(friday, time(10, 30), tzinfo=timezone.utc),
             )
         ],
     )
@@ -226,8 +231,8 @@ def test_public_booking_flow(workspace, monkeypatch):
         "get_busy_intervals",
         lambda session, s, e: [
             (
-                datetime(2026, 11, 20, 14, 0, tzinfo=timezone.utc),
-                datetime(2026, 11, 20, 14, 30, tzinfo=timezone.utc),
+                datetime.combine(friday, time(14, 0), tzinfo=timezone.utc),
+                datetime.combine(friday, time(14, 30), tzinfo=timezone.utc),
             )
         ],
     )
@@ -286,8 +291,8 @@ def test_public_booking_flow(workspace, monkeypatch):
     res = client.get(
         "/api/public/book/denso-sales/availability",
         params={
-            "start": "2026-11-20T00:00:00Z",
-            "end": "2026-11-20T23:59:59Z",
+            "start": f"{day}T00:00:00Z",
+            "end": f"{day}T23:59:59Z",
             "timezone": "UTC",
         },
     )
@@ -296,18 +301,18 @@ def test_public_booking_flow(workspace, monkeypatch):
     slots = avail_data["slots"]
     utc_starts = [s["utc_start"] for s in slots]
     # Google busy at 10:00 must NOT be available
-    assert "2026-11-20T10:00:00+00:00" not in utc_starts
+    assert f"{day}T10:00:00+00:00" not in utc_starts
     # Outlook busy at 14:00 must NOT be available
-    assert "2026-11-20T14:00:00+00:00" not in utc_starts
+    assert f"{day}T14:00:00+00:00" not in utc_starts
     # 11:00 is free on both!
-    assert "2026-11-20T11:00:00+00:00" in utc_starts
+    assert f"{day}T11:00:00+00:00" in utc_starts
 
     # 3. POST Reserve Slot
     reserve_res = client.post(
         "/api/public/book/denso-sales/reserve",
         json={
-            "start_time": "2026-11-20T11:00:00Z",
-            "end_time": "2026-11-20T11:30:00Z",
+            "start_time": f"{day}T11:00:00Z",
+            "end_time": f"{day}T11:30:00Z",
             "timezone": "UTC",
         },
     )
@@ -320,8 +325,8 @@ def test_public_booking_flow(workspace, monkeypatch):
     dup_reserve = client.post(
         "/api/public/book/denso-sales/reserve",
         json={
-            "start_time": "2026-11-20T11:00:00Z",
-            "end_time": "2026-11-20T11:30:00Z",
+            "start_time": f"{day}T11:00:00Z",
+            "end_time": f"{day}T11:30:00Z",
             "timezone": "UTC",
         },
     )
@@ -347,6 +352,14 @@ def test_public_booking_flow(workspace, monkeypatch):
     assert booking_data["google_meet_uri"] == "https://meet.google.com/abc-defg-hij"
     mgmt_token = booking_data["management_token"]
     assert mgmt_token
+
+    retry = client.post(
+        "/api/public/book/denso-sales/confirm",
+        json=json.loads(confirm_res.request.content),
+    )
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["id"] == booking_data["id"]
+    assert not retry.json()["management_token"]
 
     # 6. Verify CRM integration (Lead & Contact & Meeting)
     with factory() as session:
@@ -392,15 +405,15 @@ def test_public_booking_flow(workspace, monkeypatch):
     resched_res = client.post(
         f"/api/public/bookings/{mgmt_token}/reschedule",
         json={
-            "new_start_time": "2026-11-20T15:00:00Z",
-            "new_end_time": "2026-11-20T15:30:00Z",
+            "new_start_time": f"{day}T15:00:00Z",
+            "new_end_time": f"{day}T15:30:00Z",
             "timezone": "Asia/Kolkata",
             "reason": "Schedule conflict with internal review.",
         },
     )
     assert resched_res.status_code == 200
     resched_data = resched_res.json()
-    assert "2026-11-20T15:00:00" in resched_data["start_time"]
+    assert f"{day}T15:00:00" in resched_data["start_time"]
 
     # 10. Self-Service: Cancel booking
     monkeypatch.setattr(

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, select
 
 from app.auth.dependencies import TenantContext, get_tenant_context
+from app.market_intelligence.ownership import feed_owner
 from app.database import get_db
 from app.models import Lead, new_id, now
 from app.market_intelligence.models import (
@@ -46,16 +47,24 @@ from app.market_intelligence.services.webhook_dispatcher import WebhookDispatche
 from app.market_intelligence.providers.playwright_provider import normalize_url
 
 logger = logging.getLogger(__name__)
-# Market intelligence data is shared across the workspace, but it is internal
-# intelligence: every endpoint requires a signed-in session.
-router = APIRouter(
-    prefix="/api/market-intelligence",
-    tags=["Market Intelligence"],
-    dependencies=[Depends(get_tenant_context)],
+
+
+def require_feed_owner(
+    tenant: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    if tenant.org_id != feed_owner(session):
+        raise HTTPException(status_code=403, detail="Market feed unavailable for this workspace.")
+
+
+
+router = APIRouter(prefix="/api/market-intelligence", tags=["Market Intelligence"])
+feed = APIRouter(
+    dependencies=[Depends(require_feed_owner)],
 )
 
 
-@router.get("/overview", response_model=MarketIntelligenceOverview)
+@feed.get("/overview", response_model=MarketIntelligenceOverview)
 def get_market_intelligence_overview(session: Session = Depends(get_db)):
     """Executive summary metrics across automotive market signals, opportunities, and sources."""
     utcnow = datetime.now(timezone.utc)
@@ -136,7 +145,7 @@ def get_market_intelligence_overview(session: Session = Depends(get_db)):
     )
 
 
-@router.get("/feed", response_model=list[MarketArticleItem])
+@feed.get("/feed", response_model=list[MarketArticleItem])
 def get_market_feed(
     source_category: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -177,7 +186,12 @@ def get_market_feed(
     ]
 
 
-@router.get("/opportunities", response_model=list[OpportunitySignalItem])
+def visible_company(session: Session):
+    owned = select(Lead.id).where(Lead.organization_id == feed_owner(session))
+    return MarketCompany.gtm_lead_id.is_(None) | MarketCompany.gtm_lead_id.in_(owned)
+
+
+@feed.get("/opportunities", response_model=list[OpportunitySignalItem])
 def get_opportunity_signals(
     product: Optional[str] = Query(None, description="Filter by InsightPilots product code e.g. TWMS"),
     priority: Optional[str] = Query(None, description="high, medium, low"),
@@ -191,6 +205,7 @@ def get_opportunity_signals(
     """Retrieves qualified InsightPilots product opportunities with explainable dual scores."""
     query = (
         select(OpportunitySignal)
+        .where(visible_company(session))
         .join(ProductCatalog, OpportunitySignal.product_id == ProductCatalog.id)
         .join(MarketCompany, OpportunitySignal.company_id == MarketCompany.id)
         .join(MarketEvent, OpportunitySignal.event_id == MarketEvent.id)
@@ -248,7 +263,7 @@ def get_opportunity_signals(
     ]
 
 
-@router.post("/opportunities/{opp_id}/approve")
+@feed.post("/opportunities/{opp_id}/approve")
 def approve_opportunity(opp_id: str, session: Session = Depends(get_db)):
     """Approves an opportunity signal for sales outreach."""
     opp = session.get(OpportunitySignal, opp_id)
@@ -260,7 +275,7 @@ def approve_opportunity(opp_id: str, session: Session = Depends(get_db)):
     return {"message": "Opportunity approved successfully.", "id": opp.id}
 
 
-@router.post("/opportunities/{opp_id}/dismiss")
+@feed.post("/opportunities/{opp_id}/dismiss")
 def dismiss_opportunity(opp_id: str, session: Session = Depends(get_db)):
     """Dismisses an opportunity signal."""
     opp = session.get(OpportunitySignal, opp_id)
@@ -272,7 +287,7 @@ def dismiss_opportunity(opp_id: str, session: Session = Depends(get_db)):
     return {"message": "Opportunity dismissed.", "id": opp.id}
 
 
-@router.get("/companies", response_model=list[DiscoveredCompanyItem])
+@feed.get("/companies", response_model=list[DiscoveredCompanyItem])
 def get_discovered_companies(
     status_filter: Optional[str] = Query(None, description="pending_review, matched_existing, approved, dismissed"),
     is_new: Optional[bool] = Query(None),
@@ -280,7 +295,7 @@ def get_discovered_companies(
     session: Session = Depends(get_db),
 ):
     """Retrieves discovered companies and their CRM match status."""
-    query = select(MarketCompany)
+    query = select(MarketCompany).where(visible_company(session))
 
     if status_filter:
         query = query.where(MarketCompany.approval_status == status_filter)
@@ -311,17 +326,26 @@ def get_discovered_companies(
     ]
 
 
-@router.post("/companies/{company_id}/approve")
-def approve_discovered_company(company_id: str, session: Session = Depends(get_db)):
+@feed.post("/companies/{company_id}/approve")
+def approve_discovered_company(
+    company_id: str, session: Session = Depends(get_db),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
     """Approves a newly discovered company and promotes it into a verified CRM Lead."""
-    company = session.get(MarketCompany, company_id)
+    company = session.get(MarketCompany, company_id, with_for_update=True)
     if not company:
         raise HTTPException(status_code=404, detail="MarketCompany not found")
 
+    if company.gtm_lead_id and not session.scalar(select(Lead.id).where(
+        Lead.id == company.gtm_lead_id, Lead.organization_id == tenant.org_id,
+    )):
+        raise HTTPException(status_code=409, detail="Legacy CRM link requires review.")
     if not company.gtm_lead_id:
         # Create corresponding GTM Lead
         lead = Lead(
             id=new_id(),
+            organization_id=tenant.org_id,
+            company_key=" ".join(company.company_name.casefold().split()),
             company_name=company.company_name,
             domain=company.domain,
             industry=company.industry,
@@ -334,17 +358,17 @@ def approve_discovered_company(company_id: str, session: Session = Depends(get_d
 
     company.approval_status = "approved"
     company.is_new = False
-    company.approved_by = "sales_user"
+    company.approved_by = tenant.user_id
     company.updated_at = now()
     session.commit()
 
     return {"message": f"Company '{company.company_name}' approved and linked to CRM Lead.", "lead_id": company.gtm_lead_id}
 
 
-@router.post("/companies/{company_id}/dismiss")
+@feed.post("/companies/{company_id}/dismiss")
 def dismiss_discovered_company(company_id: str, session: Session = Depends(get_db)):
     """Dismisses a proposed company from the discovery queue."""
-    company = session.get(MarketCompany, company_id)
+    company = session.get(MarketCompany, company_id, with_for_update=True)
     if not company:
         raise HTTPException(status_code=404, detail="MarketCompany not found")
     company.approval_status = "dismissed"
@@ -353,7 +377,7 @@ def dismiss_discovered_company(company_id: str, session: Session = Depends(get_d
     return {"message": f"Company '{company.company_name}' dismissed."}
 
 
-@router.get("/sources", response_model=list[MarketSourceResponse])
+@feed.get("/sources", response_model=list[MarketSourceResponse])
 def get_sources(session: Session = Depends(get_db)):
     """Returns all 62 registered automotive monitoring sources and their crawl status."""
     sources = session.scalars(
@@ -388,7 +412,7 @@ def get_sources(session: Session = Depends(get_db)):
     ]
 
 
-@router.patch("/sources/{source_id}", response_model=MarketSourceResponse)
+@feed.patch("/sources/{source_id}", response_model=MarketSourceResponse)
 def update_source(source_id: str, payload: MarketSourceUpdate, session: Session = Depends(get_db)):
     """Allows administrators to toggle sources, adjust crawl frequencies, and change priorities."""
     source = session.get(MarketSource, source_id)
@@ -434,7 +458,7 @@ def update_source(source_id: str, payload: MarketSourceUpdate, session: Session 
     )
 
 
-@router.post("/sources/{source_id}/test")
+@feed.post("/sources/{source_id}/test")
 def test_source_discovery(source_id: str, session: Session = Depends(get_db)):
     """Actively tests and discovers the news/media section of a source using SSRF-safe Playwright inspection."""
     discovery_svc = SourceDiscoveryService()
@@ -445,7 +469,7 @@ def test_source_discovery(source_id: str, session: Session = Depends(get_db)):
         raise HTTPException(status_code=502, detail=f"Source test failed: {e}") from e
 
 
-@router.post("/sources/{source_id}/crawl")
+@feed.post("/sources/{source_id}/crawl")
 def trigger_source_crawl(source_id: str, max_articles: int = Query(10, ge=1, le=30), session: Session = Depends(get_db)):
     """Triggers an immediate crawl of a source, discovers new articles, and runs AI intelligence pipeline."""
     crawl_svc = CrawlService()
@@ -460,7 +484,7 @@ def trigger_source_crawl(source_id: str, max_articles: int = Query(10, ge=1, le=
         raise HTTPException(status_code=502, detail=f"Crawl execution failed: {e}") from e
 
 
-@router.get("/alerts", response_model=list[MarketAlertItem])
+@feed.get("/alerts", response_model=list[MarketAlertItem])
 def get_market_alerts(
     unread_only: bool = Query(False),
     limit: int = Query(50, ge=1, le=100),
@@ -490,7 +514,7 @@ def get_market_alerts(
     ]
 
 
-@router.post("/alerts/{alert_id}/read")
+@feed.post("/alerts/{alert_id}/read")
 def mark_alert_read(alert_id: str, session: Session = Depends(get_db)):
     """Marks a market notification as read."""
     alert = session.get(MarketAlert, alert_id)
@@ -502,7 +526,7 @@ def mark_alert_read(alert_id: str, session: Session = Depends(get_db)):
     return {"message": "Alert marked as read.", "id": alert.id}
 
 
-@router.post("/alerts/{alert_id}/dismiss")
+@feed.post("/alerts/{alert_id}/dismiss")
 def dismiss_alert(alert_id: str, session: Session = Depends(get_db)):
     """Dismisses a market notification."""
     alert = session.get(MarketAlert, alert_id)
@@ -513,7 +537,7 @@ def dismiss_alert(alert_id: str, session: Session = Depends(get_db)):
     return {"message": "Alert dismissed.", "id": alert.id}
 
 
-@router.get("/watchlists", response_model=list[WatchlistItem])
+@feed.get("/watchlists", response_model=list[WatchlistItem])
 def get_watchlists(session: Session = Depends(get_db)):
     """Returns salesperson's company watchlists."""
     watchlists = session.scalars(select(CompanyWatchlist).where(CompanyWatchlist.is_active == True)).all()
@@ -531,7 +555,7 @@ def get_watchlists(session: Session = Depends(get_db)):
     ]
 
 
-@router.post("/watchlists", response_model=WatchlistItem)
+@feed.post("/watchlists", response_model=WatchlistItem)
 def create_watchlist_entry(payload: WatchlistCreate, session: Session = Depends(get_db)):
     """Adds a company to the salesperson's monitoring watchlist."""
     domain = payload.company_domain.strip().lower()
@@ -576,7 +600,7 @@ def create_watchlist_entry(payload: WatchlistCreate, session: Session = Depends(
     )
 
 
-@router.delete("/watchlists/{watchlist_id}")
+@feed.delete("/watchlists/{watchlist_id}")
 def delete_watchlist_entry(watchlist_id: str, session: Session = Depends(get_db)):
     """Removes a company from the watchlist."""
     w = session.get(CompanyWatchlist, watchlist_id)
@@ -587,7 +611,7 @@ def delete_watchlist_entry(watchlist_id: str, session: Session = Depends(get_db)
     return {"message": "Watchlist entry removed."}
 
 
-@router.get("/products", response_model=list[ProductCatalogItem])
+@feed.get("/products", response_model=list[ProductCatalogItem])
 def get_product_catalogue(session: Session = Depends(get_db)):
     """Returns official InsightPilots product catalogue and capabilities."""
     products = session.scalars(
@@ -617,7 +641,7 @@ def get_product_catalogue(session: Session = Depends(get_db)):
 # Inbound Webhook: Automated Signal Ingestion & Notification Trigger Engine
 # ---------------------------------------------------------------------------
 
-@router.post("/webhook")
+@feed.post("/webhook")
 def trigger_inbound_market_webhook(
     payload: MarketWebhookInboundPayload,
     session: Session = Depends(get_db),
@@ -909,10 +933,12 @@ def delete_webhook_subscription(
     return {"message": "Webhook subscription deleted successfully."}
 
 
-@router.post("/webhooks/test")
+@feed.post("/webhooks/test")
 def test_webhook_connection(payload: MarketWebhookTestPayload):
     """Pings a target webhook URL with a test notification payload to verify connectivity."""
     dispatcher = WebhookDispatcherService()
     result = dispatcher.test_target(target_url=payload.target_url, secret_token=payload.secret_token)
     return result
 
+
+router.include_router(feed)

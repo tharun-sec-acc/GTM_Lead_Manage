@@ -11,6 +11,9 @@ from fastapi import HTTPException, status
 from app.config import settings
 from app.commerce.models import ProductCatalogItem, Quote, QuoteItem, ProposalContract, Invoice, PaymentLink
 from app.commerce.razorpay import RazorpayService
+from app.commerce.money import minor_units, money
+from decimal import Decimal
+from app.models import Lead
 from app.tenant_integrations.service import get_tenant_credential
 from app.crm.models import Activity, Opportunity
 from app.commerce.schemas import (
@@ -87,13 +90,31 @@ def list_quotes(db: Session, org_id: str) -> list[Quote]:
 
 
 def create_quote(db: Session, org_id: str, user_id: str, data: QuoteCreate) -> Quote:
-    subtotal = 0.0
-    discount_sum = 0.0
+    if data.lead_id and not db.scalar(select(Lead.id).where(
+        Lead.organization_id == org_id, Lead.id == data.lead_id,
+    )):
+        raise HTTPException(404, "Lead not found.")
+    if data.deal_id and not db.scalar(select(Opportunity.id).where(
+        Opportunity.organization_id == org_id, Opportunity.id == data.deal_id,
+    )):
+        raise HTTPException(404, "Opportunity not found.")
+    product_ids = {item.product_id for item in data.items if item.product_id}
+    if product_ids and set(db.scalars(select(ProductCatalogItem.id).where(
+        ProductCatalogItem.organization_id == org_id, ProductCatalogItem.id.in_(product_ids),
+    ))) != product_ids:
+        raise HTTPException(404, "Product not found.")
+    subtotal = Decimal(0)
+    discount_sum = Decimal(0)
+    tax = money(data.tax_amount, data.currency)
 
     items_to_add = []
     for idx, item_data in enumerate(data.items):
-        item_gross = item_data.quantity * item_data.unit_price
-        item_discount = item_gross * (item_data.discount_pct / 100.0)
+        if not 0 < item_data.quantity < 10**12 or not 0 <= item_data.discount_pct <= 100:
+            raise HTTPException(422, "Invalid quantity or discount.")
+        price = money(item_data.unit_price, data.currency)
+        item_gross = money(Decimal(str(item_data.quantity)) * price, data.currency, calculated=True)
+        item_discount = money(item_gross * Decimal(str(item_data.discount_pct)) / 100,
+                              data.currency, calculated=True)
         item_total = item_gross - item_discount
         subtotal += item_gross
         discount_sum += item_discount
@@ -110,7 +131,7 @@ def create_quote(db: Session, org_id: str, user_id: str, data: QuoteCreate) -> Q
             )
         )
 
-    total_amount = max(0.0, subtotal - discount_sum + data.tax_amount)
+    total_amount = money(subtotal - discount_sum + tax, data.currency)
     quote_num = generate_number("QUO")
 
     quote = Quote(
@@ -121,10 +142,10 @@ def create_quote(db: Session, org_id: str, user_id: str, data: QuoteCreate) -> Q
         lead_id=data.lead_id,
         customer_name=data.customer_name,
         customer_email=data.customer_email,
-        subtotal=round(subtotal, 2),
-        discount_amount=round(discount_sum, 2),
-        tax_amount=round(data.tax_amount, 2),
-        total_amount=round(total_amount, 2),
+        subtotal=subtotal,
+        discount_amount=discount_sum,
+        tax_amount=tax,
+        total_amount=total_amount,
         currency=data.currency,
         status="draft",
         expires_at=data.expires_at,
@@ -181,7 +202,7 @@ def sign_proposal(db: Session, org_id: str, proposal_id: str, sign_data: Proposa
 
     # If linked to a quote, mark quote as accepted
     if proposal.quote_id:
-        quote = db.scalar(select(Quote).where(Quote.id == proposal.quote_id))
+        quote = db.scalar(select(Quote).where(Quote.id == proposal.quote_id, Quote.organization_id == proposal.organization_id))
         if quote:
             quote.status = "accepted"
 
@@ -208,7 +229,9 @@ def create_invoice(db: Session, org_id: str, data: InvoiceCreate) -> Invoice:
     )):
         raise HTTPException(404, "Opportunity not found.")
     invoice_num = generate_number("INV")
-    total_amount = data.amount + data.tax_amount
+    amount = money(data.amount, data.currency)
+    tax = money(data.tax_amount, data.currency)
+    total_amount = money(amount + tax, data.currency)
     invoice = Invoice(
         organization_id=org_id,
         invoice_number=invoice_num,
@@ -216,9 +239,9 @@ def create_invoice(db: Session, org_id: str, data: InvoiceCreate) -> Invoice:
         deal_id=data.deal_id,
         customer_name=data.customer_name,
         customer_email=data.customer_email,
-        amount=round(data.amount, 2),
-        tax_amount=round(data.tax_amount, 2),
-        total_amount=round(total_amount, 2),
+        amount=amount,
+        tax_amount=tax,
+        total_amount=total_amount,
         currency=data.currency,
         status="draft",
         due_date=data.due_date,
@@ -303,7 +326,7 @@ def public_sign_proposal(
     proposal.status = "signed"
 
     if proposal.quote_id:
-        quote = db.scalar(select(Quote).where(Quote.id == proposal.quote_id))
+        quote = db.scalar(select(Quote).where(Quote.id == proposal.quote_id, Quote.organization_id == proposal.organization_id))
         if quote:
             quote.status = "accepted"
 
@@ -463,7 +486,7 @@ def verify_razorpay_payment(
         rzp.require_captured_payment(
             data.razorpay_order_id, data.razorpay_payment_id,
             {"org_id": org_id, "invoice_id": invoice.id, "type": "commerce"},
-            round(float(invoice.total_amount) * 100), invoice.currency or "INR",
+            minor_units(invoice.total_amount, invoice.currency or "INR"), invoice.currency or "INR",
         )
         if invoice.status == "paid":
             raise HTTPException(409, "Invoice is already paid.")
@@ -505,7 +528,7 @@ def verify_razorpay_payment(
         rzp.require_captured_payment(
             data.razorpay_order_id, data.razorpay_payment_id,
             {"org_id": org_id, "quote_id": quote.id, "type": "commerce"},
-            round(float(quote.total_amount) * 100), quote.currency or "INR",
+            minor_units(quote.total_amount, quote.currency or "INR"), quote.currency or "INR",
         )
         if quote.status == "paid":
             raise HTTPException(409, "Quote is already paid.")
@@ -741,7 +764,7 @@ def process_razorpay_webhook_event(
         rzp.require_captured_payment(
             order_id, payment_id,
             {"org_id": tenant_org_id, "invoice_id": invoice.id, "type": "commerce"},
-            round(float(invoice.total_amount) * 100), invoice.currency or "INR",
+            minor_units(invoice.total_amount, invoice.currency or "INR"), invoice.currency or "INR",
         )
         invoice.status = "paid"
         invoice.paid_at = datetime.now(timezone.utc)

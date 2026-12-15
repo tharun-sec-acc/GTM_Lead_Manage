@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 test("appearance persists across reload and follows the operating system in System mode", async ({ page }) => {
   await page.route("**/analytics/overview", route => route.fulfill({ json: emptyAnalytics }));
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/analytics");
+  await page.goto("/settings/profile");
 
   const root = page.locator("html");
   const theme = page.getByRole("group", { name: "Theme" });
@@ -90,5 +90,6 @@ test("the daily briefing shows scheduled activity and links reviewers to pending
   await expect(page.getByText("Manufacturing discovery call")).toBeVisible();
   await expect(page.getByText("1 waiting for review.")).toBeVisible();
   await page.getByRole("link", { name: "Review approvals" }).click();
+  await expect(page).toHaveURL(/\/automation\?view=approvals$/, { timeout: 15000 });
   await expect(page.getByText("Review proposed customer reply")).toBeVisible();
 });

@@ -74,9 +74,9 @@ def test_callback_creates_user_org_and_session(google_db, monkeypatch):
                    follow_redirects=False)
     assert r.status_code == 303
     location = r.headers["location"]
-    assert location.startswith("http://localhost:3000/auth/callback#")
-    assert "access_token=" in location
-    assert "refresh_token=" in location
+    assert location.startswith("http://localhost:3000/auth/callback?")
+    assert "access_token=" not in location
+    assert "refresh_token=" not in location
     assert "redirect=%2Fomnichannel" in location
     assert "access_token" in r.headers.get("set-cookie", "")
 
@@ -138,7 +138,11 @@ def test_callback_existing_user_reuses_org(google_db, monkeypatch):
     r = client.get(f"/auth/google/callback?code=abc&state={state}",
                    follow_redirects=False)
     assert r.status_code == 303
-    assert "access_token=" in r.headers["location"]
+    assert "access_token=" not in r.headers["location"]
+    assert client.get("/auth/me").status_code == 200
+    for name in ("access_token", "refresh_token"):
+        assert any(cookie.startswith(name + "=") and "HttpOnly" in cookie
+                   for cookie in r.headers.get_list("set-cookie"))
     with google_db() as s:
         # No second org created for the existing member.
         assert len(s.scalars(select(Organization)).all()) == 1

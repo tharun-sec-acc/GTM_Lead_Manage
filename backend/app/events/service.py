@@ -5,9 +5,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.tenancy import bind_tenant
 from app.events.models import CustomerEvent
 from app.events.schemas import EventIngest, EventTypeMetric
-from app.models import Contact, Lead
+from app.models import Campaign, Contact, Lead
 
 logger = logging.getLogger("gtmprospecting.events")
 
@@ -22,6 +23,7 @@ def record_event(
     payload: EventIngest,
 ) -> CustomerEvent:
     """Idempotently ingest and persist a customer behavioral event."""
+    bind_tenant(session, org_id)
     # 1. Idempotency check
     if payload.idempotency_key:
         existing = session.scalar(
@@ -57,6 +59,17 @@ def record_event(
             )
             if lead:
                 lead_id = lead_id or lead.id
+
+    # Explicit and inferred references must belong to the same workspace.
+    from app.automation.models import AutomationWorkflow
+    from fastapi import HTTPException
+
+    for model, key in ((Lead, lead_id), (Contact, contact_id),
+                       (Campaign, payload.campaign_id), (AutomationWorkflow, payload.workflow_id)):
+        if key is not None and session.scalar(select(model.id).where(
+            model.id == key, model.organization_id == org_id,
+        )) is None:
+            raise HTTPException(404, "Event resource not found.")
 
     # 3. Create event
     event = CustomerEvent(

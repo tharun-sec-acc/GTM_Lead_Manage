@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, select
 
+from app.market_intelligence.ownership import feed_owner
 from app.models import Lead
 from app.market_intelligence.models import MarketCompany, now
 
@@ -51,12 +52,14 @@ class CompanyResolutionService:
         matched_lead: Optional[Lead] = None
         match_confidence = 1.0
 
-        if clean_domain:
-            matched_lead = session.scalar(select(Lead).where(func.lower(Lead.domain) == clean_domain))
+        owner = feed_owner(session)
+        candidates = select(Lead).where(Lead.organization_id == owner)
+        if owner and clean_domain:
+            matched_lead = session.scalar(candidates.where(func.lower(Lead.domain) == clean_domain))
 
-        if not matched_lead:
+        if owner and not matched_lead:
             # Match by normalized name
-            leads = session.scalars(select(Lead)).all()
+            leads = session.scalars(candidates)
             for l in leads:
                 if normalize_company_name(l.company_name) == norm_name:
                     matched_lead = l

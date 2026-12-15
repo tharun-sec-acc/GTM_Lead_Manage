@@ -106,6 +106,7 @@ class Settings(BaseSettings):
     google_login_redirect_uri: str = ""
     frontend_base_url: str = "http://localhost:3000"
     google_workspace_organizer_email: str = ""
+    market_feed_organization_id: str = ""
     booking_calendar_organization_id: str = ""
     google_token_encryption_key: str = ""
     google_calendar_enabled: bool = True

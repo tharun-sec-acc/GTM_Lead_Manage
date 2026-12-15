@@ -1,3 +1,4 @@
+import hashlib
 import re
 import logging
 import secrets
@@ -82,19 +83,23 @@ class BookingService:
             raw_token=data.reservation_token,
             allow_confirmed=bool(data.idempotency_key),
         )
+        # Scope new keys while accepting pre-upgrade retries on this profile.
+        raw_key = data.idempotency_key
+        scoped_key = hashlib.sha256(f"{profile.id}:{raw_key}".encode()).hexdigest() if raw_key else None
+        key_match = and_(
+            Booking.booking_profile_id == profile.id,
+            Booking.idempotency_key.in_([scoped_key, raw_key]),
+        )
         if reservation.status == "confirmed":
             existing = session.scalar(select(Booking).where(
-                Booking.booking_profile_id == profile.id,
-                Booking.idempotency_key == data.idempotency_key,
+                key_match,
                 Booking.customer_email == data.customer_email.strip().lower(),
                 Booking.start_time == reservation.start_time,
             ))
             if existing:
                 return existing, "", ""
             raise ReservationConflictError("This reservation was already confirmed.")
-        if data.idempotency_key and session.scalar(select(Booking.id).where(
-            Booking.idempotency_key == data.idempotency_key
-        )):
+        if raw_key and session.scalar(select(Booking.id).where(key_match)):
             raise ReservationConflictError("The confirmation key is already in use.")
 
         customer_email = data.customer_email.strip().lower()
@@ -233,7 +238,7 @@ class BookingService:
             status="confirmed",
             cancellation_token_hash=cancellation_hash,
             reschedule_token_hash=reschedule_hash,
-            idempotency_key=data.idempotency_key,
+            idempotency_key=scoped_key,
         )
         session.add(booking)
         session.flush()

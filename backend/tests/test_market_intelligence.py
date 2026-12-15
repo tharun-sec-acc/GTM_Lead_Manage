@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.models import Lead, Product
@@ -120,10 +121,13 @@ def test_source_and_product_registry_seeding(workspace):
     assert "rushlane.com" in source_domains
 
 
-def test_company_resolution_existing_vs_new(workspace):
+def test_company_resolution_existing_vs_new(workspace, monkeypatch):
     """Verifies matching against existing CRM leads vs discovering new prospects."""
-    # Seed an existing Lead with company_key
+    monkeypatch.setattr(settings, "market_feed_organization_id", "owner")
+    workspace.add(Lead(organization_id="foreign", company_name="Rivigo Express Freight",
+                       company_key="rivigo", domain="rivigo.com"))
     lead = Lead(
+        organization_id="owner",
         company_name="Delhivery Logistics Ltd",
         company_key="delhivery_logistics",
         domain="delhivery.com",
@@ -295,7 +299,7 @@ def test_webhook_inbound_trigger_and_subscriptions(client, workspace, monkeypatc
 
     # 3. Trigger inbound webhook with an automotive tender signal
     webhook_payload = {
-        "headline": "Tata Motors floats ₹250 crore tender for nationwide TWMS yard and warehouse management across 12 facilities",
+        "headline": "Tata Motors floats ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹250 crore tender for nationwide TWMS yard and warehouse management across 12 facilities",
         "body_text": "Tata Motors Commercial Vehicles division is deploying smart warehouse dispatch and yard management systems to optimize depot turnaround times and multi-plant vehicle dispatch across Pune, Jamshedpur, and Pantnagar.",
         "company_name": "Tata Motors Commercial Vehicles",
         "domain": "tatamotors.com",
@@ -372,6 +376,20 @@ def test_webhook_subscriptions_are_tenant_scoped(tmp_path, monkeypatch):
 
         client = TestClient(app)
 
+        monkeypatch.setattr(settings, "market_feed_organization_id", "org-mi-a")
+        base = "/api/market-intelligence/companies"
+        with factory() as session:
+            company = MarketCompany(company_name="Example Corp", normalized_name="example")
+            session.add(company)
+            session.commit()
+            approve = f"{base}/{company.id}/approve"
+        assert client.get(base, headers=headers("org-mi-b")).status_code == 403
+        assert client.post(approve, headers=headers("org-mi-b")).status_code == 403
+        result = client.post(approve, headers=headers("org-mi-a"))
+        assert result.status_code == 200, result.text
+        with factory() as session:
+            assert session.get(Lead, result.json()["lead_id"]).organization_id == "org-mi-a"
+
         # Org A creates a subscription.
         res = client.post(
             "/api/market-intelligence/webhooks",
@@ -398,3 +416,29 @@ def test_webhook_subscriptions_are_tenant_scoped(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.pop(get_db, None)
         engine.dispose()
+
+
+def test_dispatch_only_to_feed_owner(workspace, monkeypatch):
+    from app.market_intelligence.services import webhook_dispatcher as dispatcher
+    from app.market_intelligence.models import MarketWebhookSubscription
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "market_feed_organization_id", "")
+    for org in ("owner", "other", None):
+        workspace.add(MarketWebhookSubscription(
+            organization_id=org, events=["all"], target_url=f"https://example.com/{org}",
+        ))
+    workspace.commit()
+    alert = MarketAlert(id="test", headline="News", summary="Summary", priority="high",
+                        alert_type="high_priority_opportunity")
+    service = dispatcher.WebhookDispatcherService()
+    with patch.object(dispatcher, "validate_safe_url"), patch.object(dispatcher.httpx, "Client") as client:
+        post = client.return_value.__enter__.return_value.post
+        post.return_value.status_code = 200
+        post.return_value.is_success = True
+        assert service.dispatch_alert(workspace, alert) == []
+        post.assert_not_called()
+        monkeypatch.setattr(settings, "market_feed_organization_id", "owner")
+        service.dispatch_alert(workspace, alert)
+        post.assert_called_once()
+        assert post.call_args.args[0] == "https://example.com/owner"

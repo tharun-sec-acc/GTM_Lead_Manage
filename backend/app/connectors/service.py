@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.connectors.models import LeadConnector, now
 from app.connectors.schemas import InboundLeadPayload, InboundLeadResult, LeadConnectorCreate, LeadConnectorUpdate, WhatsAppSendRequest, WhatsAppSendResponse
+from app.tenancy import bind_tenant
 from app.events.models import CustomerEvent
 from app.models import Contact, Lead
 
@@ -214,6 +215,7 @@ def ingest_inbound_lead(
             session.add(contact)
             session.flush()
 
+    bind_tenant(session, org_id)
     # Emit CDP event
     event = CustomerEvent(
         organization_id=org_id,

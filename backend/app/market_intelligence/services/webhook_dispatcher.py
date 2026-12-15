@@ -17,6 +17,7 @@ from app.market_intelligence.models import (
     OpportunitySignal,
     now,
 )
+from app.market_intelligence.ownership import feed_owner
 from app.security_utils import validate_safe_url
 
 logger = logging.getLogger(__name__)
@@ -33,8 +34,14 @@ class WebhookDispatcherService:
         company: Optional[MarketCompany] = None,
         event: Optional[MarketEvent] = None,
     ) -> list[dict[str, Any]]:
+        owner = feed_owner(session)
+        if not owner:
+            return []
         subscriptions = session.scalars(
-            select(MarketWebhookSubscription).where(MarketWebhookSubscription.is_active == True)
+            select(MarketWebhookSubscription).where(
+                MarketWebhookSubscription.is_active.is_(True),
+                MarketWebhookSubscription.organization_id == owner,
+            )
         ).all()
 
         if not subscriptions:
@@ -80,7 +87,7 @@ class WebhookDispatcherService:
                 "domain": company.domain,
                 "is_new": company.is_new,
                 "industry": company.industry,
-                "gtm_lead_id": company.gtm_lead_id,
+                "gtm_lead_id": None,
             }
             if company
             else None,

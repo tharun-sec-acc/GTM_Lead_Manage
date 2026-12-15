@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, and_
 
+from app.market_intelligence.ownership import feed_owner
 from app.database import SessionLocal
 from app.market_intelligence.models import MarketSource
 from app.market_intelligence.services.source_discovery import SourceDiscoveryService
@@ -20,6 +21,8 @@ def crawl_due_market_sources(max_sources: int = 5):
     utcnow = datetime.now(timezone.utc)
 
     with SessionLocal() as session:
+        if not feed_owner(session):
+            return
         # Find enabled sources that are due for crawl
         sources = session.scalars(
             select(MarketSource)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# GTMProspecting — PostgreSQL Production Restore Script
+# GTMProspecting â€” PostgreSQL Production Restore Script
 # ==============================================================================
 set -euo pipefail
 
@@ -20,12 +20,18 @@ if [ ! -f "${BACKUP_FILE}" ]; then
     exit 1
 fi
 
-# 1. Verify Checksum if present
-CHECKSUM_FILE="${BACKUP_FILE}.sha256"
-if [ -f "${CHECKSUM_FILE}" ]; then
-    echo "-> Verifying SHA-256 checksum..."
-    (cd "$(dirname "${BACKUP_FILE}")" && sha256sum -c "$(basename "${CHECKSUM_FILE}")")
-fi
+# Compare the supplied file itself, including for older absolute-path sidecars.
+read -r expected _ < "$BACKUP_FILE.sha256"
+actual=$(sha256sum "$BACKUP_FILE")
+[[ "$expected" == "${actual%% *}" ]] || { echo "Backup checksum mismatch" >&2; exit 1; }
+archive() {
+    if [[ "$BACKUP_FILE" == *.gpg ]]; then
+        gpg --batch --pinentry-mode loopback --passphrase-file "${BACKUP_PASSPHRASE_FILE:?missing key file}" --decrypt < "$BACKUP_FILE"
+    else
+        cat "$BACKUP_FILE"
+    fi
+}
+archive | docker exec -i "$DB_CONTAINER" pg_restore --file=- > /dev/null
 
 # 2. Confirmation prompt unless --force
 if [ "${FORCE}" != "--force" ] && [ "${FORCE}" != "-y" ]; then
@@ -39,24 +45,9 @@ fi
 
 echo "=== GTMProspecting Restore Started ==="
 
-# 3. Terminate active client connections to avoid restore locks
-echo "-> Terminating non-superuser database connections..."
-docker exec "${DB_CONTAINER}" psql -U "${DB_USER}" -d "${DB_NAME}" -c "
-SELECT pg_terminate_backend(pid) 
-FROM pg_stat_activity 
-WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();
-" > /dev/null 2>&1 || true
-
-# 4. Perform Restore using pg_restore
-echo "-> Restoring schema and data from '${BACKUP_FILE}'..."
-docker exec -i "${DB_CONTAINER}" pg_restore -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists -v < "${BACKUP_FILE}" || {
-    EXIT_CODE=$?
-    # pg_restore returns 1 on warnings (e.g. drop table when table doesn't exist yet)
-    if [ $EXIT_CODE -gt 1 ]; then
-        echo "ERROR: pg_restore exited with error code $EXIT_CODE" >&2
-        exit $EXIT_CODE
-    fi
-}
+# Restore atomically. Never disconnect other clients or suppress SQL errors.
+archive | docker exec -i -e PGOPTIONS="-c lock_timeout=10s" "$DB_CONTAINER" pg_restore \
+    -U "$DB_USER" -d "$DB_NAME" --clean --if-exists --exit-on-error --single-transaction
 
 # 5. Verify restored state
 echo "-> Validating restored table counts..."
