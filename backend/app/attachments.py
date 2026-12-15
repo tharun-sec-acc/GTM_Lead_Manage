@@ -14,8 +14,9 @@ from app.auth.dependencies import TenantContext, get_tenant_context, require_per
 from app.outreach_access import require_outreach_record
 from app.mailbox import lock_mail_workflow
 from app.database import get_db
+from app.document_validation import validate_document
 from app.models import EmailAttachment, EmailMessage, now
-from app.storage import StorageAdapter, StorageError, StorageKeyNotFound, get_storage
+from app.storage import StorageAdapter, StorageError, StorageKeyNotFound, get_storage, new_storage_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["attachments"])
@@ -84,7 +85,7 @@ def upload_standalone_attachment(
     detected_mime = file.content_type or ""
     if not detected_mime or detected_mime in ("application/octet-stream", "binary/octet-stream"):
         detected_mime = mimetypes.guess_type(filename)[0] or ""
-    if detected_mime not in ALLOWED_MIME_TYPES:
+    if detected_mime not in ALLOWED_MIME_TYPES or detected_mime != mimetypes.guess_type("file" + ext)[0]:
         raise HTTPException(422, f"Content type {detected_mime!r} is not allowed.")
 
     if message_id:
@@ -92,8 +93,9 @@ def upload_standalone_attachment(
         if current_total + size > MAX_TOTAL_BYTES:
             raise HTTPException(422, f"Total attachment size would exceed the {MAX_TOTAL_BYTES // 1024 // 1024} MB limit.")
 
+    validate_document(ext, data)
     safe_name = _safe_filename(filename)
-    key = f"att_{uuid4().hex}_{safe_name}"
+    key = new_storage_key(ctx.org_id)
 
     att = EmailAttachment(
         message_id=message_id,
@@ -158,7 +160,7 @@ def list_attachments(
 ):
     require_outreach_record(session, EmailMessage, message_id, ctx)
     rows = session.scalars(
-        select(EmailAttachment).where(EmailAttachment.message_id == message_id)
+        select(EmailAttachment).where(EmailAttachment.message_id == message_id, EmailAttachment.organization_id == ctx.org_id)
     ).all()
     return [
         {"id": r.id, "filename_safe": r.filename_safe, "content_type": r.content_type,
@@ -179,6 +181,7 @@ def download_attachment(
     att = session.scalar(
         select(EmailAttachment).where(
             EmailAttachment.id == attachment_id,
+            EmailAttachment.organization_id == ctx.org_id,
             EmailAttachment.message_id == message_id,
         )
     )
@@ -188,6 +191,8 @@ def download_attachment(
         data = storage.retrieve(att.storage_key)
     except StorageKeyNotFound:
         raise HTTPException(404, "Attachment data not found in storage.")
+    except StorageError as exc:
+        raise HTTPException(503, "Attachment storage unavailable.") from exc
     return Response(
         content=data,
         media_type=att.content_type,
@@ -210,6 +215,7 @@ def delete_attachment(
     att = session.scalar(
         select(EmailAttachment).where(
             EmailAttachment.id == attachment_id,
+            EmailAttachment.organization_id == ctx.org_id,
             EmailAttachment.message_id == message_id,
         )
     )

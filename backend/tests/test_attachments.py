@@ -192,7 +192,7 @@ def test_total_size_limit(db):
     client, factory, _ = db
     mid = _make_message(factory)
     # 24 MB is fine
-    chunk = b"x" * (8 * 1024 * 1024)
+    chunk = b"%PDF-" + b"x" * (8 * 1024 * 1024 - 5)
     for _ in range(3):
         r = client.post(
             f"/messages/{mid}/attachments",
@@ -202,7 +202,7 @@ def test_total_size_limit(db):
     # 25th MB should exceed total
     r = client.post(
         f"/messages/{mid}/attachments",
-        files={"file": ("extra.pdf", io.BytesIO(b"x" * (1024 * 1024 + 1)), "application/pdf")},
+        files={"file": ("extra.pdf", io.BytesIO(b"%PDF-" + b"x" * (1024 * 1024 - 4)), "application/pdf")},
     )
     assert r.status_code == 422
 

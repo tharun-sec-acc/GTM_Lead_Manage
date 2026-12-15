@@ -20,7 +20,8 @@ from app.models import (
     Lead, Product, ProductDocument, ProductLead, ProductOpportunity, SalesTask, now,
 )
 from app.company_intelligence.models import CompanyResearchProfile, ResearchJob
-from app.storage import StorageAdapter, StorageError, get_storage
+from app.document_validation import validate_document
+from app.storage import StorageAdapter, StorageError, get_storage, new_storage_key
 
 router = APIRouter(tags=["products"])
 
@@ -185,6 +186,8 @@ def extract_document_text(filename: str, data: bytes) -> str:
     if ext == ".docx":
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if archive.getinfo("word/document.xml").file_size > MAX_DOCUMENT_BYTES:
+                    return ""
                 xml = archive.read("word/document.xml").decode("utf-8", errors="ignore")
             xml = re.sub(r"</w:p>", "\n", xml)
             return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", xml))).strip()
@@ -374,14 +377,15 @@ async def upload_product_document(
             "Upload a PDF, DOCX, TXT, Markdown or CSV file.",
         )
 
-    data = await file.read()
+    data = await file.read(MAX_DOCUMENT_BYTES + 1)
     if not data:
         raise HTTPException(422, "The uploaded document is empty.")
     if len(data) > MAX_DOCUMENT_BYTES:
         raise HTTPException(422, "Documents must be 10 MB or smaller.")
 
+    validate_document(ext, data)
     document_id = str(uuid4())
-    storage_key = f"product-doc-{document_id}"
+    storage_key = new_storage_key(ctx.org_id)
     try:
         storage.store(storage_key, data)
     except StorageError as exc:
