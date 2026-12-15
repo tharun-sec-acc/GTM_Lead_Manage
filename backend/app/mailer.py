@@ -273,6 +273,9 @@ def send_claimed(message_id: str):
         from app.email_provider import get_email_provider, EmailProviderError
 
         org_id = campaign.organization_id
+        if org_id:
+            from app.tenancy import bind_tenant
+            bind_tenant(session, org_id)
         oauth_conn = session.scalar(
             select(OAuthConnection).where(
                 OAuthConnection.organization_id == org_id,

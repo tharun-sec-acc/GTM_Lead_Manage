@@ -13,6 +13,7 @@ from app.mailbox import lock_mail_workflow, poll_mailbox
 from app.mailer import claim, send_claimed
 from app import bedrock
 from app.reply_actions import apply_classification
+from app.tenancy import bind_tenant
 
 logger = logging.getLogger(__name__)
 celery_app = Celery("prospecting", broker=settings.redis_url)
@@ -35,6 +36,7 @@ celery_app.conf.update(
         "app.tasks.resume_delays": {"queue": "automation"},
         "app.tasks.dispatch_customer_events": {"queue": "critical"},
         "app.tasks.deliver_customer_event": {"queue": "automation"},
+        "app.tasks.dispatch_domain_events": {"queue": "critical"},
         "app.tasks.cleanup_expired_booking_reservations_task": {"queue": "critical"},
         "app.tasks.zoho_token_refresh_task": {"queue": "critical"},
         "app.tasks.import_batch": {"queue": "imports"},
@@ -53,6 +55,7 @@ celery_app.conf.update(
         "measure-backlog": {"task": "app.tasks.measure_backlog", "schedule": 60.0},
         "resume-workflow-delays": {"task": "app.tasks.resume_delays", "schedule": 30.0},
         "dispatch-customer-events": {"task": "app.tasks.dispatch_customer_events", "schedule": 10.0},
+        "dispatch-domain-events": {"task": "app.tasks.dispatch_domain_events", "schedule": 15.0},
         "dispatch-market-suggestions": {"task": "app.tasks.dispatch_market_suggestions", "schedule": 30.0},
         "dispatch-pending-imports": {"task": "app.tasks.dispatch_pending", "schedule": 10.0},
         "poll-inbox": {"task": "app.tasks.poll_inbox", "schedule": 30.0},
@@ -86,6 +89,10 @@ def dispatch_pending():
 def import_batch(batch_id: str):
     try:
         with SessionLocal.begin() as session:
+            # Bind tenant context for the batch's organization
+            batch = session.get(Batch, batch_id)
+            if batch and batch.organization_id:
+                bind_tenant(session, batch.organization_id)
             process_batch(session, batch_id)
     except Exception:
         logger.exception("Import failed for batch %s", batch_id)
@@ -138,6 +145,11 @@ def dispatch_due_mail():
 @celery_app.task(name="app.tasks.send_due_mail")
 def send_due_mail(message_id: str):
     if claim(message_id):
+        # Bind tenant context for the message's organization
+        with SessionLocal() as session:
+            message = session.get(EmailMessage, message_id)
+            if message and message.organization_id:
+                bind_tenant(session, message.organization_id)
         send_claimed(message_id)
 
 
@@ -154,11 +166,15 @@ def classify_replies():
     for reply_id, body, org_id in pending:
         try:
             with SessionLocal() as session:
+                if org_id:
+                    bind_tenant(session, org_id)
                 classification = bedrock.classify_reply(body, session=session, org_id=org_id)
         except RuntimeError as exc:
             logger.warning("Reply classification failed for %s: %s", reply_id, exc)
             continue
         with SessionLocal.begin() as session:
+            if org_id:
+                bind_tenant(session, org_id)
             lock_mail_workflow(session)
             reply = session.get(EmailReply, reply_id)
             if not reply or reply.classification is not None:
@@ -416,6 +432,10 @@ def resume_delays():
     for execution_id in ids:
         try:
             with SessionLocal.begin() as session:
+                # Bind tenant context for the execution's organization
+                execution = session.get(WorkflowExecution, execution_id)
+                if execution and execution.organization_id:
+                    bind_tenant(session, execution.organization_id)
                 resumed += int(resume_due_execution(session, execution_id))
         except Exception as exc:
             logger.error("Delay resume failed for %s (%s)", execution_id, type(exc).__name__)
@@ -443,3 +463,31 @@ def measure_backlog():
         metrics.celery_queue_depth.set(depth, {"queue": name})
     metrics.workflow_delivery_sample.set(_obs_time.time())
     return counts
+
+
+@celery_app.task(name="app.tasks.dispatch_domain_events")
+def dispatch_domain_events():
+    """Dispatch pending domain events to registered consumers."""
+    from app.events.dispatcher import dispatch_pending_events
+    
+    # Example consumer - in practice, you'd have multiple consumers
+    # for different event types
+    def handle_domain_event(session, event):
+        """Handle a domain event."""
+        # This is a placeholder - in practice, you'd route to specific handlers
+        # based on event.event_type
+        logger.info(f"Processing domain event {event.event_id} of type {event.event_type}")
+        
+        # Example: Handle lead.created events
+        if event.event_type == "lead.created":
+            # Trigger CRM workflows, send notifications, etc.
+            pass
+        elif event.event_type == "deal.won":
+            # Trigger project creation, invoice generation, etc.
+            pass
+    
+    return dispatch_pending_events(
+        consumer_name="default_consumer",
+        handler=handle_domain_event,
+        limit=50,
+    )

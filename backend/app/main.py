@@ -250,6 +250,10 @@ app.add_middleware(
     ],
 )
 
+# Add CSRF protection middleware for cookie-authenticated requests
+from app.auth.csrf import CSRFMiddleware
+app.add_middleware(CSRFMiddleware)
+
 
 @app.middleware("http")
 async def correlation_id_and_logging_middleware(request: Request, call_next):

@@ -26,6 +26,9 @@ logger = logging.getLogger("gtmprospecting.events.routes")
 
 router = APIRouter(prefix="/events", tags=["Customer Data Platform (Events)"])
 
+# Import the improved SSE implementation
+from app.events.sse import stream_events as improved_stream_events
+
 
 @router.post("/track", response_model=CustomerEventResponse, status_code=status.HTTP_201_CREATED)
 def track_event(
@@ -102,49 +105,9 @@ async def live_event_stream(
     events: str | None = Query(None, max_length=2000, description="Comma-separated event names"),
     ctx: TenantContext = Depends(get_tenant_context),
 ):
-    """Tail committed events in ingestion order. Reauthorize on periodic reconnect."""
-    org_id = ctx.org_id
-    allowed = {e.strip() for e in events.split(",") if e.strip()} if events else None
-    raw = after or request.headers.get("Last-Event-ID") or ""
-    timestamp, _, last_id = raw.partition("|")
-    try:
-        since = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-    except ValueError:
-        since, last_id = now() - timedelta(seconds=30), ""
-    if since.tzinfo is None:
-        since = since.replace(tzinfo=timezone.utc)
-
-    async def stream():
-        cursor = (since, last_id)
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + 300
-        heartbeat = loop.time() + 15
-        while loop.time() < deadline and not await request.is_disconnected():
-            try:
-                rows = await asyncio.to_thread(_read_page, org_id, cursor, allowed)
-            except Exception:
-                logger.exception("SSE poll failed")
-                return
-            for ev in rows:
-                cursor = (ev.created_at, ev.id)
-                marker = f"{ev.created_at.isoformat()}|{ev.id}"
-                payload = {
-                    "id": ev.id, "event": ev.event_name, "time": ev.event_time.isoformat(),
-                    "cursor": marker, "actor_id": ev.actor_id, "lead_id": ev.lead_id,
-                    "contact_id": ev.contact_id, "source": ev.source, "properties": ev.properties or {},
-                }
-                yield f"id: {marker}\ndata: {json.dumps(payload)}\n\n"
-            if loop.time() >= heartbeat:
-                yield ": keep-alive\n\n"
-                heartbeat = loop.time() + 15
-            if len(rows) < 200:
-                await asyncio.sleep(1.0)
-
-    return StreamingResponse(
-        stream(), media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache",
-                 "X-Accel-Buffering": "no",
-                 "Connection": "keep-alive"})
+    """Stream events using Redis Pub/Sub with PostgreSQL fallback."""
+    # Use the improved SSE implementation with Redis Pub/Sub
+    return await improved_stream_events(request, after, events, ctx)
 
 
 @router.get("/types", response_model=list[EventTypeMetric])

@@ -94,6 +94,37 @@ def record_event(
     session.add(event)
     session.flush()
 
+    # Publish Redis notification for real-time SSE (async, non-blocking)
+    try:
+        import asyncio
+        from app.events.sse import publish_event_notification
+        
+        # Schedule the notification to be sent after the transaction commits
+        # This is a fire-and-forget operation
+        event_data = {
+            "id": event.id,
+            "event_name": event.event_name,
+            "event_time": event.event_time.isoformat() if event.event_time else None,
+            "actor_id": event.actor_id,
+            "lead_id": event.lead_id,
+            "contact_id": event.contact_id,
+            "source": event.source,
+            "properties": event.properties or {},
+        }
+        
+        # Use asyncio to schedule the publish (will be executed when event loop is available)
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                asyncio.create_task(publish_event_notification(event.id, org_id, event_data))
+        except RuntimeError:
+            # No event loop running, skip notification (will be picked up by polling)
+            pass
+            
+    except Exception as e:
+        # Don't fail the event recording if notification fails
+        logger.debug(f"Failed to schedule event notification: {e}")
+
     return event
 
 
