@@ -40,6 +40,13 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         "/api/auth/forgot-password",
         "/api/auth/reset-password",
         "/api/auth/verify-email",
+        # Public endpoints that don't require authentication
+        "/public/invitations/accept",
+        "/public/tracking/click",
+        "/public/tracking/open",
+        "/public/tracking/unsubscribe",
+        "/public/tracking/reply",
+        "/public/capture",
     }
 
     # Methods that require CSRF protection
@@ -51,6 +58,19 @@ class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Skip CSRF protection for exempt paths
         if request.url.path in self.EXEMPT_PATHS:
+            return await call_next(request)
+        
+        # Skip CSRF protection for public form submission endpoints
+        # These are public endpoints that don't require authentication
+        if request.url.path.startswith("/public/forms/") and request.url.path.endswith("/submit"):
+            return await call_next(request)
+        
+        # Skip CSRF protection for API public form submission endpoints
+        if request.url.path.startswith("/api/public/forms/") and request.url.path.endswith("/submit"):
+            return await call_next(request)
+        
+        # Skip CSRF protection for public tracking endpoints
+        if request.url.path.startswith("/public/tracking/"):
             return await call_next(request)
 
         # Skip CSRF protection for non-protected methods
