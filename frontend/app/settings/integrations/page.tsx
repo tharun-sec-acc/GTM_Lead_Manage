@@ -8,6 +8,7 @@ import { getApiBase } from "../../../lib/api-config";
 import UiIcon from "../../../components/ui-icon";
 import ExplorerGeometry from "../../../components/explorer-geometry";
 import { IntegrationLogo } from "../../../components/brand-icon";
+import MetaEmbeddedSignup from "../../../components/meta-embedded-signup";
 
 const API_BASE = getApiBase();
 
@@ -95,6 +96,10 @@ function IntegrationsContent() {
  const [metaStatus, setMetaStatus] = useState<{ connected: boolean; status?: string; pages?: { id: string; name?: string }[] } | null>(null);
  const [metaBusy, setMetaBusy] = useState(false);
 
+  // Twilio OAuth 2.0 connection state — Voice, SMS, WhatsApp
+ const [twilioStatus, setTwilioStatus] = useState<{ connected: boolean; status?: string; account_sid?: string | null; account_email?: string; scopes?: string[] } | null>(null);
+ const [twilioBusy, setTwilioBusy] = useState(false);
+
   // Interactive Live Simulators State
  const [simGstin, setSimGstin] = useState("27AAACW1234F1Z5");
  const [gstinVerified, setGstinVerified] = useState(false);
@@ -120,6 +125,7 @@ function IntegrationsContent() {
  const tabParam = searchParams.get("tab");
  const linkedinParam = searchParams.get("linkedin");
  const metaParam = searchParams.get("meta");
+ const twilioParam = searchParams.get("twilio");
  if (metaParam === "connected") {
  setStatusMsg("Meta connected — WhatsApp, Messenger and Instagram assets provisioned.");
  } else if (metaParam === "error") {
@@ -129,6 +135,11 @@ function IntegrationsContent() {
  setStatusMsg("LinkedIn connected successfully.");
  } else if (linkedinParam === "error") {
  setErrorMsg("LinkedIn connection failed or was cancelled. Please try again.");
+ }
+ if (twilioParam === "connected") {
+ setStatusMsg("Twilio connected successfully.");
+ } else if (twilioParam === "error") {
+ setErrorMsg("Twilio connection failed or was cancelled. Please try again.");
  }
  if (tabParam === "voice" || tabParam === "telephony") {
  setActiveTab("tenant_byo");
@@ -140,13 +151,14 @@ function IntegrationsContent() {
 
  const loadStatus = async () => {
  try {
- const [resAuth, resConn, resLogs, resTenantCreds, resLinkedin, resMeta] = await Promise.all([
+ const [resAuth, resConn, resLogs, resTenantCreds, resLinkedin, resMeta, resTwilio] = await Promise.all([
  fetchWithAuth(`${API_BASE}/api/integrations/status`),
  fetchWithAuth(`${API_BASE}/connectors`),
  fetchWithAuth(`${API_BASE}/connectors/logs?limit=30`),
  fetchWithAuth(`${API_BASE}/api/tenant-integrations`),
  fetchWithAuth(`${API_BASE}/api/linkedin/connection`),
  fetchWithAuth(`${API_BASE}/api/meta/connection`),
+ fetchWithAuth(`${API_BASE}/api/twilio/connection`),
  ]);
  if (resAuth.ok) {
  const data = await resAuth.json();
@@ -169,6 +181,9 @@ function IntegrationsContent() {
  }
  if (resMeta && resMeta.ok) {
  setMetaStatus(await resMeta.json());
+ }
+ if (resTwilio && resTwilio.ok) {
+ setTwilioStatus(await resTwilio.json());
  }
  } catch {
       // quiet catch
@@ -316,6 +331,56 @@ function IntegrationsContent() {
  setErrorMsg(err.message || "Failed to disconnect Meta.");
  } finally {
  setMetaBusy(false);
+ }
+ };
+
+ const handleTwilioConnect = async () => {
+ setTwilioBusy(true);
+ setErrorMsg(null);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/twilio/oauth/authorize`);
+ const data = await res.json().catch(() => null);
+ if (!res.ok || !data?.authorization_url) {
+ throw new Error(data?.detail || "Twilio OAuth is not configured on the server.");
+ }
+ window.location.href = data.authorization_url;
+ } catch (err: any) {
+ setTwilioBusy(false);
+ setErrorMsg(err.message || "Failed to start Twilio connection.");
+ }
+ };
+
+ const handleTwilioDisconnect = async () => {
+ if (!confirm("Disconnect Twilio? Stored OAuth tokens will be revoked locally.")) return;
+ setTwilioBusy(true);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/twilio/disconnect`, { method: "POST" });
+ if (!res.ok) throw new Error("Disconnect failed.");
+ setStatusMsg("Twilio disconnected.");
+ await loadStatus();
+ } catch (err: any) {
+ setErrorMsg(err.message || "Failed to disconnect Twilio.");
+ } finally {
+ setTwilioBusy(false);
+ }
+ };
+
+ const handleTwilioVerify = async () => {
+ setTwilioBusy(true);
+ setErrorMsg(null);
+ try {
+ const res = await fetchWithAuth(`${API_BASE}/api/twilio/verify`, { method: "POST" });
+ const data = await res.json().catch(() => null);
+ if (!res.ok) {
+ throw new Error(data?.detail || "Twilio verification failed.");
+ }
+ const accounts = Array.isArray(data?.accounts) ? data.accounts.length : 0;
+ setStatusMsg(`Twilio verified — ${accounts} account(s) visible.`);
+ await loadStatus();
+ } catch (err: any) {
+ setErrorMsg(err.message || "Twilio verification failed.");
+ } finally {
+ setTwilioBusy(false);
  }
  };
 
@@ -975,6 +1040,15 @@ function IntegrationsContent() {
                   <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", lineHeight: 1.45 }}>
                     One Facebook Login authorizes all Meta channels. Automatically provisions a Messenger account per Facebook Page and Instagram DM accounts for linked professional accounts. WhatsApp phone numbers are registered after Embedded Signup via the assets endpoint.
                   </p>
+                  <MetaEmbeddedSignup
+                    onConnected={(result) => {
+                      const count = result?.whatsapp_accounts?.length ?? 0;
+                      setStatusMsg(`Meta Embedded Signup complete — ${count} WhatsApp number(s) registered.`);
+                      setErrorMsg(null);
+                      loadStatus();
+                    }}
+                    onError={(message) => setErrorMsg(message)}
+                  />
                   {metaStatus?.connected && (metaStatus.pages?.length ?? 0) > 0 && (
                     <p style={{ fontSize: 11.5, color: "var(--ip-ink)", margin: "0 0 10px 0", fontWeight: 600 }}>
                       {metaStatus.pages!.map(p => p.name || p.id).join(", ")}
@@ -992,6 +1066,48 @@ function IntegrationsContent() {
                   ) : (
                     <button type="button" onClick={handleMetaConnect} disabled={metaBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "#1877F2", border: "none", color: "#ffffff", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}>
                       {metaBusy ? "Redirecting…" : "Connect with Meta"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+ {/* Twilio OAuth 2.0 */}
+              <div className="hover-elevate" style={{ background: "var(--ip-paper)", borderRadius: 12, padding: 18, border: "1px solid var(--ip-line)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 20 }}><UiIcon name="phone" size={16} /></span>
+                      <strong style={{ fontSize: 14, color: "var(--ip-ink)" }}>Twilio OAuth</strong>
+                    </div>
+                    <span style={{ fontSize: 10, fontWeight: 800, background: twilioStatus?.connected ? "var(--ip-success-soft)" : "var(--ip-surface-2)", color: twilioStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)", padding: "2px 6px", borderRadius: 4 }}>
+                      {twilioStatus?.connected ? "Connected" : "OAuth 2.0"}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", lineHeight: 1.45 }}>
+                    Authorization Code grant with refresh tokens. Uses the OAuth Bearer token for Twilio Voice, SMS and WhatsApp REST calls. Browser audio still needs an API Key SID and secret in tenant credentials.
+                  </p>
+                  {twilioStatus?.connected && (twilioStatus.account_sid || twilioStatus.account_email) && (
+                    <p style={{ fontSize: 11.5, color: "var(--ip-ink)", margin: "0 0 10px 0", fontWeight: 600 }}>
+                      {twilioStatus.account_email || "Twilio account"} {twilioStatus.account_sid ? `· ${twilioStatus.account_sid}` : ""}
+                    </p>
+                  )}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--ip-line)", paddingTop: 10, gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: twilioStatus?.connected ? "var(--ip-success)" : "var(--ip-muted)" }}>
+                    {twilioStatus?.connected ? <><UiIcon name="check" size={11} /> Connected</> : "Not connected"}
+                  </span>
+                  {twilioStatus?.connected ? (
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button type="button" onClick={handleTwilioVerify} disabled={twilioBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "var(--ip-surface)", border: "1px solid var(--ip-line-strong)", color: "var(--ip-ink)", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>
+                        {twilioBusy ? "Checking…" : "Verify"}
+                      </button>
+                      <button type="button" onClick={handleTwilioDisconnect} disabled={twilioBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "var(--ip-error-soft)", border: "1px solid var(--ip-error)", color: "var(--ip-error)", borderRadius: 4, cursor: "pointer", fontWeight: 600 }}>
+                        Disconnect
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={handleTwilioConnect} disabled={twilioBusy} style={{ fontSize: 11.5, padding: "4px 10px", background: "#F22F46", border: "none", color: "#ffffff", borderRadius: 4, cursor: "pointer", fontWeight: 700 }}>
+                      {twilioBusy ? "Redirecting…" : "Connect with Twilio"}
                     </button>
                   )}
                 </div>

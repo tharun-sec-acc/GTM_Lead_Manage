@@ -11,7 +11,7 @@ from app.auth.dependencies import TenantContext, get_tenant_context, require_rol
 from app.config import settings
 from app.database import get_db
 from app.meta.client import MetaAPIError
-from app.meta.schemas import MetaWhatsappAssetRequest
+from app.meta.schemas import MetaEmbeddedSignupRequest, MetaWhatsappAssetRequest
 from app.meta.service import MetaService
 
 logger = logging.getLogger(__name__)
@@ -91,6 +91,57 @@ def meta_disconnect(
     service.disconnect()
     session.commit()
     return {"message": "Meta integrations disconnected."}
+
+
+@router.get("/embedded-signup/config")
+def meta_embedded_signup_config(
+    ctx: TenantContext = Depends(get_tenant_context),
+):
+    """Authenticated (non-secret) configuration for the browser Embedded Signup SDK."""
+    if ctx.user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required.")
+    app_id = (settings.meta_app_id or "").strip()
+    config_id = (settings.meta_oauth_config_id or "").strip()
+    return {
+        "configured": bool(app_id),
+        "app_id": app_id or None,
+        "config_id": config_id or None,
+        "sdk_version": settings.meta_graph_version or "v21.0",
+    }
+
+
+@router.post("/embedded-signup")
+def meta_embedded_signup(
+    data: MetaEmbeddedSignupRequest,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Finish Meta JavaScript SDK Embedded Signup and register WhatsApp asset(s).
+
+    Organization binding comes from the authenticated tenant context. The code
+    is exchanged server-side; the app secret never reaches the browser.
+    """
+    service = MetaService(session, ctx.org_id, ctx.user.id if ctx.user else None)
+    try:
+        result = service.complete_embedded_signup(
+            data.code,
+            waba_id=data.waba_id,
+            phone_number_id=data.phone_number_id,
+            display_name=data.display_name,
+        )
+        session.commit()
+        return result
+    except MetaAPIError as exc:
+        session.rollback()
+        code = exc.status_code if exc.status_code and 400 <= exc.status_code < 600 else 502
+        raise HTTPException(code, str(exc)) from exc
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except Exception as exc:  # pragma: no cover - defensive
+        session.rollback()
+        logger.error("Meta Embedded Signup failed: %s", exc)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Meta Embedded Signup failed.") from exc
 
 
 @router.post("/assets/whatsapp")

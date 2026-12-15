@@ -344,6 +344,28 @@ export default function AdvertisingPage() {
  }
  };
 
+ const syncLeads = async (connection: Connection) => {
+ setBusy(`${connection.id}:leads`);
+ setError(null);
+ setStatus(null);
+ try {
+ const res = await fetchWithAuth(
+        `${API_BASE}/advertising/connections/${connection.id}/sync-leads`,
+ { method: "POST" },
+ );
+ const payload = await res.json();
+ if (!res.ok) throw new Error(payload.detail || "Lead form sync failed.");
+ setStatus(
+        `LinkedIn lead sync: ${payload.accepted} new, ${payload.duplicates} duplicate, ${payload.rejected} rejected.`,
+ );
+ await load();
+ } catch (err) {
+ setError(err instanceof Error ? err.message : "Lead form sync failed.");
+ } finally {
+ setBusy(null);
+ }
+ };
+
  const disconnect = async (connection: Connection) => {
  setBusy(connection.id);
  setError(null);
@@ -604,6 +626,16 @@ export default function AdvertisingPage() {
  >
  {busy === connection.id ? "Working…" : "Sync now"}
                     </button>
+ {connection.provider === "linkedin" && (
+                    <button
+ type="button"
+ onClick={() => syncLeads(connection)}
+ disabled={busy === `${connection.id}:leads` || !connection.has_credentials}
+ style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid var(--ip-line-strong)", background: "var(--ip-surface)", color: "var(--ip-ink)", fontSize: 13, fontWeight: 600, cursor: connection.has_credentials ? "pointer" : "default" }}
+ >
+ {busy === `${connection.id}:leads` ? "Syncing…" : "Sync leads"}
+                    </button>
+ )}
                     <button
  type="button"
  onClick={() => disconnect(connection)}
@@ -641,7 +673,7 @@ export default function AdvertisingPage() {
  required
  value={connect.external_account_id}
  onChange={(event) => setConnect({ ...connect, external_account_id: event.target.value })}
- placeholder={connect.provider === "meta" ? "act_1234567890" : "123-456-7890"}
+ placeholder={connect.provider === "meta" ? "act_1234567890" : connect.provider === "linkedin" ? "123456789" : "123-456-7890"}
  style={input}
               />
             </label>
@@ -989,6 +1021,7 @@ export default function AdvertisingPage() {
                 <option value="website">Website</option>
                 <option value="meta">Meta lead form</option>
                 <option value="google">Google lead form</option>
+                <option value="linkedin">LinkedIn lead form</option>
               </select>
             </label>
             {formDraft.provider === "website" ? (

@@ -14,7 +14,7 @@ import hmac
 import json
 import logging
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -134,6 +134,7 @@ def serialize_conversation(
         "first_response_at": conversation.first_response_at,
         "last_message_at": conversation.last_message_at,
         "resolved_at": conversation.resolved_at,
+        "snoozed_until": conversation.snoozed_until,
         "preview": (last_message.body[:180] if last_message else None),
         "preview_direction": (last_message.direction if last_message else None),
     }
@@ -553,6 +554,10 @@ def _require_open_whatsapp_window(session: Session, conversation: Conversation) 
         # No inbound on record: let Meta decide — it rejects with 131047
         # (reengagement_required), which we already classify on the message.
         return
+    if last_inbound.tzinfo is None:
+        # SQLite drops timezone information on read; treat naive values as UTC.
+        from datetime import timezone
+        last_inbound = last_inbound.replace(tzinfo=timezone.utc)
     elapsed = now() - last_inbound
     if elapsed.total_seconds() > WHATSAPP_WINDOW_HOURS * 3600:
         raise ProviderError(
@@ -650,6 +655,47 @@ def _load_outbound_attachments(session: Session, organization: Organization,
     return out
 
 
+def _render_rich_email_html(body: str) -> str:
+    """Render a small safe markdown subset into HTML for rich replies.
+
+    Raw HTML is always escaped first. Supported: **bold**, *italic*,
+    [label](https://url) links and '-' bullet lists.
+    """
+    import html
+    import re
+
+    escaped = html.escape(body)
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", escaped)
+    escaped = re.sub(
+        r"\[([^\]]+)\]\((https?://[^\s)]+)\)",
+        lambda m: f'<a href="{m.group(2)}" rel="noopener noreferrer">{m.group(1)}</a>',
+        escaped,
+    )
+    out: list[str] = []
+    in_list = False
+    for line in escaped.splitlines():
+        if line.startswith("- "):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{line[2:]}</li>")
+        else:
+            if in_list:
+                out.append("</ul>")
+                in_list = False
+            out.append(f"{line}<br />")
+    if in_list:
+        out.append("</ul>")
+    return "".join(out)
+
+
+def _valid_email(value: str) -> bool:
+    import re
+
+    return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value.strip()))
+
+
 def send_outbound(
     session: Session,
     organization: Organization,
@@ -664,6 +710,10 @@ def send_outbound(
     cc: list[str] | None = None,
     bcc: list[str] | None = None,
     attachment_ids: list[str] | None = None,
+    reply_mode: str = "reply",
+    forward_to: list[str] | None = None,
+    interactive_buttons: list[str] | None = None,
+    body_format: str = "text",
 ) -> ConversationMessage:
     """Send (or record, for web chat) an outbound reply."""
     if conversation.channel not in {"web_chat", "email", "whatsapp", "sms", "instagram", "messenger"}:
@@ -674,23 +724,59 @@ def send_outbound(
         raise SendingDisabled(
             "Outbound messaging is disabled by configuration (CONVERSATION_SEND_ENABLED=false)."
         )
-    if attachment_ids and conversation.channel != "email":
-        raise ValueError("Attachments are currently supported for email replies only.")
+    if reply_mode not in {"reply", "reply_all", "forward"}:
+        raise ValueError("Unsupported reply mode.")
+    if reply_mode != "reply" and conversation.channel != "email":
+        raise ValueError("Reply-all and forward are supported for email conversations only.")
+    if attachment_ids and conversation.channel not in {"email", "whatsapp"}:
+        raise ValueError("Attachments are supported for email replies and WhatsApp media only.")
+    if attachment_ids and conversation.channel == "whatsapp" and len(attachment_ids) > 1:
+        raise ValueError("WhatsApp supports one media attachment per message.")
+    if conversation.channel == "whatsapp" and template_name and attachment_ids:
+        raise ValueError("A WhatsApp template message cannot include a media attachment.")
+    if conversation.channel == "whatsapp" and template_name and interactive_buttons:
+        raise ValueError("A WhatsApp template message cannot include interactive buttons.")
+    forward_targets: list[str] = []
+    if reply_mode == "forward":
+        forward_targets = [addr.strip() for addr in (forward_to or []) if addr and addr.strip()]
+        if not forward_targets:
+            raise ValueError("Forward needs at least one recipient email address.")
+        if len(forward_targets) > 10:
+            raise ValueError("Forward accepts at most 10 recipients.")
+        invalid = [addr for addr in forward_targets if not _valid_email(addr)]
+        if invalid:
+            raise ValueError(f"Invalid forward recipient: {invalid[0]}")
+    clean_buttons: list[str] = []
+    if interactive_buttons:
+        if conversation.channel != "whatsapp":
+            raise ValueError("Interactive buttons are supported for WhatsApp only.")
+        clean_buttons = [str(label).strip() for label in interactive_buttons]
+        if not 1 <= len(clean_buttons) <= 3:
+            raise ValueError("WhatsApp interactive messages need 1 to 3 buttons.")
+        if any(not label or len(label) > 20 for label in clean_buttons):
+            raise ValueError("Each WhatsApp button title must be 1 to 20 characters.")
 
     lead = session.get(Lead, conversation.lead_id) if conversation.lead_id else None
     if lead and lead.organization_id != organization.id:
         raise ValueError("Conversation contact not found in this workspace.")
     recipient = None
     if conversation.channel != "web_chat":
-        recipient = _recipient(conversation, lead)
-        consent = get_consent(
-            session, organization, conversation.channel, normalize_address(conversation.channel, recipient)
-        )
-        if consent == "opted_out":
-            raise ConsentBlocked(
-                f"{recipient} has opted out of {conversation.channel} messages."
+        if reply_mode == "forward":
+            for target in forward_targets:
+                consent = get_consent(session, organization, "email", normalize_address("email", target))
+                if consent == "opted_out":
+                    raise ConsentBlocked(f"{target} has opted out of email messages.")
+        else:
+            recipient = _recipient(conversation, lead)
+            consent = get_consent(
+                session, organization, conversation.channel, normalize_address(conversation.channel, recipient)
             )
+            if consent == "opted_out":
+                raise ConsentBlocked(
+                    f"{recipient} has opted out of {conversation.channel} messages."
+                )
 
+    extra_payload: dict = {}
     message = ConversationMessage(
         organization_id=organization.id,
         conversation_id=conversation.id,
@@ -709,20 +795,57 @@ def send_outbound(
             connection = _email_connection(session, organization)
             email_attachments = _load_outbound_attachments(
                 session, organization, attachment_ids)
+            email_to = recipient or ""
+            email_cc = [addr for addr in (cc or []) if addr and addr.strip()]
+            base_subject = subject or conversation.subject or "Re: your enquiry"
+            email_subject = base_subject
+            in_reply_to = None
+            references: list[str] = []
+            if reply_mode == "forward":
+                email_to = forward_targets[0]
+                email_cc = forward_targets[1:] + email_cc
+                if not base_subject.lower().startswith(("fwd:", "fw:")):
+                    email_subject = f"Fwd: {base_subject}"
+            else:
+                prior_inbound = session.scalars(
+                    select(ConversationMessage)
+                    .where(
+                        ConversationMessage.conversation_id == conversation.id,
+                        ConversationMessage.channel == "email",
+                        ConversationMessage.direction == "inbound",
+                        ConversationMessage.external_id.is_not(None),
+                    )
+                    .order_by(ConversationMessage.created_at.desc())
+                    .limit(10)
+                ).all()
+                ids = [m.external_id for m in reversed(prior_inbound) if m.external_id]
+                if ids:
+                    in_reply_to = ids[-1]
+                    references = ids
+            email_html = _render_rich_email_html(body) if body_format == "rich" else body.replace("\n", "<br />")
             result = send_email_via_account(
                 session,
                 connection,
-                recipient=recipient or "",
-                subject=(subject or conversation.subject or "Re: your enquiry")[:500],
-                body_html=body.replace("\n", "<br />"),
+                recipient=email_to,
+                subject=email_subject[:500],
+                body_html=email_html,
                 body_text=body,
-                cc=cc,
+                cc=email_cc or None,
                 bcc=bcc,
                 attachments=email_attachments,
                 lead_id=conversation.lead_id,
                 user_id=user_id,
                 org_id=organization.id,
+                in_reply_to=in_reply_to,
+                references=references or None,
             )
+            extra_payload.update({
+                "reply_mode": reply_mode,
+                "in_reply_to": in_reply_to,
+                "references": references,
+                "thread_id": result.get("thread_id"),
+                "body_format": body_format,
+            })
             message.external_id = str(result.get("message_id"))[:200]
             message.status = "sent"
             message.sent_at = now()
@@ -732,6 +855,12 @@ def send_outbound(
             )
             credentials = account_credentials(account)
             client = WhatsAppClient(account.sender_id, credentials.get("access_token"))
+            wa_attachment = None
+            if attachment_ids:
+                loaded = _load_outbound_attachments(session, organization, attachment_ids)
+                if not loaded:
+                    raise ValueError("WhatsApp attachment could not be loaded.")
+                wa_attachment = loaded[0]
             if template_name:
                 result = client.send_template(
                     recipient or "",
@@ -740,9 +869,49 @@ def send_outbound(
                     or (account.config or {}).get("template_language", "en"),
                     components=template_components,
                 )
+                extra_payload["message_kind"] = "template"
+            elif clean_buttons:
+                _require_open_whatsapp_window(session, conversation)
+                interactive = {
+                    "type": "button",
+                    "body": {"text": body[:1024]},
+                    "action": {
+                        "buttons": [
+                            {"type": "reply", "reply": {"id": f"qr_{idx + 1}", "title": label}}
+                            for idx, label in enumerate(clean_buttons)
+                        ]
+                    },
+                }
+                result = client.send_interactive(recipient or "", interactive)
+                extra_payload["message_kind"] = "interactive"
+                extra_payload["buttons"] = clean_buttons
+            elif wa_attachment is not None:
+                _require_open_whatsapp_window(session, conversation)
+                mime = wa_attachment.get("content_type") or "application/octet-stream"
+                if mime in {"image/png", "image/jpeg"}:
+                    media_type = "image"
+                elif mime in {
+                    "application/pdf",
+                    "application/msword",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.ms-excel",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                }:
+                    media_type = "document"
+                else:
+                    raise ValueError("WhatsApp media accepts PNG/JPEG images or PDF/Office documents.")
+                media_id = client.upload_media(
+                    wa_attachment["content"], mime, wa_attachment.get("filename") or "attachment"
+                )
+                result = client.send_media(
+                    recipient or "", media_type, {"id": media_id}, caption=body[:1024]
+                )
+                extra_payload["message_kind"] = "media"
+                extra_payload["media_type"] = media_type
             else:
                 _require_open_whatsapp_window(session, conversation)
                 result = client.send_text(recipient or "", body)
+                extra_payload["message_kind"] = "text"
             message.external_id = result.get("message_id")
             if not message.external_id:
                 raise ProviderError("WhatsApp did not return a message reference.")
@@ -775,8 +944,8 @@ def send_outbound(
             # Website chat: delivered by our own widget, no external transport.
             message.status = "sent"
             message.sent_at = now()
-        payload_meta = {"channel": conversation.channel}
-        if conversation.channel == "email" and attachment_ids:
+        payload_meta = {"channel": conversation.channel, **extra_payload}
+        if attachment_ids and conversation.channel in {"email", "whatsapp"}:
             payload_meta["attachments"] = [
                 {"id": aid} for aid in attachment_ids]
         message.provider_payload = payload_meta
@@ -1040,3 +1209,340 @@ def inbox_metrics(session: Session, organization: Organization) -> dict:
         "awaiting_first_response": int(awaiting),
         "average_first_response_minutes": average,
     }
+
+
+# ------------------------- server-side inbox views -------------------------
+
+INBOX_VIEWS = (
+    "all", "mine", "team", "unassigned", "unread", "waiting_customer",
+    "waiting_agent", "snoozed", "resolved", "missed_calls",
+    "callback_required", "followup_overdue", "high_priority", "sla_at_risk",
+)
+
+
+def _last_message_direction_subquery():
+    return (
+        select(ConversationMessage.direction)
+        .where(ConversationMessage.conversation_id == Conversation.id)
+        .order_by(ConversationMessage.created_at.desc(), ConversationMessage.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def _inbox_base_conditions(
+    organization: Organization,
+    *,
+    channel: str | None = None,
+    assignee_id: str | None = None,
+    unassigned: bool = False,
+    priority: str | None = None,
+    tag: str | None = None,
+    team: str | None = None,
+    query: str | None = None,
+    date_from=None,
+    date_to=None,
+) -> list:
+    conditions = [Conversation.organization_id == organization.id]
+    if channel:
+        conditions.append(Conversation.channel == channel)
+    if assignee_id:
+        conditions.append(Conversation.assignee_id == assignee_id)
+    if unassigned:
+        conditions.append(Conversation.assignee_id.is_(None))
+    if priority:
+        conditions.append(Conversation.priority == priority)
+    if team:
+        conditions.append(Conversation.team == team)
+    if tag:
+        conditions.append(cast(Conversation.tags, String).like(f'%"{tag}"%'))
+    if query and query.strip():
+        like = f"%{query.strip()}%"
+        lead_ids = select(Lead.id).where(
+            Lead.organization_id == organization.id,
+            or_(
+                Lead.company_name.ilike(like),
+                Lead.email.ilike(like),
+                Lead.phone.ilike(like),
+            ),
+        )
+        conditions.append(or_(
+            Conversation.subject.ilike(like),
+            Conversation.team.ilike(like),
+            Conversation.lead_id.in_(lead_ids),
+        ))
+    if date_from is not None:
+        conditions.append(Conversation.last_message_at >= date_from)
+    if date_to is not None:
+        conditions.append(Conversation.last_message_at <= date_to)
+    return conditions
+
+
+def _inbox_view_condition(view: str, *, organization: Organization, me_id: str | None,
+                         team: str | None, sla_hours: int, now_dt) -> list:
+    from datetime import timedelta
+
+    if view in (None, "all"):
+        return []
+    if view == "mine":
+        if not me_id:
+            return [Conversation.id.is_(None)]
+        return [Conversation.assignee_id == me_id]
+    if view == "team":
+        return [Conversation.team.is_not(None)] if not team else []
+    if view == "unassigned":
+        return [Conversation.assignee_id.is_(None)]
+    if view == "unread":
+        return [Conversation.unread_count > 0]
+    if view == "waiting_customer":
+        return [
+            Conversation.status != "resolved",
+            _last_message_direction_subquery() == "outbound",
+        ]
+    if view == "waiting_agent":
+        return [
+            Conversation.status != "resolved",
+            _last_message_direction_subquery() == "inbound",
+        ]
+    if view == "snoozed":
+        return [Conversation.status == "snoozed"]
+    if view == "resolved":
+        return [Conversation.status == "resolved"]
+    if view == "missed_calls":
+        from app.telephony.models import CallRecord
+
+        missed_lead_ids = select(CallRecord.lead_id).where(
+            CallRecord.organization_id == organization.id,
+            CallRecord.lead_id.is_not(None),
+            CallRecord.status.in_(["no_answer", "busy", "failed"]),
+        )
+        return [Conversation.lead_id.in_(missed_lead_ids)]
+    if view == "callback_required":
+        return [cast(Conversation.tags, String).like('%"callback_required"%')]
+    if view == "followup_overdue":
+        from app.crm.models import CrmTask
+
+        return [Conversation.lead_id.in_(select(CrmTask.lead_id).where(
+            CrmTask.organization_id == organization.id,
+            CrmTask.status == "open",
+            CrmTask.due_at.is_not(None),
+            CrmTask.due_at < now_dt,
+        ))]
+    if view == "high_priority":
+        return [Conversation.priority.in_(["high", "urgent"])]
+    if view == "sla_at_risk":
+        return [
+            Conversation.status.in_(["open", "pending"]),
+            Conversation.updated_at < now_dt - timedelta(hours=sla_hours),
+        ]
+    return [Conversation.id.is_(None)]
+
+
+def _serialize_rows(session: Session, rows: list[Conversation]) -> list[dict]:
+    payload = []
+    for conversation in rows:
+        lead = session.get(Lead, conversation.lead_id) if conversation.lead_id else None
+        last_message = session.scalar(
+            select(ConversationMessage)
+            .where(ConversationMessage.conversation_id == conversation.id)
+            .order_by(ConversationMessage.created_at.desc())
+            .limit(1)
+        )
+        payload.append(serialize_conversation(conversation, lead, last_message))
+    return payload
+
+
+def list_conversations_page(
+    session: Session,
+    organization: Organization,
+    *,
+    view: str = "all",
+    channel: str | None = None,
+    status_filter: str | None = None,
+    assignee_id: str | None = None,
+    unassigned: bool = False,
+    priority: str | None = None,
+    tag: str | None = None,
+    team: str | None = None,
+    query: str | None = None,
+    date_from=None,
+    date_to=None,
+    sla_hours: int = 4,
+    me_id: str | None = None,
+    sort: str = "last_message_at",
+    order: str = "desc",
+    page: int = 1,
+    limit: int = 25,
+) -> dict:
+    """Server-side filtered, sorted and paginated inbox listing."""
+    now_dt = now()
+    page = max(1, int(page or 1))
+    limit = max(1, min(int(limit or 25), 100))
+    base = _inbox_base_conditions(
+        organization, channel=channel, assignee_id=assignee_id,
+        unassigned=unassigned, priority=priority, tag=tag, team=team,
+        query=query, date_from=date_from, date_to=date_to,
+    )
+    if status_filter:
+        base.append(Conversation.status == status_filter)
+    view_conditions = _inbox_view_condition(
+        view, organization=organization, me_id=me_id, team=team,
+        sla_hours=sla_hours, now_dt=now_dt,
+    )
+    conditions = [*base, *view_conditions]
+    total = int(session.scalar(
+        select(func.count(Conversation.id)).where(and_(*conditions))
+    ) or 0)
+
+    sort_map = {
+        "last_message_at": Conversation.last_message_at,
+        "created_at": Conversation.created_at,
+        "unread_count": Conversation.unread_count,
+        "priority": case(
+            (Conversation.priority == "urgent", 4),
+            (Conversation.priority == "high", 3),
+            (Conversation.priority == "normal", 2),
+            (Conversation.priority == "low", 1),
+            else_=0,
+        ),
+    }
+    column = sort_map.get(sort or "last_message_at", Conversation.last_message_at)
+    if str(order or "desc").lower() == "asc":
+        ordering = (column.asc(), Conversation.id.asc())
+    else:
+        ordering = (column.desc(), Conversation.id.desc())
+    rows = list(session.scalars(
+        select(Conversation)
+        .where(and_(*conditions))
+        .order_by(*ordering)
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all())
+    return {
+        "items": _serialize_rows(session, rows),
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "pages": (total + limit - 1) // limit if total else 0,
+        "view": view,
+    }
+
+
+def inbox_filter_counts(
+    session: Session,
+    organization: Organization,
+    *,
+    channel: str | None = None,
+    assignee_id: str | None = None,
+    unassigned: bool = False,
+    priority: str | None = None,
+    tag: str | None = None,
+    team: str | None = None,
+    query: str | None = None,
+    date_from=None,
+    date_to=None,
+    sla_hours: int = 4,
+    me_id: str | None = None,
+) -> dict:
+    """Counts per inbox view calculated from authorized SQL records."""
+    now_dt = now()
+    base = _inbox_base_conditions(
+        organization, channel=channel, assignee_id=assignee_id,
+        unassigned=unassigned, priority=priority, tag=tag, team=team,
+        query=query, date_from=date_from, date_to=date_to,
+    )
+    views: dict[str, int] = {}
+    for view in INBOX_VIEWS:
+        extra = _inbox_view_condition(
+            view, organization=organization, me_id=me_id, team=team,
+            sla_hours=sla_hours, now_dt=now_dt,
+        )
+        views[view] = int(session.scalar(
+            select(func.count(Conversation.id)).where(and_(*base, *extra))
+        ) or 0)
+    channel_rows = session.execute(
+        select(Conversation.channel, func.count(Conversation.id))
+        .where(and_(*base))
+        .group_by(Conversation.channel)
+    ).all()
+    return {
+        "views": views,
+        "total": views.get("all", 0),
+        "channels": {str(ch): int(cnt) for ch, cnt in channel_rows},
+    }
+
+
+def bulk_update_conversations(
+    session: Session,
+    organization: Organization,
+    conversation_ids: list[str],
+    action: str,
+    *,
+    assignee_id: str | None = None,
+    snoozed_until=None,
+    priority: str | None = None,
+    team: str | None = None,
+    tag: str | None = None,
+) -> dict:
+    """Apply one authorized action to many tenant conversations."""
+    wanted = list(dict.fromkeys(str(cid) for cid in conversation_ids if cid))[:500]
+    if not wanted:
+        raise ValueError("Select at least one conversation.")
+    rows = list(session.scalars(select(Conversation).where(
+        Conversation.organization_id == organization.id,
+        Conversation.id.in_(wanted),
+    )).all())
+    timestamp = now()
+    for conv in rows:
+        if action == "assign":
+            if not assignee_id:
+                raise ValueError("assignee_id is required for assign.")
+            conv.assignee_id = assignee_id
+        elif action == "unassign":
+            conv.assignee_id = None
+        elif action == "mark_read":
+            conv.unread_count = 0
+        elif action == "mark_unread":
+            conv.unread_count = max(1, conv.unread_count or 0)
+        elif action == "resolve":
+            conv.status = "resolved"
+            conv.resolved_at = timestamp
+            conv.snoozed_until = None
+        elif action == "reopen":
+            conv.status = "open"
+            conv.resolved_at = None
+            conv.snoozed_until = None
+        elif action == "snooze":
+            if snoozed_until is None:
+                raise ValueError("snoozed_until is required for snooze.")
+            conv.status = "snoozed"
+            conv.snoozed_until = snoozed_until
+        elif action == "priority":
+            if priority not in ("low", "normal", "high", "urgent"):
+                raise ValueError("A valid priority is required.")
+            conv.priority = priority
+        elif action == "team":
+            conv.team = (team or None)
+        elif action == "add_tag":
+            clean = (tag or "").strip()
+            if not clean:
+                raise ValueError("tag is required for add_tag.")
+            current = list(conv.tags or [])
+            if clean not in current:
+                conv.tags = [*current, clean][:50]
+        elif action == "remove_tag":
+            clean = (tag or "").strip()
+            if not clean:
+                raise ValueError("tag is required for remove_tag.")
+            conv.tags = [t for t in (conv.tags or []) if t != clean]
+        else:
+            raise ValueError(f"Unknown bulk action '{action}'.")
+    session.flush()
+    updated_ids = [conv.id for conv in rows]
+    session.commit()
+    return {
+        "updated": len(updated_ids),
+        "ignored": len(wanted) - len(updated_ids),
+        "ids": updated_ids,
+    }
+

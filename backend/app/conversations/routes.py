@@ -6,6 +6,7 @@ administration need ``manager``.
 
 import json
 import logging
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
@@ -25,7 +26,9 @@ from app.conversations.providers import (
 from app.conversations.schemas import (
     AccountCreate,
     ConsentRequest,
+    ConversationBulkRequest,
     ConversationCreate,
+    ConversationSnoozeRequest,
     ConversationUpdate,
     NoteRequest,
     ReplyRequest,
@@ -122,22 +125,33 @@ def list_channel_capabilities(
         ).limit(1)
     )
     linkedin_connected = "linkedin" in connected_channels or linkedin_oauth is not None
+    accounts_by_channel: dict[str, list[dict]] = {}
+    for account in accounts:
+        if account.status == "connected":
+            accounts_by_channel.setdefault(account.channel, []).append({
+                "sender_id": account.sender_id,
+                "display_name": account.display_name,
+                "provider": account.provider,
+            })
     return {
         "channels": [
             {
                 "channel": "whatsapp",
                 "connected": "whatsapp" in connected_channels,
                 "capabilities": ["templates", "interactive_buttons", "media", "two_way_reply", "opt_out"],
+                "accounts": accounts_by_channel.get("whatsapp", []),
             },
             {
                 "channel": "email",
                 "connected": True,
                 "capabilities": ["html_body", "attachments", "threading", "two_way_reply", "unsubscribe"],
+                "accounts": [],
             },
             {
                 "channel": "sms",
                 "connected": "sms" in connected_channels,
                 "capabilities": ["plain_text", "two_way_reply", "opt_out"],
+                "accounts": accounts_by_channel.get("sms", []),
             },
             {
                 "channel": "instagram",
@@ -225,6 +239,99 @@ def list_conversations(
         query=query,
         limit=limit,
     )
+
+
+@router.get("/list")
+def list_conversations_filtered(
+    view: str = "all",
+    channel: str | None = None,
+    conversation_status: str | None = Query(default=None, alias="status"),
+    assignee_id: str | None = None,
+    unassigned: bool = False,
+    priority: str | None = None,
+    tag: str | None = None,
+    team: str | None = None,
+    query: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    sla_hours: int = Query(default=4, ge=1, le=168),
+    sort: str = "last_message_at",
+    order: str = "desc",
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=25, ge=1, le=100),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    """Server-side filtered, sorted and paginated inbox with per-view counts."""
+    if view not in service.INBOX_VIEWS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown inbox view '{view}'.")
+    me_id = ctx.user.id if ctx.user else None
+    result = service.list_conversations_page(
+        session, ctx.organization,
+        view=view, channel=channel, status_filter=conversation_status,
+        assignee_id=assignee_id, unassigned=unassigned, priority=priority,
+        tag=tag, team=team, query=query, date_from=date_from, date_to=date_to,
+        sla_hours=sla_hours, me_id=me_id, sort=sort, order=order,
+        page=page, limit=limit,
+    )
+    counts = service.inbox_filter_counts(
+        session, ctx.organization,
+        channel=channel, assignee_id=assignee_id, unassigned=unassigned,
+        priority=priority, tag=tag, team=team, query=query,
+        date_from=date_from, date_to=date_to, sla_hours=sla_hours,
+        me_id=me_id,
+    )
+    result["counts"] = counts
+    return result
+
+
+@router.get("/filter-counts")
+def get_inbox_filter_counts(
+    channel: str | None = None,
+    assignee_id: str | None = None,
+    unassigned: bool = False,
+    priority: str | None = None,
+    tag: str | None = None,
+    team: str | None = None,
+    query: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    sla_hours: int = Query(default=4, ge=1, le=168),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: Session = Depends(get_db),
+):
+    return service.inbox_filter_counts(
+        session, ctx.organization,
+        channel=channel, assignee_id=assignee_id, unassigned=unassigned,
+        priority=priority, tag=tag, team=team, query=query,
+        date_from=date_from, date_to=date_to, sla_hours=sla_hours,
+        me_id=ctx.user.id if ctx.user else None,
+    )
+
+
+@router.post("/bulk")
+def bulk_conversation_action(
+    data: ConversationBulkRequest,
+    request: Request,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    if data.assignee_id:
+        _validate_assignee(session, ctx, data.assignee_id)
+    try:
+        result = service.bulk_update_conversations(
+            session, ctx.organization, data.conversation_ids, data.action,
+            assignee_id=data.assignee_id, snoozed_until=data.snoozed_until,
+            priority=data.priority, team=data.team, tag=data.tag,
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    _audit(
+        session, ctx, request, "conversation_bulk_action", "conversation", ",".join(result["ids"])[:500],
+        {"action": data.action, "updated": result["updated"]},
+    )
+    session.commit()
+    return result
 
 
 @router.post("", status_code=201)
@@ -322,8 +429,44 @@ def update_conversation(
         conversation.team = values["team"]
     if values.get("tags") is not None:
         conversation.tags = values["tags"]
+    if "snoozed_until" in values:
+        conversation.snoozed_until = values["snoozed_until"]
+    if values.get("status") == "snoozed" and conversation.snoozed_until is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "snoozed_until is required to snooze a conversation.")
+    if values.get("status") in ("open", "resolved"):
+        conversation.snoozed_until = None
     session.commit()
     return service.conversation_detail(session, conversation)
+
+
+@router.post("/{conversation_id}/snooze")
+def snooze_conversation(
+    conversation_id: str,
+    data: ConversationSnoozeRequest,
+    request: Request,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    conversation = _conversation_or_404(session, ctx, conversation_id)
+    conversation.status = "snoozed"
+    conversation.snoozed_until = data.snoozed_until
+    conversation.resolved_at = None
+    _audit(session, ctx, request, "conversation_snoozed", "conversation", conversation.id,
+           {"snoozed_until": data.snoozed_until.isoformat()})
+    session.commit()
+    return service.conversation_detail(session, conversation)
+
+
+@router.post("/{conversation_id}/unread")
+def mark_unread(
+    conversation_id: str,
+    ctx: TenantContext = Depends(require_role("rep")),
+    session: Session = Depends(get_db),
+):
+    conversation = _conversation_or_404(session, ctx, conversation_id)
+    conversation.unread_count = max(1, conversation.unread_count or 0)
+    session.commit()
+    return {"id": conversation.id, "unread_count": conversation.unread_count}
 
 
 @router.post("/{conversation_id}/read")
@@ -361,6 +504,10 @@ def reply(
             cc=data.cc,
             bcc=data.bcc,
             attachment_ids=data.attachment_ids,
+            reply_mode=data.reply_mode,
+            forward_to=data.forward_to,
+            interactive_buttons=data.interactive_buttons,
+            body_format=data.body_format,
         )
     except SendingDisabled as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
@@ -796,6 +943,181 @@ def _extract_whatsapp_inbound(message: dict) -> dict | None:
     # Unknown/future types: keep a placeholder so the conversation timeline
     # shows something arrived; raw payload remains in provider_payload.
     return {"body": f"[{msg_type} message]"}
+
+
+# ---------------------- Messenger & Instagram webhooks ---------------------
+
+
+def _meta_channel_for_object(value: str | None) -> str | None:
+    return {"page": "messenger", "instagram": "instagram"}.get(str(value or "").lower())
+
+
+def _extract_meta_inbound(messaging: dict) -> dict | None:
+    """Normalize a Messenger/Instagram messaging event into stored text."""
+    message = messaging.get("message")
+    if isinstance(message, dict):
+        if message.get("is_echo"):
+            # Our own outbound message echoed back by Meta — never ingest as inbound.
+            return None
+        text = (message.get("text") or "").strip()
+        attachments = message.get("attachments") or []
+        if attachments and isinstance(attachments, list):
+            kinds = []
+            for att in attachments[:5]:
+                if not isinstance(att, dict):
+                    continue
+                kind = str((att.get("type") or "file")).strip().lower()
+                kinds.append(kind)
+            label = ", ".join(dict.fromkeys(kinds)) or "file"
+            placeholder = f"[{label} attachment]"
+            body = f"{text}\n{placeholder}".strip() if text else placeholder
+        else:
+            body = text
+        if not body:
+            body = "[message]"
+        return {
+            "body": body[:8000],
+            "external_id": str(message.get("mid") or "") or None,
+            "provider_payload": messaging,
+        }
+    postback = messaging.get("postback")
+    if isinstance(postback, dict):
+        title = (postback.get("title") or "").strip()
+        payload = (postback.get("payload") or "").strip()
+        body = title or payload or "[postback]"
+        return {
+            "body": body[:8000],
+            "external_id": str(postback.get("mid") or "") or None,
+            "provider_payload": messaging,
+        }
+    return None
+
+
+def _meta_event_timestamp_ms(messaging: dict) -> int | None:
+    raw = messaging.get("timestamp")
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+async def process_meta_messaging_webhook(request: Request, session: Session) -> dict:
+    """Process inbound Messenger and Instagram events.
+
+    Called by the shared ``POST /public/webhooks/meta`` endpoint after the
+    signature is verified (the same Meta app delivers Lead Ads, Messenger and
+    Instagram events). The organization is resolved only from the connected
+    ConversationAccount whose Page / Instagram id matches the trusted payload
+    recipient, never from an arbitrary request parameter.
+    """
+    raw = await request.body()
+    if not service.verify_meta_signature(raw, request.headers.get("x-hub-signature-256"), session=session):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid webhook signature.")
+    try:
+        payload = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid JSON body.")
+
+    channel = _meta_channel_for_object(payload.get("object"))
+    if channel is None:
+        return {"status": "ignored", "stored": 0, "reason": "unsupported_object"}
+
+    stored = 0
+    updated = 0
+    for entry in payload.get("entry", []) or []:
+        entry_id = str(entry.get("id") or "")
+        for messaging in entry.get("messaging", []) or []:
+            if not isinstance(messaging, dict):
+                continue
+            sender = messaging.get("sender") or {}
+            recipient = messaging.get("recipient") or {}
+            sender_id = str(sender.get("id") or "").strip()
+            recipient_id = str(recipient.get("id") or "").strip()
+            target_id = recipient_id or entry_id
+            if not target_id or not sender_id:
+                continue
+            if entry_id and recipient_id and entry_id != recipient_id:
+                logger.warning("Meta %s webhook entry/recipient mismatch; ignored", channel)
+                continue
+            account = session.scalar(
+                select(ConversationAccount).where(
+                    ConversationAccount.channel == channel,
+                    ConversationAccount.sender_id == target_id,
+                )
+            )
+            if account is None or account.status != "connected":
+                logger.warning("Meta %s webhook for unknown or inactive account %s", channel, target_id)
+                continue
+            organization = session.get(Organization, account.organization_id)
+            if organization is None:
+                continue
+
+            inbound = _extract_meta_inbound(messaging)
+            if inbound is not None:
+                _, _msg, created = service.ingest_inbound(
+                    session,
+                    organization,
+                    channel=channel,
+                    sender_address=sender_id,
+                    body=inbound["body"],
+                    external_id=inbound["external_id"],
+                    external_thread_id=sender_id,
+                    provider_payload=inbound["provider_payload"],
+                )
+                if created:
+                    stored += 1
+                continue
+
+            delivery = messaging.get("delivery")
+            if isinstance(delivery, dict):
+                mids = [str(m) for m in (delivery.get("mids") or []) if m]
+                if mids:
+                    rows = session.scalars(
+                        select(ConversationMessage).where(
+                            ConversationMessage.organization_id == organization.id,
+                            ConversationMessage.external_id.in_(mids),
+                        )
+                    ).all()
+                    for row in rows:
+                        if row.status in ("queued", "sent"):
+                            row.status = "delivered"
+                            updated += 1
+                    session.commit()
+                continue
+
+            read = messaging.get("read")
+            if isinstance(read, dict):
+                watermark = read.get("watermark")
+                conversation = session.scalar(
+                    select(Conversation).where(
+                        Conversation.organization_id == organization.id,
+                        Conversation.channel == channel,
+                        Conversation.external_thread_id == sender_id,
+                    )
+                )
+                if conversation is not None and watermark:
+                    from datetime import datetime, timezone
+                    try:
+                        cutoff = datetime.fromtimestamp(int(watermark) / 1000, tz=timezone.utc)
+                    except (TypeError, ValueError, OSError):
+                        cutoff = None
+                    rows = session.scalars(
+                        select(ConversationMessage).where(
+                            ConversationMessage.conversation_id == conversation.id,
+                            ConversationMessage.direction == "outbound",
+                            ConversationMessage.status.in_(["sent", "delivered"]),
+                        )
+                    ).all()
+                    for row in rows:
+                        created_at = row.created_at
+                        if created_at is not None and created_at.tzinfo is None:
+                            created_at = created_at.replace(tzinfo=timezone.utc)
+                        if cutoff is None or created_at is None or created_at <= cutoff:
+                            row.status = "read"
+                            updated += 1
+                    session.commit()
+                continue
+    return {"status": "ok", "stored": stored, "updated": updated}
 
 
 @webhook_router.post("/sms")

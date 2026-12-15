@@ -97,6 +97,9 @@ from app.ocr.routes import router as ocr_router
 from app.tenant_integrations.routes import router as tenant_integrations_router
 from app.landing.routes import router as landing_router, public_router as landing_public_router
 from app.developer.routes import router as developer_router
+from app.portals.routes import router as portals_router
+from app.portals.public import public_router as portals_public_router
+from app.industries.routes import router as industries_router
 from app.auth.dependencies import get_tenant_context, TenantContext
 from app.config import settings
 from app.telemetry import init_telemetry
@@ -221,6 +224,12 @@ app.include_router(landing_public_router)
 app.include_router(landing_public_router, prefix="/api")
 app.include_router(developer_router)
 app.include_router(developer_router, prefix="/api")
+app.include_router(portals_router)
+app.include_router(portals_router, prefix="/api")
+app.include_router(portals_public_router)
+app.include_router(portals_public_router, prefix="/api")
+app.include_router(industries_router)
+app.include_router(industries_router, prefix="/api")
 
 cors_origins = settings.cors_origins
 allowed_origins = frozenset(cors_origins)

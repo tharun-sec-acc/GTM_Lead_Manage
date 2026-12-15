@@ -1,10 +1,10 @@
 # InsightPilots — Modular AI-Powered Business Growth & Sales Intelligence Platform
 
-InsightPilots (formerly Solwer GTM / GTMProspecting / RevOS — same codebase) is a production-grade, multi-tenant SaaS platform that unifies the entire customer lifecycle into a single connected system: **discover potential customers, understand them with AI intelligence, contact them across multiple channels, manage pipelines, close deals with CPQ and e-signatures, deliver projects, collect payments, support customers, and retain accounts**.
+InsightPilots (formerly Solwer GTM / GTMProspecting / RevOS — same codebase) is a multi-tenant SaaS platform that unifies the entire customer lifecycle into a single connected system: **discover potential customers, understand them with AI intelligence, contact them across multiple channels, manage pipelines, close deals with CPQ and e-signatures, deliver projects, collect payments, support customers, and retain accounts**.
 
 The platform is engineered around a **15-module role-aware workspace**, multi-tenant query isolation (`organization_id`), same-origin reverse-proxy routing to eliminate CORS issues, and enterprise-grade asynchronous processing via Celery and Redis.
 
-This file is the single source of truth for the repository: architecture, feature inventory, module status, known defects, and verification steps. All previous report/changelog/session documents have been consolidated here.
+Use the [modernization ledger](docs/architecture-modernization/IMPLEMENTATION_LEDGER.md) and [verification report](docs/architecture-modernization/VERIFICATION_REPORT.md) for current rollout gates. Older feature reports below describe their original test runs. Production certification is pending.
 
 ---
 
@@ -113,7 +113,7 @@ Permissions adapt to roles (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 
 | 4 | **CRM & Pipelines** | `/crm` | Custom pipelines, 5 default B2B stages, opportunity aging, weighted forecast, deal-risk scoring, industry templates, HubSpot/Salesforce/Zoho import wizard, two-way Zoho sync |
 | 5 | **Voice & Telephony** | `/telephony`, `/call/[id]` | Carrier-independent engine (Twilio/Vonage/Telnyx/Asterisk/SIP-trunk/simulator), policy-enforced outbound dialing, canonical call state machine + idempotent provider events, BYO phone numbers & SIP trunks, call blocklist, WebRTC softphone token endpoint, recording/transcript/sentiment, Sarvam voice-agent tools |
 | 6 | **Engage & Outreach** | `/followups`, `/omnichannel`, `/inbox` | Gmail/Microsoft/Zoho OAuth mailboxes, 1:1 & bulk outreach, multi-step sequences, unified omnichannel inbox — **WhatsApp Cloud API** (text, templates w/ components, interactive replies, media send/receive, reactions, locations, contacts, read receipts + typing, 24h-window enforcement, delivery-error capture), **Messenger & Instagram DM** (Meta OAuth-provisioned), **LinkedIn** (OAuth, member/org posts — no DM API exists), SMS, web chat |
-| 7 | **Marketing & Ads** | `/advertising`, `/campaigns` | Meta & Google Ads connections, spend/CPL metrics, conversion upload, audience targeting, first-touch campaign attribution |
+| 7 | **Marketing & Ads** | `/advertising`, `/campaigns` | Meta, Google Ads and LinkedIn Ads connections, campaign sync, daily spend/CPL metrics, lead form sync, conversion upload, first-touch campaign attribution |
 | 8 | **Website & Forms** | `/advertising`, `/p/[slug]` | Public honeypot-protected lead forms, GDPR consent, UTM capture, automatic CRM lead creation, embeddable snippets |
 | 9 | **Calendar & Meetings** | `/meetings`, `/book/[slug]` | Public scheduling links, Google Meet & Teams conferencing, hold reservations, AI Minutes-of-Meeting, artifact sync |
 | 10 | **Commerce & CPQ** | `/commerce`, `/deal-rooms`, `/invoice/[token]` | Product/SKU catalog, CPQ quote builder, discount tiers, proposals, public e-signature, invoices with **shareable sign-and-download links** (`POST /commerce/invoices/{id}/share` → `/invoice/{token}` public page: view, typed-name consent signature with SHA-256 document hash + IP/timestamp audit, PDF download, pay link), multi-currency invoices, Stripe/Razorpay settlement webhooks, digital buyer rooms |
@@ -152,7 +152,7 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 | Commerce, CPQ, proposals, e-sign, invoicing | ✅ Implemented | Public signing w/ IP+timestamp audit; internal audit trail is **not** a legal e-signature (see §7) |
 | Project delivery from won deals | ✅ Implemented | `/projects/from-deal/{id}` handoff |
 | Marketing automation journeys | ✅ Implemented | Triggers, conditions, delays, approval gates, SSRF-guarded HTTP nodes |
-| Advertising capture & attribution | ✅ Implemented | Meta/Google ads, forms, UTM, CPL |
+| Advertising capture & attribution | ✅ Implemented | Meta/Google/LinkedIn ads, forms, UTM, CPL |
 | Sales engagement & follow-ups | ✅ Implemented | Mailbox-scoped sends, sequences, click tracking, reply sync |
 | Meetings & public booking | ✅ Implemented | Google/Teams links, holds, AI MoM |
 | Company & market intelligence | ✅ Implemented | Bedrock-grounded research, cited evidence |
@@ -208,9 +208,9 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 
 ## 6. Database & Migrations
 
-Alembic-managed, strictly additive, tenant-scoped. Chain: `0001` → `0052_telephony_runtime` (head), plus hash-revision files (`08704140955b`, `90a32bdfdc2e`, `a23dfc0ad970`). Notable milestones:
+The current working tree migrates through `0060_event_cursor`. It requires local revisions 0054 through 0058. See the [deployment guide](docs/operations/DEPLOYMENT_GUIDE.md) before upgrading.
 
-- `0052` telephony runtime (extensions, trunk sync state, call pipeline status) · `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering · `0046` invoice digital signing · `0047` LinkedIn OAuth states · `0048` Meta OAuth states · `0049` Twilio OAuth states · `0050` telephony engine (numbers/trunks/blocklist/call events + CallRecord carrier fields) · `0051` customer context (identities/facts/briefings/merge audit) · `0052` telephony runtime (SIP extensions, trunk/extension engine sync, recording/transcript/summary pipeline status).
+- `0052` telephony runtime (extensions, trunk sync state, call pipeline status) · `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering · `0046` invoice digital signing · `0047` LinkedIn OAuth states · `0048` Meta OAuth states · `0049` Twilio OAuth states · `0050` telephony engine (numbers/trunks/blocklist/call events + CallRecord carrier fields) · `0051` customer context (identities/facts/briefings/merge audit) · `0052` telephony runtime (SIP extensions, trunk/extension engine sync, recording/transcript/summary pipeline status) · `0053` call fact status · `0054` portals · `0055` AI agents · `0056` industry editions · `0057` provider recording retrieval fields · `0058` conversation snooze (`snoozed_until`).
 
 Migration `0044`'s `down_revision` must reference revision id `'0043'` (not the filename slug) — verified fixed 2026-12-11.
 
@@ -239,7 +239,7 @@ Verified during the 2026-12-10/11 audit. Severity: H=high, M=medium, L=low.
 - The shared booking organizer binds to one workspace via `BOOKING_CALENDAR_ORGANIZATION_ID`.
 - The public WebCall is a labeled text demo (mic off). Browser-to-browser audio and carrier calls need working provider connections before audio/NAT/reconnect testing.
 - Aadhaar OTP controls simulate verification. WhatsApp template submission/refresh reflects real Meta status only.
-- The legacy market-intelligence feed is platform-shared; keep it out of tenant launch claims until source/watchlist/webhook isolation is fully wired (account signals workspace is already tenant-scoped).
+- The legacy market feed supports one audited owner. Configure MARKET_FEED_ORGANIZATION_ID after reviewing historical data. Production feed access is disabled without it.
 - Open/click tracking is approximate (mail clients auto-load or block images).
 - OCR uploads enter review before affecting lead financials; unreadable documents stay in review.
 
@@ -414,18 +414,89 @@ Warm cream background `#faf8f5`, white cards `#ffffff`, borders `#eae6df`, obsid
 - `GET /auth/google/status` → `{enabled}` so the UI self-hides when unconfigured.
 - Errors redirect to `/login?google_error=<reason>` (access_denied, email_unverified, account_disabled, token_exchange).
 - Tracing: callback wrapped in `business_span("auth.google_login")` with bounded attributes (provider, email domain only — no PII); token-exchange/verify failures logged + span-marked.
-- Frontend: shared `components/google-signin-button.tsx` on `/login` and `/register` (hidden unless configured); `app/auth/callback/page.tsx` consumes `#access_token`/`#refresh_token` fragment (never hits server logs), validates via `/auth/me`, stores `gtm_access_token`, full-navigates to the sanitized redirect.
+- The frontend callback verifies the HttpOnly cookie session with `/auth/me`. Google redirects carry only the local destination. The browser discards legacy token fragments and cached bearer credentials.
 - Config: reuses `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (same client as Workspace — whitelist `{BACKEND}/auth/google/callback` too); new `GOOGLE_LOGIN_REDIRECT_URI` + `FRONTEND_BASE_URL` settings; documented in `.env.example` / `.env.production.example`.
 - Verified: 6/6 new tests (status gating, consent redirect, signup provisioning, bad-state rejection, unverified-email error, existing-user org reuse); 24/24 auth regression tests pass; `tsc --noEmit` clean. Live Google consent requires real OAuth client credentials — external setup, not code.
 
-**Still open**
-- **Not yet built**: unified multi-channel composer (existing per-channel composer remains), left-panel SLA/snooze/missed-call filter tabs, WebSocket transport (SSE used per spec's one-way allowance), provider-URL recording download for non-Asterisk providers, attended transfer, SIPp harness, live PSTN verification (carrier credentials — D-05 open), mobile VoIP app.
+---
 
-1. **Meta Embedded Signup JS snippet** — backend (`config_id` authorize + `/meta/assets/whatsapp`) is ready; needs the Meta JS SDK on the frontend to capture `waba_id`/`phone_number_id` during WhatsApp onboarding.
-2. **Messenger/Instagram inbound webhooks** — outbound send works; inbound needs per-page webhook subscription + a `/public/webhooks/meta` endpoint.
-3. **Inbound WhatsApp media rendering** — media ids are stored in `provider_payload`; `download_media` exists but no inbox UI/endpoint renders attachments yet.
-4. **Twilio token consumers** — OAuth plumbing is ready but telephony is currently WebRTC/mock; wire `TwilioOAuthClient.api_request()` when real Twilio SMS/voice REST calls land.
-5. **LinkedIn org scopes** — add `w_organization_social`/`rw_organization_admin` to `LINKEDIN_SCOPES` only after the LinkedIn app has Community Management/Marketing products approved.
-6. **Observability stack first run** — `docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d` (heavy image pulls); dashboards provisioned but queries unverified against live data.
-7. **90-day aggregated metrics tier** — needs Thanos/Mimir or remote_write; local Prometheus TSDB can't retain that long.
-8. **EC2 sizing** — recommended one `t3.xlarge` + 120GB gp3 for app + full observability stack.
+## 14. Final Communication Platform Pass (2026-12-15)
+
+This pass adds the missing backend, frontend and test pieces. It does not claim live carrier, Meta or Google verification.
+
+### Completed and verified through automated tests
+
+| Capability | Implementation | Verification in this pass |
+| :--- | :--- | :--- |
+| Provider-authenticated recording retrieval | `app/telephony/recording_retrieval.py`, hooks in `recording_pipeline.py`, routes in `app/telephony/routes.py`, migration `0057_provider_recordings` | `tests/test_recording_retrieval.py` (5 passed): HTTPS + host allowlist, DNS public-IP check, redirect block, ownership check on Twilio account paths, tenant credentials required, size/time caps, magic-byte media check, SHA-256 checksum, tenant-directory storage, idempotent re-retrieval, playback/download/delete/purge, tenant isolation |
+| Messenger + Instagram inbound webhooks | `process_meta_messaging_webhook` in `app/conversations/routes.py`; `app/advertising/routes.py` dispatches object `page`/`instagram` to it | `tests/test_meta_inbound_webhooks.py` (5 passed): verify token challenge, HMAC signature, tenant resolved only from connected `ConversationAccount` matching recipient id, message/postback ingestion, attachment placeholder, echo ignore, delivery/read status updates, idempotency, unknown object ignored |
+| Server-side inbox filters and management | `conversations/service.py` (views, counts, pagination, bulk update), routes `/inbox/list`, `/inbox/filter-counts`, `/inbox/bulk`, `/inbox/{id}/snooze`, `/inbox/{id}/unread`; migration `0058_conversation_snooze`; `/omnichannel` view chips, counts, quick actions and bulk-select wired to these APIs | `tests/test_inbox_filters.py` (3 passed): view filters, counts, pagination, snooze, unread, bulk assignment/read/resolve, org isolation |
+| Meta Embedded Signup | `POST /meta/embedded-signup`, `GET /meta/embedded-signup/config`; `MetaOAuthClient.exchange_code(..., redirect_uri="")`; `MetaService.complete_embedded_signup`; `components/meta-embedded-signup.tsx` mounted on Meta card in `/settings/integrations` | `tests/test_meta_embedded_signup.py` (4 passed): config endpoint without secret, 401 unauthenticated, 403 read-only, mock Graph code exchange with no redirect URI, page + Instagram + WhatsApp account registration for the authenticated org only, WABA phone discovery, failed exchange leaves no connection |
+| SIPp load-test harness | `sipp/uas_call.xml`, `sipp/uac_call.xml`, `sipp/register_uac.xml`, `scripts/run_sipp_load.sh` (refuses non-loopback/non-private targets), `scripts/summarize_sipp.py` | Not executed here: no `sipp` binary and no controlled telephony stack were available on this machine. No concurrency numbers are claimed. |
+
+### Earlier items in this pass set (reported previously, not re-run on 2026-12-15)
+
+- Portals backend + partner/vendor tabs, configurable AI agents with actions, industry editions: focused tests 14 passed; frontend typecheck clean.
+
+### Composer capability matrix (current state)
+
+The existing `components/unified-composer.tsx` already covers draft autosave per conversation/channel/mode, AI-assisted draft text, SMS GSM-7/UCS-2 segment count, To/CC/BCC fields, channel selection, internal notes and provider-aware send through the existing send API. This pass did not add reply-all/forward thread preservation, rich-text attachments UI, WhatsApp template/interactive composer controls or delivery-state rendering. These remain partial gaps, not claimed complete.
+
+### Provider readiness matrix
+
+| Provider | Outbound send | Inbound webhook | Recording retrieval | Live verification |
+| :--- | :---: | :---: | :---: | :--- |
+| Asterisk 20 (self-hosted) | Implemented | Implemented (ARI/AMI) | Local pipeline + checksum | Needs live telephony stack |
+| Twilio | Implemented | Implemented | Implemented (authenticated `.json` → `.wav`) | Blocked on credentials |
+| Vonage | Implemented | Implemented | Implemented (authenticated API) | Blocked on credentials |
+| Telnyx | Implemented | Implemented | Implemented where recording URL is returned | Blocked on credentials |
+| WhatsApp Cloud API | Implemented | Implemented | Not applicable | Blocked on Meta credentials/review |
+| Messenger / Instagram | Implemented | Implemented this pass | Not applicable | Blocked on Meta app/webhook setup |
+| SMS/Email via existing providers | Implemented | Implemented | Not applicable | Needs live credentials for send checks |
+
+### Meta integration status
+
+- Backend OAuth, Embedded Signup code exchange and WhatsApp asset registration are covered by mocked Graph tests.
+- Frontend SDK component loads the Facebook JS SDK with non-secret app id/config id from an authenticated backend endpoint. The app secret stays on the server.
+- Live Embedded Signup needs `META_APP_ID`, `META_APP_SECRET`, `META_OAUTH_CONFIG_ID` and Meta app configuration (WhatsApp product, redirect/allowed domains, webhook callback subscription for `page`/`instagram`, app review where required).
+
+### Checks run on 2026-12-15
+
+| Check | Result |
+| :--- | :--- |
+| `pytest tests/test_inbox_filters.py tests/test_meta_inbound_webhooks.py tests/test_recording_retrieval.py tests/test_meta_embedded_signup.py -q` (17 tests) | First run: 16 passed, 1 failed (config endpoint allowed anonymous fallback). Fixed route to require an authenticated user. Rerun `tests/test_meta_embedded_signup.py`: 4 passed. All 17 now pass individually/collectively across the two runs. |
+| `python -m compileall -q app` | Passed (exit 0) |
+| `alembic heads` | `0058_conversation_snooze (head)` |
+| Frontend `npm run typecheck` | Passed (exit 0) |
+| Frontend `npm run build` | Passed (exit 0), compiled all 50 routes |
+| Full backend regression suite | Not run in this pass |
+| Playwright / two-browser audio / live SSE / SIPp / Connect stack / fresh+upgrade DB migrations | Not run in this pass |
+
+### Remaining external blockers
+
+- Live carrier and PSTN verification: Twilio/Vonage/Telnyx/trunk credentials and authorization for paid test calls. D-05 stays open.
+- Meta live verification: Meta app credentials, Embedded Signup configuration and webhook subscription approval.
+- Google live OAuth verification: real Google OAuth credentials and a consent flow. Setup steps remain: create a Google Cloud OAuth web client, add `{PUBLIC_BASE_URL}/auth/google/callback` as an authorized redirect URI (and the frontend origin where used), set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` plus `GOOGLE_LOGIN_REDIRECT_URI`/`FRONTEND_BASE_URL`, then test sign-in, new registration, invalid state, expired state and logout.
+- Live SIPp benchmark numbers: run `scripts/run_sipp_load.sh` against the controlled internal Asterisk stack and record results before stating capacity.
+
+### Setup and verification commands
+
+```bash
+# Backend focused tests (from backend/)
+PYTHONPATH=. python -m pytest tests/test_inbox_filters.py tests/test_meta_inbound_webhooks.py tests/test_recording_retrieval.py tests/test_meta_embedded_signup.py -q
+python -m alembic upgrade head
+# Frontend
+cd frontend && npm run typecheck && npm run build
+# SIPp against controlled internal SIPp UAS (signalling, then media)
+TARGET_HOST=127.0.0.1 TARGET_PORT=5070 DESTINATION=1001 MEDIA=0 scripts/run_sipp_load.sh
+TARGET_HOST=127.0.0.1 TARGET_PORT=5070 DESTINATION=1001 MEDIA=1 scripts/run_sipp_load.sh
+# Telephony stack
+sipp -sf sipp/register_uac.xml 127.0.0.1:5060 -s 1001 -m 1 -trace_err
+```
+
+### Remaining open items
+
+- Composer depth listed above (reply-all/forward thread preservation, rich-text attachments, WhatsApp template/interactive UI, delivery-state UI).
+- Live verification items listed above (PSTN, Meta, Google, SIPp, full regression, Playwright, audio tests).
+- Twilio OAuth REST consumers and LinkedIn org scopes remain as previously documented.
+- Observability stack live-data query verification and 90-day metrics tier remain as previously documented.

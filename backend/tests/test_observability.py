@@ -108,12 +108,12 @@ def test_business_span_sanitizes_sensitive_attributes():
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    previous = trace.get_tracer_provider()
-    trace.set_tracer_provider(provider)
     try:
-        # Rebind the module tracer so it uses the test provider.
+        # Rebind the module tracer to the test provider without touching the
+        # process-global OTel provider (which app telemetry may already own).
         import app.observability.spans as spans_mod
-        spans_mod._tracer = trace.get_tracer("insightpilots-test", "1.0.0")
+        previous_tracer = spans_mod._tracer
+        spans_mod._tracer = provider.get_tracer("insightpilots-test", "1.0.0")
         with business_span(
             "test.secret",
             module="test",
@@ -135,7 +135,7 @@ def test_business_span_sanitizes_sensitive_attributes():
         assert "sk-PLANTED-SECRET" not in str(attrs)
         assert "hunter2" not in str(attrs)
     finally:
-        trace.set_tracer_provider(previous)
+        spans_mod._tracer = previous_tracer
 
 
 # ---------------------------------------------------------------------------

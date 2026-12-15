@@ -38,6 +38,7 @@ from app.advertising.models import (
 )
 from app.advertising.providers import (
     GoogleAdsClient,
+    LinkedInAdsClient,
     MetaAdsClient,
     ProviderError,
     ProviderNotConfigured,
@@ -291,7 +292,51 @@ def connection_token(connection: AdConnection, session: Session | None = None) -
         refreshed = refresh_google_access_token_if_needed(session, connection)
         if refreshed:
             return refreshed
+    if session is not None and connection.provider == "linkedin" and connection.refresh_token_encrypted:
+        refreshed = refresh_linkedin_access_token_if_needed(session, connection)
+        if refreshed:
+            return refreshed
     return decrypt_token(connection.access_token_encrypted)
+
+
+def refresh_linkedin_access_token_if_needed(session: Session, connection: AdConnection) -> str | None:
+    """Refresh an expired LinkedIn Marketing API token using the stored refresh token."""
+    from app.config import settings
+
+    fallback = decrypt_token(connection.access_token_encrypted) if connection.access_token_encrypted else None
+    if connection.provider != "linkedin" or not connection.refresh_token_encrypted:
+        return fallback
+    expires_at = connection.token_expires_at
+    if expires_at and to_utc(expires_at) and to_utc(expires_at) > now() + timedelta(minutes=5):
+        return fallback
+    client_id = (settings.linkedin_client_id or "").strip()
+    client_secret = (settings.linkedin_client_secret or "").strip()
+    refresh_token = decrypt_token(connection.refresh_token_encrypted)
+    if not (client_id and client_secret and refresh_token):
+        return fallback
+    try:
+        res = httpx.post(
+            "https://www.linkedin.com/oauth/v2/accessToken",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+                "client_id": client_id,
+                "client_secret": client_secret,
+            },
+            timeout=15.0,
+        )
+        if res.status_code == 200:
+            payload = res.json()
+            new_access_token = payload.get("access_token")
+            if new_access_token:
+                connection.access_token_encrypted = encrypt_token(new_access_token)
+                expires_in = int(payload.get("expires_in") or 5184000)
+                connection.token_expires_at = now() + timedelta(seconds=expires_in)
+                session.commit()
+                return new_access_token
+    except Exception as exc:
+        logger.warning("Failed to refresh LinkedIn Ads access token: %s", exc)
+    return fallback
 
 
 def _mark_sync_failure(session: Session, connection: AdConnection, message: str) -> None:
@@ -429,6 +474,40 @@ def record_daily_metrics(
     return recorded
 
 
+def _linkedin_api_version(connection: AdConnection) -> str | None:
+    return str((connection.metadata_json or {}).get("api_version") or "") or None
+
+
+def _sync_linkedin(
+    session: Session, organization: Organization, connection: AdConnection, token: str
+) -> dict:
+    client = LinkedInAdsClient(token, version=_linkedin_api_version(connection))
+    campaigns = client.fetch_campaigns(connection.external_account_id)
+    stats = upsert_campaigns(session, organization, connection, campaigns)
+    since = date.today() - timedelta(days=29)
+    campaign_ids = [str(row.get("external_id")) for row in campaigns if row.get("external_id")]
+    insights = client.fetch_daily_insights(
+        connection.external_account_id,
+        since,
+        date.today(),
+        campaign_ids=campaign_ids or None,
+    )
+    by_campaign: dict[str, list[dict]] = {}
+    for row in insights:
+        by_campaign.setdefault(str(row.get("campaign_external_id")), []).append(row)
+    metrics = 0
+    for external_id, rows in by_campaign.items():
+        campaign = session.scalar(
+            select(AdCampaign).where(
+                AdCampaign.connection_id == connection.id,
+                AdCampaign.external_id == external_id,
+            )
+        )
+        if campaign:
+            metrics += record_daily_metrics(session, organization, campaign, rows)
+    return {**stats, "metrics": metrics}
+
+
 def sync_connection(
     session: Session, organization: Organization, connection: AdConnection
 ) -> dict:
@@ -466,6 +545,8 @@ def sync_connection(
                 if campaign:
                     metrics += record_daily_metrics(session, organization, campaign, rows)
             return {**stats, "metrics": metrics}
+        elif connection.provider == "linkedin":
+            return _sync_linkedin(session, organization, connection, token)
         else:
             from app.config import settings
             dev_token = (connection.metadata_json or {}).get("developer_token") or settings.google_ads_developer_token
@@ -915,6 +996,236 @@ def process_meta_leadgen(
     )
 
 
+def linkedin_lead_fields(element: dict) -> dict:
+    """Normalize a LinkedIn Lead Gen Form response into CRM lead fields."""
+    collected: dict[str, str] = {}
+    extra_questions: dict[str, str] = {}
+    response = element.get("formResponse") or element.get("versionedFormResponse") or {}
+    known = {
+        "FIRST_NAME", "LAST_NAME", "FULL_NAME", "EMAIL", "WORK_EMAIL",
+        "PHONE_NUMBER", "PHONE", "MOBILE_PHONE", "WORK_PHONE_NUMBER",
+        "COMPANY_NAME", "COMPANY", "BUSINESS_NAME", "JOB_TITLE", "TITLE",
+        "CITY", "STATE", "PROVINCE", "POSTAL_CODE", "ZIP_CODE", "COUNTRY",
+        "MESSAGE",
+    }
+    for answer in response.get("answers") or []:
+        key = str(answer.get("questionType") or answer.get("questionId") or "").upper().strip()
+        if not key:
+            continue
+        values = answer.get("response") or {}
+        value = values.get("text")
+        if value in (None, ""):
+            value = ((values.get("optionSelection") or {}).get("option") or "")
+        if value in (None, ""):
+            value = ""
+        val = str(value).strip()
+        if not val:
+            continue
+        collected[key] = val
+        if key not in known:
+            extra_questions[key] = val
+
+    name = collected.get("FULL_NAME") or " ".join(
+        part for part in (collected.get("FIRST_NAME"), collected.get("LAST_NAME")) if part
+    )
+    email = collected.get("WORK_EMAIL") or collected.get("EMAIL")
+    phone = (
+        collected.get("WORK_PHONE_NUMBER")
+        or collected.get("PHONE_NUMBER")
+        or collected.get("MOBILE_PHONE")
+        or collected.get("PHONE")
+    )
+    company = (
+        collected.get("COMPANY_NAME")
+        or collected.get("BUSINESS_NAME")
+        or collected.get("COMPANY")
+    )
+    title = collected.get("JOB_TITLE") or collected.get("TITLE")
+    state = collected.get("STATE") or collected.get("PROVINCE")
+    postal = collected.get("POSTAL_CODE") or collected.get("ZIP_CODE")
+
+    return {
+        "name": name or None,
+        "email": email or None,
+        "phone": phone or None,
+        "company": company or None,
+        "title": title or None,
+        "message": collected.get("MESSAGE") or None,
+        "city": collected.get("CITY") or None,
+        "state": state or None,
+        "postal_code": postal or None,
+        "extra_fields": extra_questions,
+    }
+
+
+def resolve_or_create_linkedin_form(
+    session: Session,
+    organization: Organization,
+    form_id: str | None,
+    *,
+    name: str | None = None,
+) -> LeadCaptureForm | None:
+    """Find or mirror a LinkedIn Lead Gen Form for this organization."""
+    if not form_id:
+        return None
+    form = session.scalar(
+        select(LeadCaptureForm).where(
+            LeadCaptureForm.organization_id == organization.id,
+            LeadCaptureForm.provider == "linkedin",
+            LeadCaptureForm.provider_form_id == str(form_id),
+        )
+    )
+    if form:
+        return form
+    slug = f"linkedin-form-{str(form_id)[:15]}-{uuid.uuid4().hex[:6]}"
+    form = LeadCaptureForm(
+        organization_id=organization.id,
+        name=name or f"LinkedIn Lead Form {form_id}",
+        slug=slug,
+        provider="linkedin",
+        provider_form_id=str(form_id),
+        fields=["first_name", "last_name", "email", "phone_number", "company_name", "job_title"],
+        is_active=True,
+    )
+    session.add(form)
+    session.commit()
+    session.refresh(form)
+    return form
+
+
+def sync_linkedin_leads(
+    session: Session,
+    organization: Organization,
+    connection: AdConnection,
+    *,
+    since: date | None = None,
+    until: date | None = None,
+) -> dict:
+    """Pull LinkedIn Lead Gen Form responses into CRM leads (idempotent)."""
+    token = connection_token(connection, session=session)
+    if not token:
+        raise ProviderNotConfigured(
+            f"LinkedIn account '{connection.external_account_id}' has no stored token. "
+            "Connect it with a token approved for the Marketing API first."
+        )
+    until = until or date.today()
+    since = since or (until - timedelta(days=29))
+    client = LinkedInAdsClient(token, version=_linkedin_api_version(connection))
+    try:
+        responses = client.fetch_lead_form_responses(connection.external_account_id, since, until)
+    except ProviderError as exc:
+        _mark_sync_failure(session, connection, str(exc))
+        raise
+
+    accepted = duplicates = rejected = 0
+    for element in responses:
+        element_id = str(element.get("id") or element.get("responseId") or "").strip()
+        if not element_id:
+            continue
+        form_urn = element.get("leadForm") or element.get("form") or ""
+        form_id = str(form_urn).rsplit(":", 1)[-1] if form_urn else None
+        campaign_urn = element.get("campaign") or ""
+        campaign_id = str(campaign_urn).rsplit(":", 1)[-1] if campaign_urn else None
+        existing = session.scalar(
+            select(CapturedSubmission).where(
+                CapturedSubmission.organization_id == organization.id,
+                CapturedSubmission.provider == "linkedin",
+                CapturedSubmission.provider_submission_id == element_id,
+            )
+        )
+        if existing:
+            duplicates += 1
+            continue
+        fields = linkedin_lead_fields(element)
+        if not fields.get("email") and not fields.get("phone"):
+            rejected += 1
+            continue
+        form = resolve_or_create_linkedin_form(session, organization, form_id) if form_id else None
+        submission = record_submission(
+            session,
+            organization,
+            provider="linkedin",
+            fields=fields,
+            form=form,
+            provider_submission_id=element_id,
+            provider_form_id=form_id,
+            campaign_external_id=campaign_id,
+            source="linkedin_lead_gen",
+            payload=element,
+        )
+        if submission.status == "accepted":
+            accepted += 1
+        elif submission.status == "duplicate":
+            duplicates += 1
+        else:
+            rejected += 1
+
+    connection.last_synced_at = now()
+    connection.status = "connected"
+    connection.last_error = None
+    session.commit()
+    return {
+        "fetched": len(responses),
+        "accepted": accepted,
+        "duplicates": duplicates,
+        "rejected": rejected,
+    }
+
+
+def send_linkedin_conversion(
+    session: Session,
+    organization: Organization,
+    connection: AdConnection,
+    *,
+    conversion_urn: str,
+    email: str,
+    event_id: str | None = None,
+    value_cents: int | None = None,
+    currency: str = "INR",
+    event_time_ms: int | None = None,
+) -> dict:
+    """Send an approved conversion event to LinkedIn with a hashed email."""
+    token = connection_token(connection, session=session)
+    if not token:
+        raise ProviderNotConfigured(
+            f"LinkedIn account '{connection.external_account_id}' has no stored token. "
+            "Connect it with a token approved for the Marketing API first."
+        )
+    clean_email = (email or "").strip().lower()
+    if not clean_email:
+        raise ValueError("An email address is required to send a LinkedIn conversion event.")
+    client = LinkedInAdsClient(token, version=_linkedin_api_version(connection))
+    payload: dict = {
+        "conversion": conversion_urn,
+        "conversionHappenedAt": int(
+            event_time_ms or int(datetime.now(timezone.utc).timestamp() * 1000)
+        ),
+        "user": {
+            "userIds": [
+                {
+                    "idType": "EMAIL",
+                    "idValue": hashlib.sha256(clean_email.encode("utf-8")).hexdigest(),
+                }
+            ]
+        },
+    }
+    if event_id:
+        payload["eventId"] = str(event_id)
+    if value_cents is not None:
+        amount = (Decimal(int(value_cents)) / Decimal(100)).quantize(Decimal("0.01"))
+        payload["conversionValue"] = {
+            "amount": str(amount),
+            "currencyCode": currency.upper()[:3],
+        }
+    response = client.send_conversion_event(payload)
+    return {
+        "sent": True,
+        "conversion_urn": conversion_urn,
+        "event_id": event_id,
+        "response": response or {},
+    }
+
+
 # ------------------------------- reporting --------------------------------
 
 
@@ -943,12 +1254,13 @@ def _attributed_leads(
     source_providers = {
         "facebook": "meta", "instagram": "meta", "meta": "meta",
         "google": "google", "adwords": "google",
+        "linkedin": "linkedin",
     }
     for touch, qualification in touches:
         if touch.lead_id in first_seen:
             continue
         provider = (
-            touch.channel if touch.channel in {"meta", "google"}
+            touch.channel if touch.channel in {"meta", "google", "linkedin"}
             else source_providers.get((touch.source or "").strip().lower())
         )
         candidates = [

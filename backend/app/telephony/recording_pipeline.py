@@ -1,9 +1,9 @@
-"""Durable recording → transcription → summary pipeline.
+"""Durable recording â†’ transcription â†’ summary pipeline.
 
-Stages: queued → downloading → stored → (transcribing → done | skipped) →
-summary queued → done. Files land in a tenant-isolated directory served only
+Stages: queued â†’ downloading â†’ stored â†’ (transcribing â†’ done | skipped) â†’
+summary queued â†’ done. Files land in a tenant-isolated directory served only
 through the authenticated playback endpoint. Asterisk recordings are written
-by MixMonitor into a shared volume as ``<channel_uniqueid>.wav`` — the ARI
+by MixMonitor into a shared volume as ``<channel_uniqueid>.wav`` â€” the ARI
 channel id equals the uniqueid, so ``provider_call_id`` maps directly.
 """
 from __future__ import annotations
@@ -62,7 +62,10 @@ def store_asterisk_recording(db: Session, call: CallRecord) -> bool:
     dest = _org_recording_path(call.organization_id, call.id)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
+    import hashlib
+    checksum = hashlib.sha256(dest.read_bytes()).hexdigest()
     call.recording_path = str(dest)
+    call.recording_checksum = checksum
     call.recording_status = "stored"
     call.recording_url = f"/telephony/calls/{call.id}/recording/file"
     db.commit()
@@ -71,7 +74,7 @@ def store_asterisk_recording(db: Session, call: CallRecord) -> bool:
 
 def transcribe_recording(db: Session, call: CallRecord) -> str | None:
     """Transcribe stored audio. Uses faster-whisper when installed; otherwise
-    marks the call skipped — calling itself never depends on this."""
+    marks the call skipped â€” calling itself never depends on this."""
     if call.transcript_status in ("done", "transcribing") or not call.recording_path:
         return call.transcript
     call.transcript_status = "transcribing"
@@ -236,13 +239,13 @@ from app.database import SessionLocal  # noqa: E402
 @celery_app.task(name="app.telephony.recording_pipeline", bind=True,
                  max_retries=3, default_retry_delay=60)
 def queue_recording_pipeline(self, call_id: str) -> dict:
-    """Store recording → transcribe → summarize. Idempotent per call."""
+    """Store recording â†’ transcribe â†’ summarize. Idempotent per call."""
     with SessionLocal() as db:
         call = db.get(CallRecord, call_id)
         if not call:
             return {"call_id": call_id, "result": "missing"}
-        # Provider-managed recordings (Twilio etc.) keep their URL; only
-        # Asterisk/local files go through the download stage.
+        # Asterisk writes local files; Twilio/Vonage/Telnyx recordings are
+        # downloaded with provider authentication into tenant storage.
         if call.provider == "asterisk" and call.recording_status == "none":
             call.recording_status = "downloading"
             db.commit()
@@ -250,6 +253,18 @@ def queue_recording_pipeline(self, call_id: str) -> dict:
                 call.recording_status = "failed"
                 db.commit()
                 return {"call_id": call_id, "result": "no_recording_file"}
+        elif (call.provider in ("twilio", "vonage", "telnyx")
+              and call.recording_url and call.recording_status in ("none", "failed")):
+            try:
+                from app.telephony.recording_retrieval import retrieve_provider_recording
+                retrieve_provider_recording(db, call.organization_id, call.id)
+                db.refresh(call)
+            except Exception as exc:
+                logger.warning("Provider recording retrieval failed for %s: %s",
+                               call.id, exc)
+                call.recording_status = "failed"
+                db.commit()
+                return {"call_id": call_id, "result": "recording_download_failed"}
         if call.transcript_status == "none" and call.recording_path:
             transcribe_recording(db, call)
         db.refresh(call)

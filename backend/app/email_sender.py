@@ -106,6 +106,8 @@ def send_email_via_gmail(
     bcc: list[str] | None = None,
     attachments: list[dict] | None = None,
     session: Session = None,
+    in_reply_to: str | None = None,
+    references: list[str] | None = None,
 ) -> dict[str, Any]:
     """Send an email using user's authorized Gmail account via users.messages.send."""
     access_token = refresh_google_access_token(conn, session)
@@ -118,6 +120,10 @@ def send_email_via_gmail(
     if bcc:
         msg["Bcc"] = ", ".join(bcc)
     msg["Subject"] = subject
+    if in_reply_to:
+        msg["In-Reply-To"] = in_reply_to
+    if references:
+        msg["References"] = " ".join(references)
 
     # Plain text version first, then HTML alternative
     plain_content = body_text or body_html.replace("<br>", "\n").replace("<p>", "").replace("</p>", "\n\n")
@@ -172,6 +178,8 @@ def send_email_via_microsoft(
     bcc: list[str] | None = None,
     attachments: list[dict] | None = None,
     session: Session = None,
+    in_reply_to: str | None = None,
+    references: list[str] | None = None,
 ) -> dict[str, Any]:
     """Send an email using user's authorized Microsoft Outlook account via Microsoft Graph me/sendMail."""
     access_token = refresh_microsoft_access_token(conn, session)
@@ -195,6 +203,13 @@ def send_email_via_microsoft(
             "contentType": att.get("content_type") or "application/octet-stream",
             "contentBytes": base64.b64encode(att["content"]).decode("ascii"),
         } for att in attachments]
+    thread_headers = []
+    if in_reply_to:
+        thread_headers.append({"name": "In-Reply-To", "value": in_reply_to})
+    if references:
+        thread_headers.append({"name": "References", "value": " ".join(references)})
+    if thread_headers:
+        message_payload["internetMessageHeaders"] = thread_headers
 
     graph_url = f"{settings.microsoft_graph_base_url.rstrip('/')}/me/sendMail"
 
@@ -239,6 +254,8 @@ def send_email_via_account(
     contact_id: str | None = None,
     user_id: str | None = None,
     org_id: str | None = None,
+    in_reply_to: str | None = None,
+    references: list[str] | None = None,
 ) -> dict[str, Any]:
     """
     Dispatch email through the connected OAuth provider, ensure Sent folder persistence,
@@ -255,6 +272,8 @@ def send_email_via_account(
             bcc=bcc,
             attachments=attachments,
             session=session,
+            in_reply_to=in_reply_to,
+            references=references,
         )
     elif conn.provider == "microsoft":
         result = send_email_via_microsoft(
@@ -267,6 +286,8 @@ def send_email_via_account(
             bcc=bcc,
             attachments=attachments,
             session=session,
+            in_reply_to=in_reply_to,
+            references=references,
         )
     else:
         raise EmailSendError(f"Provider {conn.provider} does not support direct email sending.")

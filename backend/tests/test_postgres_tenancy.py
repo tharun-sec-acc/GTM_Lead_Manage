@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
+from app.main import app  # noqa: F401 - register all ORM relationships when run standalone
 from app.auth.models import Organization
 from app.events.models import CustomerEvent
 from app.tenancy import bind_tenant

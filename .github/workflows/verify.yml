@@ -70,6 +70,8 @@ jobs:
           python -m alembic upgrade 0035_product_documents
           python -m alembic upgrade head
           python -m alembic check
+          PGPASSWORD=ci-local psql -v ON_ERROR_STOP=1 -U ci -h 127.0.0.1 -d gtm_previous -f ../scripts/customer_events_rls.sql
+          TEST_RLS_DATABASE_URL="$DATABASE_URL" python -m pytest -q tests/test_postgres_tenancy.py
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -q tests

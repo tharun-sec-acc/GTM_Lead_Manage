@@ -1,0 +1,14 @@
+SIPp load test: target=ip-sipp-asterisk:5060 destination=1001 media=1
+Scenario: /work/sipp/uac_call_media.xml
+Output: /work/sipp/results/media
+--- Running concurrency=5 calls=25 rate=1 (media) ---
+[media] concurrency=5: {'calls_created': 25, 'success': 25, 'failed': 0, 'success_rate_pct': 100.0, 'retransmissions': 0, 'setup_latency_avg_ms': 8.0, 'average_call_duration_ms': 3016.0}
+--- Running concurrency=10 calls=50 rate=1 (media) ---
+[media] concurrency=10: {'calls_created': 50, 'success': 50, 'failed': 0, 'success_rate_pct': 100.0, 'retransmissions': 0, 'setup_latency_avg_ms': 2.0, 'average_call_duration_ms': 3010.0}
+--- Running concurrency=25 calls=125 rate=5 (media) ---
+[media] concurrency=25: {'calls_created': 125, 'success': 125, 'failed': 0, 'success_rate_pct': 100.0, 'retransmissions': 0, 'setup_latency_avg_ms': 2.0, 'average_call_duration_ms': 3010.0}
+--- Running concurrency=50 calls=250 rate=10 (media) ---
+[media] concurrency=50: {'calls_created': 250, 'success': 250, 'failed': 0, 'success_rate_pct': 100.0, 'retransmissions': 0, 'setup_latency_avg_ms': 2.0, 'average_call_duration_ms': 3010.0}
+--- Running concurrency=100 calls=500 rate=20 (media) ---
+[media] concurrency=100: {'calls_created': 500, 'success': 500, 'failed': 0, 'success_rate_pct': 100.0, 'retransmissions': 0, 'setup_latency_avg_ms': 2.0, 'average_call_duration_ms': 3010.0}
+Raw SIPp statistics and logs are in /work/sipp/results/media.

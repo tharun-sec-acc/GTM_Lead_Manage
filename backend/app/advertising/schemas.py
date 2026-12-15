@@ -5,8 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-ProviderName = Literal["meta", "google"]
-FormProvider = Literal["website", "meta", "google"]
+ProviderName = Literal["meta", "google", "linkedin"]
+FormProvider = Literal["website", "meta", "google", "linkedin"]
 
 
 class ConnectionCreate(BaseModel):
@@ -112,6 +112,18 @@ class CampaignPayload(BaseModel):
 
 class CampaignUpsertRequest(BaseModel):
     campaigns: list[CampaignPayload] = Field(min_length=1, max_length=500)
+
+
+class LinkedInConversionRequest(BaseModel):
+    """Approved conversion event to send back to LinkedIn (Conversions API)."""
+
+    conversion_urn: str = Field(min_length=1, max_length=200)
+    lead_id: str | None = None
+    email: str | None = Field(default=None, max_length=320)
+    event_id: str | None = Field(default=None, max_length=120)
+    value_cents: int | None = Field(default=None, ge=0)
+    currency: str = Field(default="INR", min_length=3, max_length=3)
+    event_time_ms: int | None = Field(default=None, ge=0)
 
 
 class GoogleLeadWebhook(BaseModel):

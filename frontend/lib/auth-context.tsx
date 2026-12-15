@@ -96,6 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isPublicRoute = (path: string) => {
     if (PUBLIC_ROUTES.includes(path)) return true;
+    if (path === "/portals" && typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("access") || (params.has("invite") && params.has("token"))) return true;
+    }
     return [
       "/invite/",
       "/book/",

@@ -765,33 +765,127 @@ def add_call_note(
     return {"call_id": call.id, "notes": call.notes}
 
 
+def _call_or_404(db: Session, org_id: str, call_id: str):
+    from app.telephony.models import CallRecord
+    call = db.scalar(select(CallRecord).where(
+        CallRecord.id == call_id,
+        CallRecord.organization_id == org_id))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found.")
+    return call
+
+
+def _serve_stored_recording(call):
+    from pathlib import Path
+    from fastapi.responses import FileResponse
+    from app.telephony.recording_pipeline import recording_file_for_call
+    from app.telephony.recording_retrieval import MIME_BY_SUFFIX
+    path = recording_file_for_call(call)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Recording file unavailable.")
+    suffix = Path(call.recording_path or "").suffix.lower()
+    media_type = MIME_BY_SUFFIX.get(suffix, "audio/wav")
+    return FileResponse(str(path), media_type=media_type,
+                        filename=f"call-{call.id}{suffix or '.wav'}")
+
+
 @router.get("/calls/{call_id}/recording")
 def get_call_recording(
     call_id: str,
     tenant: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db),
 ):
-    from app.telephony.models import CallRecord
-    call = db.scalar(select(CallRecord).where(
-        CallRecord.id == call_id,
-        CallRecord.organization_id == tenant.organization_id))
-    if not call:
-        raise HTTPException(status_code=404, detail="Call not found.")
-    if not call.recording_url:
-        raise HTTPException(status_code=404, detail="No recording available.")
+    call = _call_or_404(db, tenant.organization_id, call_id)
     if call.recording_path:
         # Locally stored recording — stream through the API so tenant
         # isolation and authorization are always enforced.
-        from fastapi.responses import FileResponse
-        from app.telephony.recording_pipeline import recording_file_for_call
-        path = recording_file_for_call(call)
-        if path is None:
-            raise HTTPException(status_code=404,
-                                detail="Recording file unavailable.")
-        return FileResponse(str(path), media_type="audio/wav",
-                            filename=f"call-{call.id}.wav")
+        return _serve_stored_recording(call)
+    if not call.recording_url:
+        raise HTTPException(status_code=404, detail="No recording available.")
     return {"call_id": call.id, "recording_url": call.recording_url,
             "recording": "provider_managed"}
+
+
+@router.get("/calls/{call_id}/recording/file")
+def get_call_recording_file(
+    call_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Authorized audio playback for stored recordings."""
+    call = _call_or_404(db, tenant.organization_id, call_id)
+    if not call.recording_path:
+        raise HTTPException(status_code=404, detail="No stored recording available.")
+    return _serve_stored_recording(call)
+
+
+@router.post("/calls/{call_id}/recording/retrieve")
+def retrieve_call_recording(
+    call_id: str,
+    tenant: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    """Download the provider recording with provider authentication into tenant storage."""
+    from app.telephony.recording_retrieval import (
+        RecordingRetrievalError,
+        retrieve_provider_recording,
+    )
+    try:
+        result = retrieve_provider_recording(
+            db, tenant.organization_id, call_id,
+            actor_id=tenant.user_id,
+        )
+    except RecordingRetrievalError as exc:
+        raise HTTPException(
+            status_code=exc.http_status,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    # Feed the stored audio into the existing transcription/summary/facts pipeline.
+    try:
+        from app.telephony.recording_pipeline import queue_recording_pipeline
+        queue_recording_pipeline.delay(call_id)
+    except Exception:
+        pass
+    return result
+
+
+@router.delete("/calls/{call_id}/recording")
+def delete_call_recording(
+    call_id: str,
+    tenant: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    from app.telephony.recording_retrieval import (
+        RecordingRetrievalError,
+        delete_call_recording as delete_service,
+    )
+    try:
+        return delete_service(
+            db, tenant.organization_id, call_id,
+            actor_id=tenant.user_id,
+        )
+    except RecordingRetrievalError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=str(exc)) from exc
+
+
+@router.post("/recordings/purge")
+def purge_expired_call_recordings(
+    older_than_days: int = 30,
+    tenant: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Retention cleanup for stored call recordings in this organization."""
+    from app.telephony.recording_retrieval import (
+        RecordingRetrievalError,
+        purge_expired_recordings,
+    )
+    try:
+        return purge_expired_recordings(
+            db, tenant.organization_id, older_than_days,
+            actor_id=tenant.user_id,
+        )
+    except RecordingRetrievalError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=str(exc)) from exc
 
 
 @router.get("/calls/{call_id}/transcript")

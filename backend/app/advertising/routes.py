@@ -31,6 +31,7 @@ from app.advertising.schemas import (
     FormCreate,
     FormUpdate,
     GoogleLeadWebhook,
+    LinkedInConversionRequest,
     MetricSyncRequest,
     WebsiteSubmission,
 )
@@ -38,6 +39,7 @@ from app.auth.dependencies import TenantContext, get_tenant_context, require_rol
 from app.auth.models import AuditLog, Organization
 from app.config import settings
 from app.database import get_db
+from app.models import Lead
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +115,25 @@ def list_providers(ctx: TenantContext = Depends(get_tenant_context)):
                 "Google Ads developer token with API access level approved",
                 "OAuth client for offline access",
                 "A lead form extension asset configured in Google Ads",
+            ],
+        },
+        {
+            "provider": "linkedin",
+            "name": "LinkedIn Ads",
+            "app_configured": providers.linkedin_app_configured(),
+            "capabilities": [
+                "campaign_reporting",
+                "daily_insights",
+                "lead_gen_forms",
+                "conversion_events",
+            ],
+            "writes_supported": False,
+            "simulation_enabled": settings.provider_simulation_active,
+            "requires": [
+                "A LinkedIn app approved for the Marketing Developer Platform (r_ads, r_ads_reporting)",
+                "Lead Sync API access for Lead Gen Form submissions",
+                "Conversions API access for conversion events",
+                "No access to personal inbox messages, Sales Navigator data or automated connection requests",
             ],
         },
     ]
@@ -236,6 +257,111 @@ def disconnect_connection(
     )
     session.commit()
     return service.serialize_connection(connection)
+
+
+@router.post("/connections/{connection_id}/sync-leads")
+def sync_linkedin_leads(
+    connection_id: str,
+    request: Request,
+    days: int = Query(default=30, ge=1, le=90),
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Pull Lead Gen Form responses from LinkedIn into CRM leads."""
+    try:
+        connection = service.require_connection(session, ctx.organization, connection_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if connection.provider != "linkedin":
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Lead form sync is supported for LinkedIn connections only."
+        )
+    if not settings.advertising_sync_enabled:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Provider synchronisation is disabled by configuration.",
+        )
+    until = date.today()
+    since = until - timedelta(days=days - 1)
+    try:
+        result = service.sync_linkedin_leads(
+            session, ctx.organization, connection, since=since, until=until
+        )
+    except ProviderNotConfigured as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+    _audit(
+        session,
+        ctx,
+        request,
+        "advertising_linkedin_leads_synced",
+        "ad_connection",
+        connection.id,
+        result,
+    )
+    session.commit()
+    return result
+
+
+@router.post("/connections/{connection_id}/conversions")
+def send_linkedin_conversion(
+    connection_id: str,
+    data: LinkedInConversionRequest,
+    request: Request,
+    ctx: TenantContext = Depends(require_role("manager")),
+    session: Session = Depends(get_db),
+):
+    """Send an approved conversion event back to LinkedIn (Conversions API)."""
+    try:
+        connection = service.require_connection(session, ctx.organization, connection_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if connection.provider != "linkedin":
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Conversion events are supported for LinkedIn connections only.",
+        )
+    email = (data.email or "").strip()
+    if data.lead_id:
+        lead = session.get(Lead, data.lead_id)
+        if not lead or lead.organization_id != ctx.org_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found.")
+        email = lead.email or email
+    if not email:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Provide an email address or a lead that has an email address.",
+        )
+    try:
+        result = service.send_linkedin_conversion(
+            session,
+            ctx.organization,
+            connection,
+            conversion_urn=data.conversion_urn,
+            email=email,
+            event_id=data.event_id,
+            value_cents=data.value_cents,
+            currency=data.currency,
+            event_time_ms=data.event_time_ms,
+        )
+    except ProviderNotConfigured as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+    _audit(
+        session,
+        ctx,
+        request,
+        "advertising_linkedin_conversion_sent",
+        "ad_connection",
+        connection.id,
+        {"conversion_urn": data.conversion_urn, "lead_id": data.lead_id},
+    )
+    session.commit()
+    return result
 
 
 # -------------------------------- campaigns -------------------------------
@@ -831,6 +957,29 @@ def meta_webhook_verification(
     return int(hub_challenge) if hub_challenge and hub_challenge.isdigit() else hub_challenge
 
 
+def _is_meta_messaging_payload(payload: dict) -> bool:
+    """True when a Meta page/instagram webhook carries messaging events.
+
+    Lead Ads deliveries also use object="page" with entry.changes[].field="leadgen".
+    They must stay in the lead-capture flow below, not the messaging handler.
+    """
+    messaging_fields = {
+        "messages", "messaging_postbacks", "message_reactions", "message_echoes",
+        "message_reads", "messaging_optins", "messaging_seen", "messaging_referrals",
+        "message_referrals", "direct_message",
+    }
+    for entry in payload.get("entry", []) or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("messaging") or entry.get("standby"):
+            return True
+        for change in entry.get("changes", []) or []:
+            field = str((change or {}).get("field") or "").lower()
+            if field in messaging_fields or field.startswith("message"):
+                return True
+    return False
+
+
 @webhook_router.post("/meta")
 async def meta_webhook(request: Request, session: Session = Depends(get_db)):
     """Meta Lead Ads delivery. Requires a valid X-Hub-Signature-256."""
@@ -842,6 +991,14 @@ async def meta_webhook(request: Request, session: Session = Depends(get_db)):
         payload = json.loads(raw or b"{}")
     except ValueError:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid JSON body.")
+
+    # The same Meta app callback receives Messenger and Instagram events.
+    if (
+        str(payload.get("object") or "").lower() in ("page", "instagram")
+        and _is_meta_messaging_payload(payload)
+    ):
+        from app.conversations.routes import process_meta_messaging_webhook
+        return await process_meta_messaging_webhook(request, session)
 
     accepted = 0
     pending = 0

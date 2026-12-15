@@ -1,5 +1,6 @@
 """Request models for the omnichannel inbox."""
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -36,7 +37,13 @@ class ReplyRequest(BaseModel):
     # Email-only fields; ignored by other channels.
     cc: list[str] | None = Field(default=None, max_length=20)
     bcc: list[str] | None = Field(default=None, max_length=20)
-    # IDs of previously uploaded standalone EmailAttachment rows.
+    reply_mode: Literal["reply", "reply_all", "forward"] = "reply"
+    forward_to: list[str] | None = Field(default=None, max_length=10)
+    body_format: Literal["text", "rich"] = "text"
+    # WhatsApp interactive quick-reply buttons (1-3 titles, max 20 chars each).
+    interactive_buttons: list[str] | None = Field(default=None, max_length=3)
+    # IDs of previously uploaded standalone EmailAttachment rows (email, or a
+    # single image/document for WhatsApp).
     attachment_ids: list[str] | None = Field(default=None, max_length=10)
 
 
@@ -50,6 +57,24 @@ class ConversationUpdate(BaseModel):
     priority: Literal["low", "normal", "high", "urgent"] | None = None
     team: str | None = Field(default=None, max_length=120)
     tags: list[str] | None = None
+    snoozed_until: datetime | None = None
+
+
+class ConversationSnoozeRequest(BaseModel):
+    snoozed_until: datetime
+
+
+class ConversationBulkRequest(BaseModel):
+    conversation_ids: list[str] = Field(min_length=1, max_length=500)
+    action: Literal[
+        "assign", "unassign", "mark_read", "mark_unread",
+        "resolve", "reopen", "snooze", "priority", "team", "add_tag", "remove_tag",
+    ]
+    assignee_id: str | None = None
+    snoozed_until: datetime | None = None
+    priority: Literal["low", "normal", "high", "urgent"] | None = None
+    team: str | None = Field(default=None, max_length=120)
+    tag: str | None = Field(default=None, max_length=60)
 
 
 class ConsentRequest(BaseModel):

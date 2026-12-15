@@ -10,7 +10,7 @@ requirement honestly.
 """
 
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import httpx
 
@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 META_DEFAULT_VERSION = "v21.0"
 GOOGLE_DEFAULT_VERSION = "v19"
+LINKEDIN_DEFAULT_VERSION = "202501"
 
 
 class ProviderNotConfigured(RuntimeError):
@@ -39,6 +40,13 @@ def google_app_configured() -> bool:
         settings.google_ads_developer_token
         and settings.google_ads_client_id
         and settings.google_ads_client_secret
+    )
+
+
+def linkedin_app_configured() -> bool:
+    return bool(
+        (settings.linkedin_client_id or "").strip()
+        and (settings.linkedin_client_secret or "").strip()
     )
 
 
@@ -161,6 +169,227 @@ class MetaAdsClient:
     def fetch_lead(self, leadgen_id: str) -> dict:
         payload = self._get(leadgen_id, {"fields": "id,created_time,field_data,form_id,ad_id,adset_id,campaign_id"})
         return payload
+
+
+class LinkedInAdsClient:
+    """LinkedIn Marketing API reader and Conversions API sender.
+
+    Requires a LinkedIn app approved for the Marketing Developer Platform
+    (``r_ads``, ``r_ads_reporting``) and, for lead forms, the Lead Sync API
+    product. This client reads campaigns, daily analytics and lead form
+    responses. Campaign creation or budget changes are not supported here.
+    LinkedIn advertising access does not grant inbox messages, Sales Navigator
+    data or automated connection requests.
+    """
+
+    BASE = "https://api.linkedin.com/rest"
+
+    def __init__(
+        self,
+        access_token: str | None,
+        *,
+        version: str | None = None,
+        timeout: float = 25.0,
+    ):
+        self.access_token = access_token or ""
+        self.version = version or LINKEDIN_DEFAULT_VERSION
+        self.timeout = timeout
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.access_token)
+
+    @staticmethod
+    def _account_urn(account_id: str) -> str:
+        value = str(account_id).strip()
+        if value.startswith("urn:li:sponsoredAccount:"):
+            return value
+        return f"urn:li:sponsoredAccount:{value}"
+
+    @staticmethod
+    def _entity_id(value) -> str | None:
+        text = str(value or "").strip()
+        if not text:
+            return None
+        return text.rsplit(":", 1)[-1] or text
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict | None = None,
+        json: dict | None = None,
+    ) -> dict:
+        if not self.configured:
+            raise ProviderNotConfigured(
+                "LinkedIn access token is missing. Connect the LinkedIn ad account with "
+                "a token approved for the Marketing API."
+            )
+        url = f"{self.BASE}/{path.lstrip('/')}"
+        try:
+            response = httpx.request(
+                method,
+                url,
+                headers={
+                    "Authorization": f"Bearer {self.access_token}",
+                    "LinkedIn-Version": self.version,
+                    "X-Restli-Protocol-Version": "2.0.0",
+                    "Content-Type": "application/json",
+                },
+                params=params,
+                json=json,
+                timeout=self.timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"LinkedIn request failed: {exc}") from exc
+        if response.status_code >= 400:
+            raise ProviderError(self._error_message(response))
+        if response.status_code == 204 or not response.content:
+            return {}
+        try:
+            return response.json()
+        except ValueError:
+            return {}
+
+    @staticmethod
+    def _error_message(response: httpx.Response) -> str:
+        try:
+            payload = response.json()
+            message = payload.get("message") or payload.get("error") or payload
+        except ValueError:
+            message = response.text[:300]
+        return f"LinkedIn API error {response.status_code}: {message}"
+
+    def fetch_campaigns(self, account_id: str) -> list[dict]:
+        account = self._account_urn(account_id)
+        payload = self._request(
+            "GET",
+            "adCampaigns",
+            params={
+                "q": "search",
+                "search": f"(account:(values:List({account})))",
+                "pageSize": 200,
+            },
+        )
+        rows = []
+        for item in payload.get("elements") or []:
+            budget = item.get("dailyBudget") or {}
+            run = item.get("runSchedule") or {}
+            rows.append(
+                {
+                    "external_id": str(item.get("id")),
+                    "name": item.get("name") or str(item.get("id")),
+                    "status": item.get("status"),
+                    "objective": item.get("objectiveType") or item.get("type"),
+                    "currency": (budget.get("currencyCode") or "INR")[:3],
+                    "daily_budget_cents": (
+                        _money_to_cents(budget.get("amount"))
+                        if budget.get("amount") is not None
+                        else None
+                    ),
+                    "started_at": _parse_timestamp(run.get("start")),
+                    "raw": item,
+                }
+            )
+        return rows
+
+    def fetch_daily_insights(
+        self,
+        account_id: str,
+        since: date,
+        until: date,
+        campaign_ids: list[str] | None = None,
+    ) -> list[dict]:
+        params = {
+            "q": "analytics",
+            "timeGranularity": "DAILY",
+            "dateRange": (
+                "(start:(year:%d,month:%d,day:%d),end:(year:%d,month:%d,day:%d))"
+                % (since.year, since.month, since.day, until.year, until.month, until.day)
+            ),
+            "fields": (
+                "impressions,clicks,costInLocalCurrency,externalWebsiteConversions,"
+                "oneClickLeads,dateRange,pivotValues"
+            ),
+        }
+        ids = [str(cid) for cid in (campaign_ids or []) if str(cid).strip()]
+        if ids:
+            params["pivotValues"] = "List(" + ",".join(
+                f"urn:li:sponsoredCampaign:{cid}" for cid in ids
+            ) + ")"
+        else:
+            params["accounts"] = f"List({self._account_urn(account_id)})"
+        payload = self._request("GET", "adAnalytics", params=params)
+        rows = []
+        for item in payload.get("elements") or []:
+            campaign_id = None
+            for pivot in item.get("pivotValues") or []:
+                candidate = self._entity_id(pivot)
+                if "sponsoredCampaign" in str(pivot) and candidate:
+                    campaign_id = candidate
+                    break
+            if not campaign_id:
+                continue
+            start = (item.get("dateRange") or {}).get("start") or {}
+            try:
+                metric_date = date(
+                    int(start.get("year")), int(start.get("month")), int(start.get("day"))
+                ).isoformat()
+            except (TypeError, ValueError):
+                continue
+            rows.append(
+                {
+                    "campaign_external_id": campaign_id,
+                    "campaign_name": None,
+                    "metric_date": metric_date,
+                    "spend_cents": _money_to_cents(item.get("costInLocalCurrency")),
+                    "impressions": int(item.get("impressions") or 0),
+                    "clicks": int(item.get("clicks") or 0),
+                    "leads": int(item.get("oneClickLeads") or 0),
+                    "conversions": int(item.get("externalWebsiteConversions") or 0),
+                }
+            )
+        return rows
+
+    def fetch_lead_form_responses(
+        self, account_id: str, since: date, until: date
+    ) -> list[dict]:
+        """Fetch Lead Gen Form responses for the ad account.
+
+        Requires the Lead Sync API product. Responses outside the date window
+        are filtered out locally.
+        """
+        payload = self._request(
+            "GET",
+            "leadFormResponses",
+            params={
+                "q": "findByOwner",
+                "owner": self._account_urn(account_id),
+                "limit": 500,
+            },
+        )
+        start_ms = int(
+            datetime.combine(since, datetime.min.time(), tzinfo=timezone.utc).timestamp() * 1000
+        )
+        end_ms = int(
+            datetime.combine(until, datetime.max.time(), tzinfo=timezone.utc).timestamp() * 1000
+        )
+        rows = []
+        for item in payload.get("elements") or []:
+            submitted = item.get("submittedAt")
+            if submitted is not None:
+                try:
+                    if not (start_ms <= int(submitted) <= end_ms + 86_400_000):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            rows.append(item)
+        return rows
+
+    def send_conversion_event(self, body: dict) -> dict:
+        """Send one approved conversion event to the LinkedIn Conversions API."""
+        return self._request("POST", "conversionEvents", json=body)
 
 
 class GoogleAdsClient:

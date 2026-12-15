@@ -1,0 +1,6 @@
+﻿timestamp,asterisk_cpu_pct,asterisk_mem,sipp_cpu_pct,sipp_mem,active_channels
+2026-12-15 11:08:32,10.75%,125.1MiB / 7.579GiB,3.60%,25.35MiB / 7.579GiB,41 active channels
+2026-12-15 11:08:36,11.84%,130.7MiB / 7.579GiB,3.32%,25.24MiB / 7.579GiB,40 active channels
+2026-12-15 11:08:41,15.48%,138.6MiB / 7.579GiB,3.40%,25.04MiB / 7.579GiB,29 active channels
+2026-12-15 11:08:46,3.98%,137.2MiB / 7.579GiB,0.00%,0B / 0B,0 active channels
+2026-12-15 11:08:51,18.83%,137.2MiB / 7.579GiB,0.00%,0B / 0B,0 active channels

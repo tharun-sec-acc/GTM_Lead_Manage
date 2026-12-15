@@ -2,8 +2,18 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents import definitions
+from app.agents.actions import public_action_catalog
 from app.agents.models import AIEvalDatasetItem, AITokenBudget, AgentRunLog, PromptTemplateVersion
-from app.agents.schemas import AgentExecuteRequest, AgentRunResponse, IcpScoreBreakdown
+from app.agents.schemas import (
+    AgentApprovalDecision,
+    AgentDefinitionCreate,
+    AgentDefinitionRunRequest,
+    AgentDefinitionUpdate,
+    AgentExecuteRequest,
+    AgentRunResponse,
+    IcpScoreBreakdown,
+)
 from app.agents.service import compute_icp_score, execute_agent_task
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
 
@@ -335,3 +345,210 @@ def get_token_budget(
         "tokens_used_this_month": budget.tokens_used_this_month,
         "remaining": max(0, budget.monthly_token_limit - budget.tokens_used_this_month),
     }
+
+
+# --- Configurable agents, real actions, human approvals and action logs ---
+
+
+@router.get("/actions")
+def list_agent_actions(ctx: TenantContext = Depends(get_tenant_context)):
+    """Catalog of real tenant-scoped actions an agent can be configured to run."""
+    return {"actions": public_action_catalog()}
+
+
+@router.get("/definitions")
+def list_agent_definitions(
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    return [
+        definitions.serialize_definition(item)
+        for item in definitions.list_definitions(db, ctx.org_id)
+    ]
+
+
+@router.post("/definitions", status_code=status.HTTP_201_CREATED)
+def create_agent_definition(
+    data: AgentDefinitionCreate,
+    ctx: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    try:
+        definition = definitions.create_definition(
+            db, ctx.org_id, ctx.user.id if ctx.user else None, data.model_dump()
+        )
+    except definitions.AgentError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    db.commit()
+    db.refresh(definition)
+    return definitions.serialize_definition(definition)
+
+
+@router.get("/definitions/{definition_id}")
+def get_agent_definition(
+    definition_id: str,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    try:
+        definition = definitions.get_definition(db, ctx.org_id, definition_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return definitions.serialize_definition(definition)
+
+
+@router.patch("/definitions/{definition_id}")
+def update_agent_definition(
+    definition_id: str,
+    data: AgentDefinitionUpdate,
+    ctx: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    try:
+        definition = definitions.get_definition(db, ctx.org_id, definition_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    try:
+        definitions.update_definition(db, definition, data.model_dump(exclude_unset=True))
+    except definitions.AgentError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    db.commit()
+    db.refresh(definition)
+    return definitions.serialize_definition(definition)
+
+
+@router.delete("/definitions/{definition_id}")
+def delete_agent_definition(
+    definition_id: str,
+    ctx: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    try:
+        definition = definitions.get_definition(db, ctx.org_id, definition_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    removed_id = definition.id
+    definitions.delete_definition(db, definition)
+    db.commit()
+    return {"deleted": True, "id": removed_id}
+
+
+@router.post("/definitions/{definition_id}/run", status_code=status.HTTP_201_CREATED)
+def run_agent_definition(
+    definition_id: str,
+    payload: AgentDefinitionRunRequest,
+    ctx: TenantContext = Depends(require_role("rep")),
+    db: Session = Depends(get_db),
+):
+    """Run a configured agent. Only its enabled actions can execute."""
+    try:
+        definition = definitions.get_definition(db, ctx.org_id, definition_id)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    try:
+        result = definitions.run_configured_agent(
+            db,
+            ctx.org_id,
+            ctx.user.id if ctx.user else None,
+            ctx.role,
+            definition,
+            payload.model_dump(),
+        )
+    except definitions.AgentBudgetError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
+    except definitions.AgentPermissionError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    except definitions.AgentError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    db.commit()
+    return result
+
+
+@router.get("/approvals")
+def list_agent_approvals(
+    approval_status: str | None = None,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    return [
+        definitions.serialize_approval(item)
+        for item in definitions.list_approvals(db, ctx.org_id, approval_status=approval_status)
+    ]
+
+
+def _decide_approval(
+    approval_id: str,
+    approve: bool,
+    data: AgentApprovalDecision | None,
+    ctx: TenantContext,
+    db: Session,
+):
+    try:
+        result = definitions.decide_approval(
+            db,
+            ctx.org_id,
+            ctx.user.id if ctx.user else None,
+            ctx.role,
+            approval_id,
+            approve=approve,
+            note=data.note if data else None,
+        )
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except definitions.AgentPermissionError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    except definitions.AgentError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    db.commit()
+    return result
+
+
+@router.post("/approvals/{approval_id}/approve")
+def approve_agent_action(
+    approval_id: str,
+    data: AgentApprovalDecision | None = None,
+    ctx: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    return _decide_approval(approval_id, True, data, ctx, db)
+
+
+@router.post("/approvals/{approval_id}/reject")
+def reject_agent_action(
+    approval_id: str,
+    data: AgentApprovalDecision | None = None,
+    ctx: TenantContext = Depends(require_role("manager")),
+    db: Session = Depends(get_db),
+):
+    return _decide_approval(approval_id, False, data, ctx, db)
+
+
+@router.get("/action-logs")
+def list_agent_action_logs(
+    agent_definition_id: str | None = None,
+    run_log_id: str | None = None,
+    log_status: str | None = None,
+    limit: int = 100,
+    ctx: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    limit = max(1, min(limit, 300))
+    return [
+        definitions.serialize_action_log(item)
+        for item in definitions.list_action_logs(
+            db,
+            ctx.org_id,
+            agent_definition_id=agent_definition_id,
+            run_log_id=run_log_id,
+            log_status=log_status,
+            limit=limit,
+        )
+    ]

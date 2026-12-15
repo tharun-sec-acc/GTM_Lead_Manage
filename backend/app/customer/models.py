@@ -6,6 +6,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     String,
     Text,
@@ -54,20 +55,20 @@ class CommunicationIdentity(Base):
     lead_id: Mapped[str | None] = mapped_column(
         ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
     contact_id: Mapped[str | None] = mapped_column(
-        ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
+        ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default="unresolved", server_default="unresolved",
         nullable=False)
     verified: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
-    first_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
-    last_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now, onupdate=now)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
+    provenance: Mapped[dict | None] = mapped_column(JSON, default=dict, nullable=True)
+    first_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, onupdate=now, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)
 
 
 class CustomerFact(Base):
@@ -96,7 +97,7 @@ class CustomerFact(Base):
     # conversation_message, call_record, activity, manual, ai_briefing
     source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
-    confidence: Mapped[float | None] = mapped_column(nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(
         String(20), default="ai_inferred", server_default="ai_inferred",
         nullable=False)
@@ -104,10 +105,10 @@ class CustomerFact(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True)
     superseded_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now, onupdate=now)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, onupdate=now, nullable=True)
 
 
 class CustomerBriefing(Base):
@@ -122,7 +123,7 @@ class CustomerBriefing(Base):
     lead_id: Mapped[str] = mapped_column(
         ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
     version: Mapped[int] = mapped_column(nullable=False, default=1)
-    content: Mapped[dict] = mapped_column(JSON, default=dict)
+    content: Mapped[dict | None] = mapped_column(JSON, default=dict, nullable=True)
     source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     generated_by: Mapped[str] = mapped_column(
         String(20), default="deterministic", server_default="deterministic",
@@ -131,10 +132,10 @@ class CustomerBriefing(Base):
         String(20), default="ready", server_default="ready", nullable=False)
     # ready | generating | failed
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    generated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
+    generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)
 
 
 class IdentityMergeAudit(Base):
@@ -150,6 +151,6 @@ class IdentityMergeAudit(Base):
     action: Mapped[str] = mapped_column(String(30), nullable=False)
     # linked, unlinked, merged, unmerged, verified
     actor_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    detail: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now)
+    detail: Mapped[dict | None] = mapped_column(JSON, default=dict, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=now, nullable=True)

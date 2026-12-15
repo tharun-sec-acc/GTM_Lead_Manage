@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../lib/auth-context";
 import { getApiBase } from "../../lib/api-config";
+import PortalAdmin from "../../components/portal-admin";
+import PortalPublic from "../../components/portal-public";
 
 const API_BASE = getApiBase();
 
@@ -71,11 +73,15 @@ export default function PortalsPage() {
 
   // Copy Magic Link state
  const [copiedLink, setCopiedLink] = useState(false);
+ const [publicMode, setPublicMode] = useState(false);
 
   // Initialize query params (?ticket=... &rate=...)
  useEffect(() => {
  if (typeof window !== "undefined") {
  const params = new URLSearchParams(window.location.search);
+ if (params.get("access") || (params.get("invite") && params.get("token"))) {
+ setPublicMode(true);
+ }
  const ticketParam = params.get("ticket");
  const rateParam = params.get("rate");
  if (ticketParam) {
@@ -210,6 +216,15 @@ export default function PortalsPage() {
  setTimeout(() => setCopiedLink(false), 3000);
  }
  };
+
+ if (publicMode) {
+ return (
+ <div style={{ padding: "28px 32px", maxWidth: 1100, margin: "0 auto" }}>
+ <h1 style={{ fontSize: 22, fontWeight: 700, margin: "0 0 18px 0", color: "var(--ip-ink)" }}>Portal Access</h1>
+ <PortalPublic />
+ </div>
+ );
+ }
 
  return (
     <div style={{ padding: "28px 32px", maxWidth: 1200, margin: "0 auto", fontFamily: "inherit" }}>
@@ -662,36 +677,10 @@ export default function PortalsPage() {
  )}
 
  {/* Tab 2: Partner Portal */}
- {activePortalTab === "partner" && (
-        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 28 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "var(--ip-ink)" }}>
- Partner Deal Registration & Revenue Share Hub
-          </h3>
-          <p style={{ fontSize: 14, color: "var(--ip-muted)", marginBottom: 20 }}>
- Allow authorized channel partners to register prospective deals, prevent territory conflicts, and claim 20% recurring revenue share.
-          </p>
-          <div style={{ padding: 24, background: "var(--ip-paper)", borderRadius: 12, border: "1px dashed var(--ip-line-strong)", textAlign: "center" }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ip-ink)", marginBottom: 6 }}>
- Partner Registration Portal Active
-            </div>
-            <code style={{ fontSize: 13, background: "#e2e8f0", padding: "4px 8px", borderRadius: 4 }}>
- https://zyrotek.gtmprospect.com/partner/register
-            </code>
-          </div>
-        </div>
- )}
+ {activePortalTab === "partner" && <PortalAdmin portalType="partner" />}
 
  {/* Tab 3: Vendor Portal */}
- {activePortalTab === "vendor" && (
-        <div style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 16, padding: 28 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 12px 0", color: "var(--ip-ink)" }}>
- Vendor & Supplier Compliance Hub
-          </h3>
-          <p style={{ fontSize: 14, color: "var(--ip-muted)", marginBottom: 20 }}>
- Submit MSME declarations, upload GST compliance returns, review procurement purchase requests, and monitor payment approvals.
-          </p>
-        </div>
- )}
+ {activePortalTab === "vendor" && <PortalAdmin portalType="vendor" />}
 
  {/* Submit Support Ticket Modal */}
  {showSubmitModal && (

@@ -226,6 +226,128 @@ class MetaService:
         )
         return account
 
+    # ----------------------------------------------------- embedded signup
+
+    def complete_embedded_signup(
+        self,
+        code: str,
+        *,
+        waba_id: str | None = None,
+        phone_number_id: str | None = None,
+        display_name: str | None = None,
+    ) -> dict:
+        """Finish the Meta JavaScript SDK Embedded Signup flow.
+
+        The caller is already authenticated and bound to an organization; the
+        organization never comes from the client payload. The short-lived code
+        is exchanged server-side so the app secret never reaches the browser.
+        """
+        if not self.organization_id:
+            raise MetaAPIError("Organization is required.", status_code=400)
+        if not (settings.meta_app_id and settings.meta_app_secret):
+            raise MetaAPIError("Meta app credentials are not configured on the server.", status_code=503)
+        if not phone_number_id and not waba_id:
+            raise MetaAPIError(
+                "Embedded Signup did not return a WhatsApp Business Account or phone number.",
+                status_code=400,
+            )
+        token_data = self.client.exchange_code(code, redirect_uri="")
+        short_token = token_data.get("access_token")
+        if not short_token:
+            raise MetaAPIError("Meta did not return an access token.", status_code=400)
+        try:
+            long_data = self.client.exchange_long_lived(short_token)
+            user_token = long_data.get("access_token") or short_token
+            expires_in = int(long_data.get("expires_in") or 5184000)
+        except MetaAPIError:
+            user_token, expires_in = short_token, 3600
+
+        pages: list[dict] = []
+        try:
+            pages = self.client.list_pages(user_token)
+        except MetaAPIError:
+            # Embedded Signup consent may not include pages_show_list.
+            pages = []
+
+        conn = self.session.scalar(
+            select(OAuthConnection).where(
+                OAuthConnection.organization_id == self.organization_id,
+                OAuthConnection.provider == "meta",
+                OAuthConnection.account_email == "meta-pages",
+            )
+        )
+        if conn is None:
+            conn = OAuthConnection(
+                organization_id=self.organization_id,
+                user_id=self.user_id,
+                provider="meta",
+                account_email="meta-pages",
+            )
+            self.session.add(conn)
+        conn.user_id = self.user_id or conn.user_id
+        conn.access_token_encrypted = encrypt_token(str(user_token))
+        conn.access_token_expires_at = state_now() + timedelta(seconds=expires_in)
+        conn.refresh_token_encrypted = conn.refresh_token_encrypted or encrypt_token(str(user_token))
+        granted = token_data.get("scope")
+        conn.scopes = str(granted).split(",") if granted else conn.scopes or []
+        conn.status = "connected"
+        conn.error_message = None
+        conn.updated_at = now()
+        self.session.flush()
+
+        assets = self._provision_assets(pages)
+        whatsapp_accounts: list[dict] = []
+        if phone_number_id:
+            account = self.register_whatsapp_asset(
+                phone_number_id, waba_id=waba_id, display_name=display_name
+            )
+            whatsapp_accounts.append({
+                "account_id": account.id,
+                "sender_id": account.sender_id,
+                "display_name": account.display_name,
+            })
+        elif waba_id:
+            numbers = self.client.list_phone_numbers(user_token, waba_id)
+            if not numbers:
+                raise MetaAPIError(
+                    "No WhatsApp phone number was found for this Business Account.",
+                    status_code=400,
+                )
+            for number in numbers:
+                number_id = str(number.get("id") or "")
+                if not number_id:
+                    continue
+                account = self.register_whatsapp_asset(
+                    number_id,
+                    waba_id=waba_id,
+                    display_name=display_name or number.get("verified_name") or number.get("display_phone_number"),
+                )
+                whatsapp_accounts.append({
+                    "account_id": account.id,
+                    "sender_id": account.sender_id,
+                    "display_name": account.display_name,
+                })
+        assets["whatsapp"] = [
+            {"account_id": a["account_id"], "sender_id": a["sender_id"]}
+            for a in whatsapp_accounts
+        ]
+        conn.connection_metadata = {
+            "pages": [
+                {"id": p.get("id"), "name": p.get("name"),
+                 "instagram": (p.get("instagram_business_account") or {}).get("id")}
+                for p in pages
+            ],
+            "assets": assets,
+            "waba_id": waba_id,
+            "flow": "embedded_signup",
+        }
+        self.session.flush()
+        return {
+            "status": "connected",
+            "connection": self.get_connection_status(),
+            "whatsapp_accounts": whatsapp_accounts,
+        }
+
     def _get_meta_connection(self) -> OAuthConnection | None:
         if not self.organization_id:
             return None

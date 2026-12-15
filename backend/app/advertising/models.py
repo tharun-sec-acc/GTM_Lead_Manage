@@ -25,8 +25,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
-VALID_PROVIDERS = ("meta", "google")
-VALID_FORM_PROVIDERS = ("website", "meta", "google")
+VALID_PROVIDERS = ("meta", "google", "linkedin")
+VALID_FORM_PROVIDERS = ("website", "meta", "google", "linkedin")
 VALID_CONNECTION_STATUS = {"connected", "pending_credentials", "disconnected", "error"}
 VALID_SUBMISSION_STATUS = {"received", "accepted", "duplicate", "rejected", "error"}
 

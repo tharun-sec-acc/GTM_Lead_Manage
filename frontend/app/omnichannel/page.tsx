@@ -24,6 +24,7 @@ interface MessageItem {
  body: string;
  status: string;
  external_id?: string | null;
+ error?: string | null;
  created_at: string;
 }
 
@@ -123,14 +124,37 @@ interface ConversationItem {
  lead_360?: Lead360Data | null;
 }
 
+const INBOX_VIEWS: { key: string; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "mine", label: "My conversations" },
+  { key: "team", label: "Team" },
+  { key: "unassigned", label: "Unassigned" },
+  { key: "unread", label: "Unread" },
+  { key: "waiting_customer", label: "Waiting for customer" },
+  { key: "waiting_agent", label: "Waiting for agent" },
+  { key: "snoozed", label: "Snoozed" },
+  { key: "resolved", label: "Resolved" },
+  { key: "missed_calls", label: "Missed calls" },
+  { key: "callback_required", label: "Callback required" },
+  { key: "followup_overdue", label: "Follow-up overdue" },
+  { key: "high_priority", label: "High priority" },
+  { key: "sla_at_risk", label: "SLA at risk" },
+];
+
 export default function OmnichannelInboxPage() {
  const { fetchWithAuth, organization, user } = useAuth();
  const [conversations, setConversations] = useState<ConversationItem[]>([]);
  const [activeChannel, setActiveChannel] = useState<string>("all");
+ const [activeView, setActiveView] = useState<string>("all");
+ const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
+ const [serverChannelCounts, setServerChannelCounts] = useState<Record<string, number>>({});
+ const [bulkMode, setBulkMode] = useState<boolean>(false);
+ const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+ const [bulkBusy, setBulkBusy] = useState<boolean>(false);
  const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
  const [selectedConv, setSelectedConv] = useState<ConversationItem | null>(null);
  const [slaSummary, setSlaSummary] = useState<{ open_count?: number; breached_count?: number; compliance_pct?: number } | null>(null);
- const [channelCaps, setChannelCaps] = useState<{ channel: string; capabilities: string[] }[]>([]);
+ const [channelCaps, setChannelCaps] = useState<{ channel: string; connected?: boolean; capabilities: string[]; accounts?: { sender_id?: string | null; display_name?: string | null; provider?: string | null }[] }[]>([]);
  const [loading, setLoading] = useState<boolean>(true);
  const [inboxUnavailable, setInboxUnavailable] = useState(false);
  const [searchQuery, setSearchQuery] = useState<string>("");
@@ -248,22 +272,91 @@ export default function OmnichannelInboxPage() {
  }
  };
 
- const loadConversations = async (targetIdToSelect?: string) => {
+ const loadConversations = async (
+   targetIdToSelect?: string,
+   opts?: { view?: string; channel?: string; query?: string },
+ ) => {
  try {
- const res = await fetchWithAuth(`${API_BASE}/api/inbox`);
+ const view = opts?.view ?? activeView;
+ const channel = opts?.channel ?? activeChannel;
+ const q = (opts?.query ?? searchQuery).trim();
+ const params = new URLSearchParams();
+ params.set("view", view);
+ if (channel && channel !== "all") params.set("channel", channel);
+ if (q) params.set("query", q);
+ params.set("limit", "100");
+ const res = await fetchWithAuth(`${API_BASE}/api/inbox/list?${params.toString()}`);
  if (!res.ok) throw new Error("Inbox unavailable");
- const data = await res.json();
- setConversations(data || []);
+ const payload = await res.json();
+ const data: ConversationItem[] = payload.items || [];
+ setConversations(data);
+ setViewCounts(payload.counts?.views || {});
+ setServerChannelCounts(payload.counts?.channels || {});
  setInboxUnavailable(false);
- const toSelect = targetIdToSelect || selectedConvId || (data && data.length > 0 ? data[0].id : null);
+ const preferred = targetIdToSelect || selectedConvId;
+ const toSelect = (preferred && data.some((c) => c.id === preferred)) ? preferred : (data.length > 0 ? data[0].id : null);
  if (toSelect) {
  loadConversationDetail(toSelect);
+ } else {
+ setSelectedConvId(null);
+ setSelectedConv(null);
  }
  } catch {
  setInboxUnavailable(true);
  } finally {
  setLoading(false);
  }
+ };
+
+ const runConversationAction = async (convId: string, action: "read" | "resolve" | "reopen" | "snooze") => {
+   try {
+     let res: Response;
+     if (action === "read") {
+       res = await fetchWithAuth(`${API_BASE}/api/inbox/${encodeURIComponent(convId)}/read`, { method: "POST" });
+     } else if (action === "snooze") {
+       const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+       res = await fetchWithAuth(`${API_BASE}/api/inbox/${encodeURIComponent(convId)}/snooze`, {
+         method: "POST", headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ snoozed_until: until }),
+       });
+     } else {
+       res = await fetchWithAuth(`${API_BASE}/api/inbox/${encodeURIComponent(convId)}`, {
+         method: "PATCH", headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ status: action === "resolve" ? "resolved" : "open" }),
+       });
+     }
+     if (res.ok) {
+       setStatusNotice(action === "read" ? "Marked as read." : action === "resolve" ? "Conversation resolved." : action === "reopen" ? "Conversation reopened." : "Snoozed for 1 day.");
+       await loadConversations(convId);
+     }
+   } catch {
+     setStatusNotice("Could not update the conversation.");
+   }
+ };
+
+ const runBulkAction = async (action: "mark_read" | "resolve" | "assign") => {
+   if (bulkSelected.length === 0) return;
+   setBulkBusy(true);
+   try {
+     const body: Record<string, any> = { conversation_ids: bulkSelected, action };
+     if (action === "assign") body.assignee_id = user?.id;
+     const res = await fetchWithAuth(`${API_BASE}/api/inbox/bulk`, {
+       method: "POST", headers: { "Content-Type": "application/json" },
+       body: JSON.stringify(body),
+     });
+     if (res.ok) {
+       const data = await res.json();
+       setStatusNotice(`Bulk action applied to ${data.updated} conversation(s).`);
+       setBulkSelected([]);
+       await loadConversations();
+     } else {
+       setStatusNotice("Bulk action was refused.");
+     }
+   } catch {
+     setStatusNotice("Could not run bulk action.");
+   } finally {
+     setBulkBusy(false);
+   }
  };
 
  const loadConversationDetail = async (convId: string) => {
@@ -296,6 +389,31 @@ export default function OmnichannelInboxPage() {
  const requested = new URLSearchParams(window.location.search).get("conversation");
  loadConversations(requested || undefined);
  }, [organization?.id, user?.id]);
+
+ // Load channel capability and account info up front so the composer can show
+ // real connection state, sender identity and only supported controls.
+ useEffect(() => {
+   if (!user) return;
+   let active = true;
+   fetchWithAuth(`${API_BASE}/inbox/channels/capabilities`)
+     .then(async (res) => {
+       if (!active || !res.ok) return;
+       const data = await res.json();
+       setChannelCaps(data.channels || []);
+     })
+     .catch(() => {});
+   return () => { active = false; };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [organization?.id, user?.id]);
+
+ useEffect(() => {
+   if (!user) return;
+   const timer = setTimeout(() => {
+     void loadConversations(selectedConvId || undefined, { view: activeView, channel: activeChannel, query: searchQuery });
+   }, 250);
+   return () => clearTimeout(timer);
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [activeView, activeChannel, searchQuery]);
 
  // Real-time: refresh inbox + open thread on inbound comms/call events.
  useLiveEvents((ev) => {
@@ -345,17 +463,8 @@ export default function OmnichannelInboxPage() {
  }
  };
 
- const filteredConversations = conversations.filter((c) => {
- if (activeChannel !== "all" && c.channel !== activeChannel) return false;
- if (searchQuery.trim()) {
- const q = searchQuery.toLowerCase();
- const matchSub = (c.subject || "").toLowerCase().includes(q);
- const matchLead = (c.lead_name || "").toLowerCase().includes(q);
- const matchPreview = (c.preview || "").toLowerCase().includes(q);
- if (!matchSub && !matchLead && !matchPreview) return false;
- }
- return true;
- });
+ // Filtering, sorting and counts are computed on the server; the list is already scoped.
+ const filteredConversations = conversations;
 
  const getChannelBadge = (ch: string) => {
  switch (ch) {
@@ -375,12 +484,12 @@ export default function OmnichannelInboxPage() {
  };
 
  const channelCounts = {
- all: conversations.length,
- whatsapp: conversations.filter((c) => c.channel === "whatsapp").length,
- instagram: conversations.filter((c) => c.channel === "instagram").length,
- linkedin: conversations.filter((c) => c.channel === "linkedin").length,
- email: conversations.filter((c) => c.channel === "email").length,
- sms: conversations.filter((c) => c.channel === "sms").length,
+ all: viewCounts.all ?? conversations.length,
+ whatsapp: serverChannelCounts.whatsapp ?? 0,
+ instagram: serverChannelCounts.instagram ?? 0,
+ linkedin: serverChannelCounts.linkedin ?? 0,
+ email: serverChannelCounts.email ?? 0,
+ sms: serverChannelCounts.sms ?? 0,
  };
 
  return (
@@ -494,6 +603,7 @@ export default function OmnichannelInboxPage() {
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  placeholder="Search company, lead, or keyword..."
+ aria-label="Search conversations"
  style={{
  width: "100%",
  padding: "8px 12px",
@@ -503,6 +613,48 @@ export default function OmnichannelInboxPage() {
  background: "var(--ip-paper)",
  }}
             />
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+              {INBOX_VIEWS.map((v) => {
+                const active = activeView === v.key;
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    onClick={() => setActiveView(v.key)}
+                    aria-pressed={active}
+                    style={{
+                      padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                      borderRadius: 999, border: "1px solid var(--ip-line)",
+                      background: active ? "var(--ip-primary)" : "var(--ip-paper)",
+                      color: active ? "#fff" : "var(--ip-muted)",
+                    }}
+                  >
+                    {v.label} ({viewCounts[v.key] ?? 0})
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10, alignItems: "center" }}>
+              <button type="button" onClick={() => { setBulkMode(!bulkMode); setBulkSelected([]); }}
+                style={{ padding: "4px 8px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid var(--ip-line)", background: bulkMode ? "var(--ip-ink)" : "var(--ip-paper)", color: bulkMode ? "#fff" : "var(--ip-muted)", cursor: "pointer" }}>
+                {bulkMode ? "Cancel select" : "Bulk select"}
+              </button>
+              {bulkMode && (
+                <>
+                  <button type="button" disabled={bulkBusy || bulkSelected.length === 0} onClick={() => runBulkAction("mark_read")} style={{ padding: "4px 8px", fontSize: 11, borderRadius: 6, border: "1px solid var(--ip-line)", cursor: "pointer" }}>Mark read ({bulkSelected.length})</button>
+                  <button type="button" disabled={bulkBusy || bulkSelected.length === 0} onClick={() => runBulkAction("resolve")} style={{ padding: "4px 8px", fontSize: 11, borderRadius: 6, border: "1px solid var(--ip-line)", cursor: "pointer" }}>Resolve</button>
+                  <button type="button" disabled={bulkBusy || bulkSelected.length === 0 || !user?.id} onClick={() => runBulkAction("assign")} style={{ padding: "4px 8px", fontSize: 11, borderRadius: 6, border: "1px solid var(--ip-line)", cursor: "pointer" }}>Assign to me</button>
+                </>
+              )}
+            </div>
+            {selectedConvId && !bulkMode && (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                <button type="button" onClick={() => runConversationAction(selectedConvId, "read")} style={{ padding: "4px 8px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", cursor: "pointer" }}>Mark read</button>
+                <button type="button" onClick={() => runConversationAction(selectedConvId, "resolve")} style={{ padding: "4px 8px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", cursor: "pointer" }}>Resolve</button>
+                <button type="button" onClick={() => runConversationAction(selectedConvId, "reopen")} style={{ padding: "4px 8px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", cursor: "pointer" }}>Reopen</button>
+                <button type="button" onClick={() => runConversationAction(selectedConvId, "snooze")} style={{ padding: "4px 8px", fontSize: 11, fontWeight: 600, borderRadius: 6, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", cursor: "pointer" }}>Snooze 1 day</button>
+              </div>
+            )}
           </div>
 
  {/* Conversation Cards List */}
@@ -523,7 +675,13 @@ export default function OmnichannelInboxPage() {
  return (
                   <div
  key={conv.id}
- onClick={() => loadConversationDetail(conv.id)}
+ onClick={() => {
+   if (bulkMode) {
+     setBulkSelected((prev) => prev.includes(conv.id) ? prev.filter((id) => id !== conv.id) : [...prev, conv.id]);
+   } else {
+     loadConversationDetail(conv.id);
+   }
+ }}
  className="hover-elevate"
  style={{
  padding: "12px 14px",
@@ -538,7 +696,11 @@ export default function OmnichannelInboxPage() {
  }}
  >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        {bulkMode && (
+                          <input type="checkbox" checked={bulkSelected.includes(conv.id)} onChange={() => {}} aria-label={`Select conversation ${conv.id}`} />
+                        )}
+                        <span style={{
  display: "inline-flex",
  alignItems: "center",
  gap: 4,
@@ -551,6 +713,7 @@ export default function OmnichannelInboxPage() {
  border: `1px solid ${badge.border}`,
  }}>
                         <ChannelBrandIcon channel={conv.channel} size={11} /> {badge.label}
+                        </span>
                       </span>
                       <span style={{ fontSize: 10.5, color: "var(--ip-muted)" }}>
  {new Date(conv.last_message_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -1025,7 +1188,16 @@ export default function OmnichannelInboxPage() {
 
                           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 6, fontSize: 10, color: "var(--ip-muted)" }}>
                             <span>{isOutbound ? "Sent by your team" : "Inbound customer"}</span>
- {isOutbound && <span style={{ color: "var(--ip-success)", fontWeight: 700 }}>✓✓ Read</span>}
+ {isOutbound && (
+   <span title={m.error || undefined} style={{ fontWeight: 700, color: m.status === "failed" ? "var(--ip-error, #b91c1c)" : m.status === "read" || m.status === "delivered" ? "var(--ip-success)" : "var(--ip-muted)" }}>
+     {m.status === "read" ? "✓✓ Read"
+       : m.status === "delivered" ? "✓✓ Delivered"
+       : m.status === "sent" ? "✓ Sent"
+       : m.status === "queued" ? "… Sending"
+       : m.status === "failed" ? "⚠ Failed"
+       : m.status}
+   </span>
+ )}
                           </div>
                         </div>
                       </div>
@@ -1046,6 +1218,10 @@ export default function OmnichannelInboxPage() {
  lead_name: selectedConv.lead_name,
  lead_email: selectedConv.lead_email,
  lead_phone: selectedConv.lead_phone,
+ participants: [
+   ...(selectedConv.lead_email ? [selectedConv.lead_email] : []),
+   ...((selectedConv.lead_360?.contacts || []).map((c) => c.email).filter(Boolean) as string[]),
+ ],
  messages: selectedConv.messages,
  }}
  channelCaps={channelCaps}

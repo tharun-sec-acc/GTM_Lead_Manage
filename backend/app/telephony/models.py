@@ -72,6 +72,10 @@ class CallRecord(Base):
     transcript_status: Mapped[str] = mapped_column(String(20), default="none", server_default="none", nullable=False)
     # none | queued | transcribing | done | failed | skipped
     recording_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    recording_checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recording_original_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    recording_retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    recording_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     summary_status: Mapped[str] = mapped_column(String(20), default="none", server_default="none", nullable=False)
     # none | queued | done | failed
     fact_status: Mapped[str] = mapped_column(String(20), default="none", server_default="none", nullable=False)
@@ -99,7 +103,7 @@ class TelephonyPhoneNumber(Base):
     country: Mapped[str | None] = mapped_column(String(2), nullable=True)
     number_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     friendly_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    capabilities: Mapped[list] = mapped_column(JSON, default=list)
+    capabilities: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)
     # active | pending_release | released | suspended
     assigned_user_id: Mapped[str | None] = mapped_column(
@@ -108,8 +112,8 @@ class TelephonyPhoneNumber(Base):
     monthly_cost_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     inbound_route: Mapped[str] = mapped_column(String(40), default="agents", server_default="agents", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, onupdate=now, nullable=True)
 
 
 class TelephonySipTrunk(Base):
@@ -128,8 +132,8 @@ class TelephonySipTrunk(Base):
     auth_type: Mapped[str] = mapped_column(String(20), default="register", server_default="register", nullable=False)  # register, ip
     username: Mapped[str | None] = mapped_column(String(120), nullable=True)
     password_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
-    caller_ids: Mapped[list] = mapped_column(JSON, default=list)
-    allowed_prefixes: Mapped[list] = mapped_column(JSON, default=list)
+    caller_ids: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
+    allowed_prefixes: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
     max_channels: Mapped[int] = mapped_column(Integer, default=2, server_default="2", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
     # --- engine sync state (migration 0052) ---
@@ -137,8 +141,8 @@ class TelephonySipTrunk(Base):
     # pending | synchronizing | active | failed | disabled
     sync_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, onupdate=now, nullable=True)
 
 
 class TelephonyExtension(Base):
@@ -164,7 +168,7 @@ class TelephonyExtension(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
     sync_status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending", nullable=False)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
 
 
 class CallBlocklist(Base):
@@ -181,7 +185,7 @@ class CallBlocklist(Base):
     )
     phone_e164: Mapped[str] = mapped_column(String(20), nullable=False)
     reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
 
 
 class CallEvent(Base):
@@ -205,8 +209,8 @@ class CallEvent(Base):
     provider_event_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
     event: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    payload: Mapped[dict | None] = mapped_column(JSON, default=dict, nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, nullable=True)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

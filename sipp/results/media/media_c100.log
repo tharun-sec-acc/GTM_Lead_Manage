@@ -1,0 +1,47 @@
+Resolving remote host 'ip-sipp-asterisk'... Done.
+------------------------------ Scenario Screen -------- [1-9]: Change Screen --
+  Call rate (length)   Port   Total-time  Total-calls  Remote-host
+  20.0(2000 ms)/1.000s   5060      28.02 s          500  172.22.0.2:5060(UDP)
+
+  Call limit 500 hit, 0.0 s period        0 ms scheduler resolution            
+  0 calls (limit 100)                     Peak was 61 calls, after 3 s
+  0 Running, 502 Paused, 1624 Woken up
+  0 dead call msg (discarded)             0 out-of-call msg (discarded)
+  0 open sockets                          0/0/0 UDP errors (send/recv/cong)
+  50000 Total RTP pckts sent              0.000 last period RTP rate (kB/s)
+
+                                 Messages  Retrans   Timeout   Unexpected-Msg
+0 :      INVITE ---------->         500       0         0                            
+1 :         100 <----------         500       0         0         0                  
+2 :         180 <----------         0         0         0         0                  
+3 :         183 <----------         0         0         0         0                  
+4 :         200 <----------  E-RTD1 500       0         0         0                  
+5 :         ACK ---------->         500       0                                      
+6 :              [ NOP ]              
+7 :       Pause [   2000ms]         500                           0        
+8 :         BYE ---------->         500       0         0                            
+9 :         200 <----------         500       0         0         0                  
+
+10:       Pause [   1000ms]         500                           0        
+------------------------------ Test Terminated --------------------------------
+----------------------------- Statistics Screen ------- [1-9]: Change Screen --
+  Start Time             | 2026-12-15	05:44:55.426717	1797313495.426717         
+  Last Reset Time        | 2026-12-15	05:45:23.458736	1797313523.458736         
+  Current Time           | 2026-12-15	05:45:23.459969	1797313523.459969         
+-------------------------+---------------------------+--------------------------
+  Counter Name           | Periodic value            | Cumulative value
+-------------------------+---------------------------+--------------------------
+  Elapsed Time           | 00:00:00:001000           | 00:00:28:033000          
+  Call Rate              |    0.000 cps              |   17.836 cps             
+-------------------------+---------------------------+--------------------------
+  Incoming calls created |        0                  |        0                 
+  Outgoing calls created |        0                  |      500                 
+  Total Calls created    |                           |      500                 
+  Current Calls          |        0                  |                          
+-------------------------+---------------------------+--------------------------
+  Successful call        |        0                  |      500                 
+  Failed call            |        0                  |        0                 
+-------------------------+---------------------------+--------------------------
+  Response Time 1        | 00:00:00:000000           | 00:00:00:002000          
+  Call Length            | 00:00:00:000000           | 00:00:03:010000          
+------------------------------ Test Terminated --------------------------------

@@ -86,6 +86,7 @@ export const workspaces: WorkspaceNavItem[] = [
     description: "Universal event-driven workflows, segments and replay",
     subItems: [
       { href: "/automation", label: "Workflow Engine", description: "Triggers, branches, approvals and replay" },
+      { href: "/agents", label: "AI Agents", description: "Configurable agents with real actions, approvals and logs" },
     ],
   },
   {
@@ -151,6 +152,7 @@ export const workspaces: WorkspaceNavItem[] = [
       { href: "/settings/health", label: "System Health", description: "Runtime diagnostics" },
       { href: "/admin/quality", label: "Quality Registry", description: "Automated feature verification registry" },
       { href: "/zoho", label: "Zoho CRM", description: "Two-way Zoho sync" },
+      { href: "/industries", label: "Industry Edition", description: "Industry lifecycle, terminology, fields and modules" },
     ],
   },
 ];

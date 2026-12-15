@@ -72,17 +72,25 @@ class MetaOAuthClient:
             params.pop("scope", None)
         return f"{META_DIALOG_URL}/dialog/oauth?{urlencode(params)}"
 
-    def exchange_code(self, code: str) -> dict:
-        """authorization_code -> short-lived user access token."""
+    def exchange_code(self, code: str, redirect_uri: str | None = None) -> dict:
+        """authorization_code -> short-lived user access token.
+
+        ``redirect_uri=None`` sends the configured OAuth redirect URI (redirect
+        flow). Pass ``redirect_uri=""`` for the JavaScript SDK Embedded Signup
+        code exchange, which does not send a redirect URI.
+        """
+        params = {
+            "client_id": (settings.meta_app_id or "").strip(),
+            "client_secret": (settings.meta_app_secret or "").strip(),
+            "code": code,
+        }
+        resolved_redirect = settings.meta_oauth_redirect_uri if redirect_uri is None else redirect_uri
+        if resolved_redirect:
+            params["redirect_uri"] = resolved_redirect
         try:
             response = httpx.get(
                 META_TOKEN_URL,
-                params={
-                    "client_id": (settings.meta_app_id or "").strip(),
-                    "client_secret": (settings.meta_app_secret or "").strip(),
-                    "redirect_uri": settings.meta_oauth_redirect_uri,
-                    "code": code,
-                },
+                params=params,
                 timeout=20.0,
             )
         except httpx.HTTPError as exc:
