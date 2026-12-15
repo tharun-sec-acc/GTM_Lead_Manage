@@ -50,6 +50,7 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
+        "measure-backlog": {"task": "app.tasks.measure_backlog", "schedule": 60.0},
         "resume-workflow-delays": {"task": "app.tasks.resume_delays", "schedule": 30.0},
         "dispatch-customer-events": {"task": "app.tasks.dispatch_customer_events", "schedule": 10.0},
         "dispatch-market-suggestions": {"task": "app.tasks.dispatch_market_suggestions", "schedule": 30.0},
@@ -419,3 +420,26 @@ def resume_delays():
         except Exception as exc:
             logger.error("Delay resume failed for %s (%s)", execution_id, type(exc).__name__)
     return resumed
+
+
+@celery_app.task(name="app.tasks.measure_backlog")
+def measure_backlog():
+    from redis import Redis
+    from app.events.delivery import backlog
+    from app.observability import metrics
+
+    with SessionLocal() as session:
+        counts, overdue = backlog(session)
+    for state, count in counts.items():
+        metrics.workflow_delivery_count.set(count, {"state": state})
+    metrics.workflow_delivery_overdue.set(overdue)
+    names = sorted(celery_app.amqp.queues)
+    with Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2) as client:
+        with client.pipeline(transaction=False) as pipeline:
+            for name in names:
+                pipeline.llen(name)
+            depths = pipeline.execute()
+    for name, depth in zip(names, depths):
+        metrics.celery_queue_depth.set(depth, {"queue": name})
+    metrics.workflow_delivery_sample.set(_obs_time.time())
+    return counts

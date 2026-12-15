@@ -1,0 +1,24 @@
+groups:
+  - name: workflow-delivery
+    rules:
+      - alert: WorkflowDeadLetters
+        expr: max(insightpilots_workflow_delivery_count{state="dead"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Inspect failed workflow deliveries and reconcile before replay.
+      - alert: WorkflowDeliveryOverdue
+        expr: max(insightpilots_workflow_delivery_overdue) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Check Beat, Redis and the critical and automation worker pools.
+      - alert: WorkflowDeliveryTelemetryMissing
+        expr: absent(insightpilots_workflow_delivery_sample) or (time() - max(insightpilots_workflow_delivery_sample) > 180)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Verify worker metrics export and the measure_backlog schedule.

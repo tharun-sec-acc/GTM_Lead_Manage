@@ -83,3 +83,20 @@ def consume(event_id, lease):
     except Exception as error:
         failed(event_id, lease, error)
         raise
+
+
+def backlog(session):
+    from datetime import timezone
+    from sqlalchemy import func
+
+    counts = {"pending": 0, "leased": 0, "dead": 0}
+    overdue = 0
+    for status, count, due in session.execute(select(
+        WorkflowDelivery.status, func.count(), func.min(WorkflowDelivery.due_at),
+    ).where(WorkflowDelivery.status.in_(tuple(counts))).group_by(WorkflowDelivery.status)):
+        counts[status] = count
+        if status != "dead":
+            if due.tzinfo is None:
+                due = due.replace(tzinfo=timezone.utc)
+            overdue = max(overdue, (now() - due).total_seconds())
+    return counts, overdue

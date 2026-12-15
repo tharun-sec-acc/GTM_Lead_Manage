@@ -48,11 +48,21 @@ celery_task_outcomes = _meter.create_counter(
     description="Celery task terminal outcomes (success, failure, retry, revoked).",
     unit="{task}",
 )
-celery_queue_depth = _meter.create_observable_gauge(
+celery_queue_depth = _meter.create_gauge(
     "insightpilots.celery.queue.depth",
-    description="Approximate number of tasks waiting in a Celery queue.",
-    unit="{task}",
-    callbacks=[],
+    description="Waiting jobs in each default Redis priority list.",
+)
+workflow_delivery_count = _meter.create_gauge(
+    "insightpilots.workflow.delivery.count",
+    description="Outstanding event deliveries by state.",
+)
+workflow_delivery_overdue = _meter.create_gauge(
+    "insightpilots.workflow.delivery.overdue",
+    description="Seconds since the oldest pending or expired lease became due.",
+)
+workflow_delivery_sample = _meter.create_gauge(
+    "insightpilots.workflow.delivery.sample",
+    description="Unix timestamp of the latest successful delivery and queue sample.",
 )
 
 # ---------------------------------------------------------------------------

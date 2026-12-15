@@ -33,6 +33,7 @@ services:
       - --storage.tsdb.retention.size=8GB
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/workflow-alerts.yml:/etc/prometheus/workflow-alerts.yml:ro
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"

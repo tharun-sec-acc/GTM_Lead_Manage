@@ -440,6 +440,7 @@ def test_broker_failure_dead_letters_without_payload(auto_db, monkeypatch):
     with auto_db() as db:
         row = db.get(WorkflowDelivery, event_id)
         assert row.status == "dead" and row.last_error == "ConnectionError"
+        assert delivery.backlog(db) == ({"pending": 0, "leased": 0, "dead": 1}, 0)
         assert not delivery.claim(db)
 
 
