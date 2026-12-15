@@ -32,6 +32,7 @@ celery_app.conf.update(
         "celery", "critical", "communications", "imports", "research", "media", "automation",
     )),
     task_routes={
+        "app.tasks.resume_delays": {"queue": "automation"},
         "app.tasks.dispatch_customer_events": {"queue": "critical"},
         "app.tasks.deliver_customer_event": {"queue": "automation"},
         "app.tasks.cleanup_expired_booking_reservations_task": {"queue": "critical"},
@@ -49,6 +50,7 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
+        "resume-workflow-delays": {"task": "app.tasks.resume_delays", "schedule": 30.0},
         "dispatch-customer-events": {"task": "app.tasks.dispatch_customer_events", "schedule": 10.0},
         "dispatch-market-suggestions": {"task": "app.tasks.dispatch_market_suggestions", "schedule": 30.0},
         "dispatch-pending-imports": {"task": "app.tasks.dispatch_pending", "schedule": 10.0},
@@ -397,3 +399,23 @@ def dispatch_customer_events():
 def deliver_customer_event(event_id: str, lease: str):
     from app.events.delivery import consume
     return consume(event_id, lease)
+
+
+@celery_app.task(name="app.tasks.resume_delays")
+def resume_delays():
+    from app.automation.models import WorkflowExecution
+    from app.automation.service import resume_due_execution
+
+    with SessionLocal() as session:
+        ids = session.scalars(select(WorkflowExecution.id).where(
+            WorkflowExecution.status == "waiting_delay",
+            WorkflowExecution.next_step_at <= now(),
+        ).order_by(WorkflowExecution.next_step_at, WorkflowExecution.id).limit(50)).all()
+    resumed = 0
+    for execution_id in ids:
+        try:
+            with SessionLocal.begin() as session:
+                resumed += int(resume_due_execution(session, execution_id))
+        except Exception as exc:
+            logger.error("Delay resume failed for %s (%s)", execution_id, type(exc).__name__)
+    return resumed

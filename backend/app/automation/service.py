@@ -181,6 +181,7 @@ def start_execution(
             "source": lead.source,
         }
 
+    ctx["_graph_version"] = graph_version(workflow)
     execution = WorkflowExecution(
         organization_id=organization.id,
         workflow_id=workflow.id,
@@ -642,11 +643,15 @@ def resolve_approval_gate(
         select(WorkflowApprovalGate).where(
             WorkflowApprovalGate.organization_id == organization.id,
             WorkflowApprovalGate.id == gate_id,
-        )
+        ).with_for_update()
     )
     if not gate:
         raise LookupError("Approval gate not found.")
 
+    if gate.status != "pending":
+        return gate
+    if decision not in ("approve", "reject"):
+        raise ValueError("Invalid approval decision")
     gate.status = "approved" if decision == "approve" else "rejected"
     gate.resolved_by = user.id
     gate.decision_note = note.strip() if note else None
@@ -656,8 +661,14 @@ def resolve_approval_gate(
     if execution:
         if decision == "approve":
             node = session.get(WorkflowNode, gate.node_id)
+            if (not checkpoint_matches(execution) or execution.organization_id != organization.id or not node
+                    or node.workflow_id != execution.workflow_id
+                    or execution.current_node_id != node.id or execution.status != "waiting_approval"):
+                raise LookupError("Approval checkpoint no longer valid.")
             execution.status = "running"
-            execution.current_node_id = node.next_node_id if node else None
+            execution.current_node_id = node.next_node_id
+            if execution.context_data.get("event_id") or not execution.current_node_id:
+                advance_local_execution(session, organization, execution)
             # Resume execution
             step_count = 0
             while execution.status == "running" and execution.current_node_id and step_count < 30:
@@ -753,6 +764,7 @@ def enroll_customer_event(session: Session, event) -> None:
             organization_id=org.id, workflow_id=wf.id, lead_id=lead.id,
             current_node_id=wf.entry_node_id, status="running",
             context_data={"event_id": event.id, "event_name": event.event_name,
+                          "_graph_version": graph_version(wf),
                           "lead": {"id": lead.id, "score": lead.score,
                                    "lifecycle_stage": lead.lifecycle_stage}},
         )
@@ -788,3 +800,53 @@ def advance_local_execution(session, organization, execution):
     if execution.status == "running":
         execution.status = "paused"
         execution.error_message = "Workflow step limit reached."
+
+
+def resume_due_execution(session: Session, execution_id: str) -> bool:
+    """Lock the persisted delay checkpoint and commit its local effects together."""
+    from app.tenancy import bind_tenant
+
+    execution = session.scalar(select(WorkflowExecution).where(
+        WorkflowExecution.id == execution_id,
+        WorkflowExecution.status == "waiting_delay",
+        WorkflowExecution.next_step_at <= now(),
+    ).with_for_update(skip_locked=True))
+    if not execution:
+        return False
+    bind_tenant(session, execution.organization_id)
+    org = session.get(Organization, execution.organization_id)
+    workflow = execution.workflow
+    node = session.get(WorkflowNode, execution.current_node_id)
+    if (not org or org.status not in ("active", "trial") or not workflow or not workflow.is_active
+            or workflow.organization_id != org.id or not node or node.workflow_id != workflow.id
+            or node.node_type != "delay" or not checkpoint_matches(execution)):
+        execution.status = "paused"
+        execution.error_message = "Workspace, workflow or delay checkpoint changed."
+        return False
+    if execution.lead_id and not session.scalar(select(Lead.id).where(
+        Lead.id == execution.lead_id, Lead.organization_id == org.id,
+    ).with_for_update()):
+        execution.status = "paused"
+        execution.error_message = "Lead unavailable."
+        return False
+    execution.current_node_id = node.next_node_id
+    execution.next_step_at = None
+    execution.status = "running"
+    advance_local_execution(session, org, execution)
+    return True
+
+
+def graph_version(workflow: AutomationWorkflow) -> str:
+    """Pin executable node settings so a delayed job cannot silently run an edited graph."""
+    import hashlib
+    import json
+
+    graph = [(node.id, node.node_type, node.action_type, node.config,
+              node.next_node_id, node.alternate_node_id) for node in workflow.nodes]
+    canonical = json.dumps(sorted(graph), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def checkpoint_matches(execution: WorkflowExecution) -> bool:
+    version = execution.context_data.get("_graph_version")
+    return not version or version == graph_version(execution.workflow)

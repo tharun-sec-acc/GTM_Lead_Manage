@@ -77,7 +77,6 @@ def resolve_provider_config(session: Session | None = None, org_id: str | None =
                 api_key = (json.loads(decrypt_token(row.credentials_encrypted)) or {}).get("api_key")
             except Exception:
                 logger.warning("AI credential for org %s could not be decrypted", org_id)
-        env_key = getattr(settings, "openai_compatible_api_key", None)
         if provider_type == "bedrock":
             return ProviderConfig(provider="bedrock", source="tenant")
         if provider_type == "anthropic":
@@ -85,14 +84,14 @@ def resolve_provider_config(session: Session | None = None, org_id: str | None =
                 provider="anthropic",
                 model=cfg.get("model") or getattr(settings, "anthropic_model", None),
                 base_url=cfg.get("base_url") or getattr(settings, "anthropic_base_url", None),
-                api_key=api_key or getattr(settings, "anthropic_api_key", None),
+                api_key=api_key,
                 source="tenant",
             )
         return ProviderConfig(
             provider="openai_compatible",
             model=cfg.get("model") or getattr(settings, "openai_compatible_model", None),
             base_url=cfg.get("base_url") or getattr(settings, "openai_compatible_base_url", None),
-            api_key=api_key or env_key,
+            api_key=api_key,
             source="tenant",
         )
 
@@ -130,7 +129,7 @@ def _openai_compatible_converse(
     max_tokens: int,
 ) -> tuple[Any, dict]:
     base = (base_url or getattr(settings, "openai_compatible_base_url", "") or "").rstrip("/")
-    key = api_key or getattr(settings, "openai_compatible_api_key", "")
+    key = api_key
     model_id = model or getattr(settings, "openai_compatible_model", "")
     if not base or not model_id:
         raise RuntimeError(
@@ -156,9 +155,9 @@ def _openai_compatible_converse(
         with httpx.Client(timeout=DEFAULT_OPENAI_COMPAT_TIMEOUT) as client:
             resp = client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as exc:
-        raise RuntimeError(f"AI provider request failed: {exc}") from exc
+        raise RuntimeError(f"AI provider request failed: {type(exc).__name__}") from exc
     if resp.status_code != 200:
-        raise RuntimeError(f"AI provider error {resp.status_code}: {resp.text[:300]}")
+        raise RuntimeError(f"AI provider error {resp.status_code}")
     body = resp.json()
     choice = (body.get("choices") or [{}])[0]
     message = choice.get("message") or {}
@@ -196,7 +195,7 @@ def _anthropic_converse(
 ) -> tuple[Any, dict]:
     """Anthropic native Messages API (/v1/messages)."""
     base = (base_url or getattr(settings, "anthropic_base_url", "") or "https://api.anthropic.com").rstrip("/")
-    key = api_key or getattr(settings, "anthropic_api_key", "")
+    key = api_key
     model_id = model or getattr(settings, "anthropic_model", "")
     if not key or not model_id:
         raise RuntimeError(
@@ -219,9 +218,9 @@ def _anthropic_converse(
         with httpx.Client(timeout=DEFAULT_OPENAI_COMPAT_TIMEOUT) as client:
             resp = client.post(url, headers=headers, json=payload)
     except httpx.HTTPError as exc:
-        raise RuntimeError(f"Anthropic request failed: {exc}") from exc
+        raise RuntimeError(f"Anthropic request failed: {type(exc).__name__}") from exc
     if resp.status_code != 200:
-        raise RuntimeError(f"Anthropic error {resp.status_code}: {resp.text[:300]}")
+        raise RuntimeError(f"Anthropic error {resp.status_code}")
     body = resp.json()
     text = "".join(
         part.get("text", "")
@@ -249,13 +248,13 @@ def provider_configured(session: Session | None = None, org_id: str | None = Non
     """True when the resolved provider has enough configuration to serve requests."""
     config = resolve_provider_config(session, org_id)
     if config.provider == "anthropic":
-        key = config.api_key or getattr(settings, "anthropic_api_key", "")
+        key = config.api_key
         model = config.model or getattr(settings, "anthropic_model", "")
         return bool(key and model)
     if config.provider == "openai_compatible":
         base = config.base_url or getattr(settings, "openai_compatible_base_url", "")
         model = config.model or getattr(settings, "openai_compatible_model", "")
-        return bool(base and model)
+        return bool(base and model and (config.source != "tenant" or config.api_key))
     return bool(settings.aws_region and (settings.bedrock_model_id or settings.bedrock_api_key))
 
 
@@ -272,23 +271,29 @@ def converse_json(
     """Structured JSON generation routed through the tenant's AI provider.
 
     Returns the parsed payload, or ``(payload, usage)`` when ``include_usage``.
-    Falls back through the tenant's configured providers; raises RuntimeError
+    Only platform providers may fall back to Bedrock. Raises RuntimeError
     with an actionable message when nothing is configured.
     """
     config = resolve_provider_config(session, org_id)
+    if config.source == "tenant" and config.provider != "bedrock":
+        if not config.api_key:
+            raise RuntimeError("Tenant provider credentials are missing or invalid.")
+        if config.base_url:
+            from app.security_utils import validate_safe_url
+            validate_safe_url(config.base_url, allowed_schemes=("https",))
 
     try:
         return _converse_with(config, instruction, data, model_id=model_id,
                               max_tokens=max_tokens, include_usage=include_usage)
     except RuntimeError as exc:
-        # Fallback chain: if the tenant/env provider fails and Bedrock is
+        # Fallback chain: if the environment provider fails and Bedrock is
         # configured at platform level, retry once against Bedrock.
         bedrock_ready = bool(
             settings.aws_region and (settings.bedrock_model_id or settings.bedrock_api_key)
         )
-        if config.provider == "bedrock" or not bedrock_ready:
+        if config.source == "tenant" or config.provider == "bedrock" or not bedrock_ready:
             raise
-        logger.warning("AI provider %s failed (%s); falling back to Bedrock.", config.provider, exc)
+        logger.warning("AI provider %s failed (%s); falling back to Bedrock.", config.provider, type(exc).__name__)
         return _converse_with(
             ProviderConfig(provider="bedrock", source="fallback"),
             instruction, data, model_id=model_id,

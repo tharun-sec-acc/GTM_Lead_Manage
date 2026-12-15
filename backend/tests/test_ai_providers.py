@@ -186,3 +186,18 @@ def test_converse_json_falls_back_to_bedrock_on_provider_failure(monkeypatch):
     parsed = ai_service.converse_json("Return JSON.", {})
     assert parsed == {"ok": True}
     assert bedrock_calls["hit"]
+
+
+def test_tenant_provider_cannot_inherit_platform_key_or_fallback(db, monkeypatch):
+    monkeypatch.setattr(settings, "openai_compatible_api_key", "platform-only")
+    with db() as session:
+        session.add(TenantIntegrationCredential(
+            organization_id="org-ai", provider="groq", credentials_encrypted=b"",
+            settings_json={"base_url": "https://example.test/v1", "model": "test"},
+            is_active=True,
+        ))
+        session.commit()
+        assert not ai_service.provider_configured(session, "org-ai")
+        monkeypatch.setattr(ai_service, "_converse_with", lambda *a, **k: pytest.fail("unexpected call"))
+        with pytest.raises(RuntimeError, match="credentials"):
+            ai_service.converse_json("test", {}, session=session, org_id="org-ai")

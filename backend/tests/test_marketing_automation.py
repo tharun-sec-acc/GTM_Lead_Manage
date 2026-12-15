@@ -226,6 +226,8 @@ def test_approval_gate_halts_and_resumes_on_manager_approval(mgr_client, auto_db
     resolve_res = mgr_client.post(f"/api/automation/approvals/{gate_id}/resolve", json={"action": "approve", "decision_note": "Approved by Sales Director"})
     assert resolve_res.status_code == 200
     assert resolve_res.json()["status"] == "approved"
+    repeated = mgr_client.post(f"/api/automation/approvals/{gate_id}/resolve", json={"action": "reject"})
+    assert repeated.json()["status"] == "approved"
 
     with auto_db() as session:
         refreshed_ex = session.get(WorkflowExecution, ex.id)
@@ -439,3 +441,26 @@ def test_broker_failure_dead_letters_without_payload(auto_db, monkeypatch):
         row = db.get(WorkflowDelivery, event_id)
         assert row.status == "dead" and row.last_error == "ConnectionError"
         assert not delivery.claim(db)
+
+
+def test_delay_resumes_once_after_session_restart(auto_db):
+    from datetime import timedelta
+    from app.automation.models import now
+    with auto_db() as db:
+        org = db.get(Organization, "org-auto-a")
+        lead = Lead(organization_id=org.id, company_name="Example", company_key="example", score=10)
+        db.add(lead)
+        workflow = service.create_workflow(db, org, "Delayed", "manual", is_active=True, nodes_data=[
+            {"id": "wait", "node_type": "delay", "config": {"delay_seconds": 90}, "next_node_id": "score"},
+            {"id": "score", "node_type": "action", "action_type": "add_score"},
+        ])
+        execution = service.start_execution(db, org, workflow, lead)
+        assert not service.resume_due_execution(db, execution.id)
+        execution.next_step_at = now() - timedelta(seconds=1)
+        db.commit()
+    with auto_db.begin() as db:
+        assert service.resume_due_execution(db, execution.id)
+    with auto_db.begin() as db:
+        assert not service.resume_due_execution(db, execution.id)
+        assert db.get(Lead, lead.id).score == 20
+        assert db.get(WorkflowExecution, execution.id).status == "completed"
