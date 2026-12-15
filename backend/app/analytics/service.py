@@ -1,5 +1,6 @@
 from sqlalchemy import func, select, case
 from sqlalchemy.orm import Session
+from typing import Dict, Any, List
 
 from app.crm.models import Opportunity, PipelineStage
 from app.models import Lead
@@ -996,8 +997,48 @@ def track_heatmap_event(
         session_id=session_id,
         organization_id=org_id,
     )
-    
+
     db.add(heatmap)
     db.commit()
     return heatmap
+
+
+def normalize_path(path: str) -> str:
+    """Normalize dynamic route paths to group similar pages."""
+    import re
+
+    # Handle sensitive paths - broader matching
+    sensitive_patterns = ['/password', '/login', '/auth', '/token', '/secret', '/reset', '/forgot']
+    for pattern in sensitive_patterns:
+        if pattern in path.lower():
+            return '/[sensitive]'
+
+    # Replace UUIDs with placeholder
+    path = re.sub(r'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '/:id', path)
+
+    # Replace numeric IDs
+    path = re.sub(r'/\d+', '/:id', path)
+
+    # Replace email-like strings
+    path = re.sub(r'/[^/]+@[^/]+\.[^/]+', '/:email', path)
+
+    return path
+
+
+def sanitize_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    """Remove sensitive keys from event metadata."""
+    if not metadata:
+        return {}
+
+    sensitive_keys = {
+        'password', 'token', 'secret', 'key', 'auth', 'credential',
+        'session', 'cookie', 'api_key', 'access_token', 'refresh_token'
+    }
+
+    sanitized = {}
+    for key, value in metadata.items():
+        if key.lower() not in sensitive_keys:
+            sanitized[key] = value
+
+    return sanitized
 
