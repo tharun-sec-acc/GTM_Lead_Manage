@@ -12,101 +12,100 @@
   font-display: swap;
 }
 
-/* The Explorer - Atlantic Blue & Copper */
-/* ---------- Daylight — Atlantic Blue & Copper (The Explorer) ---------- */
+/* ---------- Light — Simple Warm Cream & Crisp Grey ---------- */
 :root,
 [data-theme="light"] {
-  --ip-paper: #F0F2EF;
-  --ip-surface: #FCFDFB;
-  --ip-surface-2: #E7EDE9;
-  --ip-surface-3: #DDE8E6;
-  --ip-ink: #192E33;
-  --ip-muted: #5C7378;
-  --ip-faint: #7E949A;
-  --ip-line: #D7E2E0;
-  --ip-line-strong: #C0D2CF;
+  --ip-paper: #F7F5F0;
+  --ip-surface: #FFFFFF;
+  --ip-surface-2: #F0EDE6;
+  --ip-surface-3: #E5E1D8;
+  --ip-ink: #1F242B;
+  --ip-muted: #525866;
+  --ip-faint: #737987;
+  --ip-line: #E2DFD7;
+  --ip-line-strong: #C9C4B8;
 
-  --ip-primary: #183C49;
-  --ip-primary-hover: #122F38;
-  --ip-primary-soft: #DDE8E6;
-  --ip-accent: #7D3E52;
-  --ip-accent-soft: #F3E7E3;
-  --ip-violet: #DDE8E6;
-  --ip-mint: #E4EFE9;
-  --ip-green: #41684F;
+  --ip-primary: #2F3640;
+  --ip-primary-hover: #1F242B;
+  --ip-primary-soft: #ECEAE4;
+  --ip-accent: #4B5563;
+  --ip-accent-soft: #F0EDE6;
+  --ip-violet: #ECEAE4;
+  --ip-mint: #E6F2EC;
+  --ip-green: #166534;
 
-  --ip-success: #41684F;
-  --ip-warning: #8F6420;
-  --ip-error: #A03E3E;
-  --ip-info: #4E7A80;
+  --ip-success: #166534;
+  --ip-warning: #92400E;
+  --ip-error: #991B1B;
+  --ip-info: #1E40AF;
 
-  --ip-focus: #183C49;
-  --ip-on-primary: #FCFDFB;
-  --ip-on-ink: #FCFDFB;
-  --ip-chart-1: #7D3E52; --ip-chart-2: #AD7254; --ip-chart-3: #9FBFC2; --ip-chart-4: #183C49;
-  --ip-control-border: #C0D2CF; --ip-copper-text: #7D3E52;
-  --ip-editorial: "Fraunces", Georgia, "Times New Roman", serif;
-  --ip-elevated: #FCFDFB; --ip-secondary: #4E7A80;
-  --ip-secondary-soft: #E7EDE9; --ip-success-soft: #E4EFE7;
-  --ip-warning-soft: #F4EAD6; --ip-error-soft: #F6E3E1;
-  --ip-on-success: #FCFDFB; --ip-success-mark: #41684F;
+  --ip-focus: #2F3640;
+  --ip-on-primary: #FFFFFF;
+  --ip-on-ink: #FFFFFF;
+  --ip-chart-1: #2F3640; --ip-chart-2: #6B7280; --ip-chart-3: #9CA3AF; --ip-chart-4: #166534;
+  --ip-control-border: #C9C4B8; --ip-copper-text: #4B5563;
+  --ip-editorial: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ip-elevated: #FFFFFF; --ip-secondary: #4B5563;
+  --ip-secondary-soft: #F0EDE6; --ip-success-soft: #E6F2EC;
+  --ip-warning-soft: #FEF3C7; --ip-error-soft: #FEE2E2;
+  --ip-on-success: #FFFFFF; --ip-success-mark: #166534;
   --ip-font: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ip-motion: 160ms;
-  --ip-shadow-sm: 0 1px 2px rgba(19, 45, 53, .05), 0 1px 3px rgba(19, 45, 53, .04);
-  --ip-shadow-md: 0 4px 16px rgba(19, 45, 53, .09), 0 1px 4px rgba(19, 45, 53, .05);
-  --ip-shadow-lg: 0 18px 48px rgba(19, 45, 53, .14);
+  --ip-shadow-sm: 0 1px 2px rgba(31, 36, 43, .05), 0 1px 3px rgba(31, 36, 43, .04);
+  --ip-shadow-md: 0 4px 16px rgba(31, 36, 43, .08), 0 1px 4px rgba(31, 36, 43, .04);
+  --ip-shadow-lg: 0 18px 48px rgba(31, 36, 43, .12);
   --ip-radius-sm: 8px;
   --ip-radius-md: 12px;
   --ip-radius-lg: 18px;
 
   --ip-ease: cubic-bezier(.22, .75, .24, 1);
-  --ip-glow: radial-gradient(ellipse at 85% 0%, #DDE8E6 0%, transparent 55%), #F0F2EF;
+  --ip-glow: radial-gradient(ellipse at 85% 0%, #EFECE4 0%, transparent 55%), #F7F5F0;
 
   color-scheme: light;
 }
 
-/* ---------- After Hours — deep ocean, copper accents ---------- */
+/* ---------- Dark — Warm Charcoal & Grey ---------- */
 [data-theme="dark"] {
-  --ip-paper: #132D35;
-  --ip-surface: #193943;
-  --ip-surface-2: #21444E;
-  --ip-surface-3: #2A5059;
-  --ip-ink: #F0F2EF;
-  --ip-muted: #A6C0C2;
-  --ip-faint: #7E99A0;
-  --ip-line: #34515A;
-  --ip-line-strong: #47646D;
+  --ip-paper: #141619;
+  --ip-surface: #1C1F24;
+  --ip-surface-2: #262A31;
+  --ip-surface-3: #323741;
+  --ip-ink: #F3F2EE;
+  --ip-muted: #B4B8C2;
+  --ip-faint: #8A909E;
+  --ip-line: #343942;
+  --ip-line-strong: #4B525E;
 
-  --ip-primary: #D0A187;
-  --ip-primary-hover: #DFC09F;
-  --ip-primary-soft: #2A3E46;
-  --ip-accent: #D98AA0;
-  --ip-accent-soft: #3A2530;
-  --ip-violet: #2A3E46;
-  --ip-mint: #1E3A35;
-  --ip-green: #8FB896;
+  --ip-primary: #E5E2DA;
+  --ip-primary-hover: #F7F5F0;
+  --ip-primary-soft: #2A2E36;
+  --ip-accent: #D1D5DB;
+  --ip-accent-soft: #262A31;
+  --ip-violet: #2A2E36;
+  --ip-mint: #064E3B;
+  --ip-green: #4ADE80;
 
-  --ip-success: #8FB896;
-  --ip-warning: #D9A85C;
-  --ip-error: #D98A8A;
-  --ip-info: #9FBFC2;
+  --ip-success: #4ADE80;
+  --ip-warning: #FBBF24;
+  --ip-error: #F87171;
+  --ip-info: #60A5FA;
 
-  --ip-focus: #D0A187;
-  --ip-on-primary: #132D35;
-  --ip-on-ink: #132D35;
-  --ip-chart-1: #D98AA0; --ip-chart-2: #D0A187; --ip-chart-3: #9FBFC2; --ip-chart-4: #8FB896;
-  --ip-control-border: #47646D; --ip-copper-text: #D98AA0;
-  --ip-editorial: "Fraunces", Georgia, "Times New Roman", serif;
-  --ip-elevated: #21444E; --ip-secondary: #9FBFC2;
-  --ip-secondary-soft: #2A3E46; --ip-success-soft: #1E3A35;
-  --ip-warning-soft: #3A2E22; --ip-error-soft: #40262A;
-  --ip-on-success: #132D35; --ip-success-mark: #8FB896;
+  --ip-focus: #E5E2DA;
+  --ip-on-primary: #141619;
+  --ip-on-ink: #141619;
+  --ip-chart-1: #E5E2DA; --ip-chart-2: #9CA3AF; --ip-chart-3: #60A5FA; --ip-chart-4: #4ADE80;
+  --ip-control-border: #4B525E; --ip-copper-text: #D1D5DB;
+  --ip-editorial: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ip-elevated: #262A31; --ip-secondary: #D1D5DB;
+  --ip-secondary-soft: #262A31; --ip-success-soft: #064E3B;
+  --ip-warning-soft: #451A03; --ip-error-soft: #450A0A;
+  --ip-on-success: #141619; --ip-success-mark: #4ADE80;
   --ip-font: "Manrope", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ip-motion: 160ms;
   --ip-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --ip-shadow-md: 0 4px 16px rgba(0, 0, 0, .45);
   --ip-shadow-lg: 0 18px 48px rgba(0, 0, 0, .6);
-  --ip-glow: radial-gradient(ellipse at 85% 0%, #1E3E46 0%, transparent 55%), #132D35;
+  --ip-glow: radial-gradient(ellipse at 85% 0%, #22262D 0%, transparent 55%), #141619;
 
   color-scheme: dark;
 }
@@ -293,3 +292,14 @@ body { font-family: var(--ip-font, "Inter", system-ui, -apple-system, "Segoe UI"
   .appearance-controls [role="group"] { display: none; }
   .appearance-selects { display: flex; flex-wrap: wrap; gap: 8px; }
 }
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--ip-surface) inset;
+  -webkit-text-fill-color: var(--ip-ink);
+  caret-color: var(--ip-ink);
+  transition: background-color 5000s ease-in-out 0s;
+}

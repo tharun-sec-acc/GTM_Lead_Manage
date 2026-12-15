@@ -196,7 +196,7 @@ export default function WorkspaceOverview({
             <div>
               <h2>Approvals</h2>
               <p>{approvalCount === undefined ? "Checking approval requests…" : approvalCount === null ? "Approvals are temporarily unavailable." : approvalCount === 0 ? "Nothing is waiting for approval." : `${approvalCount} waiting for review.`}</p>
-              <Link href="/automation?view=approvals">Review approvals <UiIcon name="arrow" size={14} /></Link>
+              <a href="/automation?view=approvals">Review approvals <UiIcon name="arrow" size={14} /></a>
             </div>
           )}
           <div>

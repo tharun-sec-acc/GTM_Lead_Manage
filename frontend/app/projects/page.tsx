@@ -464,7 +464,7 @@ export default function ProjectsPage() {
               <div style={{ fontSize: 13, color: "var(--ip-muted)" }}>
  Client: <strong style={{ color: "var(--ip-ink)" }}>{activeProject.client_name}</strong>
  {activeProject.client_email && ` • ${activeProject.client_email}`}
- {" • "}Budget: <strong style={{ color: "var(--ip-success)" }}>${activeProject.budget.toLocaleString()} {activeProject.currency}</strong>
+ {" • "}Budget: <strong style={{ color: "var(--ip-success)" }}>${activeProject.budget.toLocaleString("en-US")} {activeProject.currency}</strong>
               </div>
             </div>
 

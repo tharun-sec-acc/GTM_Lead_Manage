@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 export type ThemeName = "light" | "dark" | "system";
 export type Density = "comfortable" | "compact";
 
-const THEME_KEY = "ip-theme";
+const THEME_KEY = "ip-theme-v2";
 const DENSITY_KEY = "ip-density";
 
 function resolve(theme: ThemeName): "light" | "dark" {
@@ -40,7 +40,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [resolved, setResolved] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const t = (localStorage.getItem(THEME_KEY) as ThemeName) || "system";
+    const t = (localStorage.getItem(THEME_KEY) as ThemeName) || "light";
     const d = (localStorage.getItem(DENSITY_KEY) as Density) || "comfortable";
     setThemeState(t); setDensityState(d);
     apply(t, d); setResolved(resolve(t));

@@ -55,7 +55,7 @@ class AnalyticsFunnelStep(Base):
     description = Column(Text, nullable=True)
 
     # Relationships
-    funnel = relationship("AnalyticsFunnel", back_populates="steps")
+    funnel = relationship("AnalyticsFunnel")
 
 
 class AnalyticsFunnelResult(Base):
@@ -206,7 +206,7 @@ class AnalyticsExperimentResult(Base):
 
 class AnalyticsCustomReport(Base):
     """User-defined custom reports."""
-    __tablename__ = "analytics_custom_reports"
+    __tablename__ = "enhanced_analytics_custom_reports"
 
     id = Column(String(36), primary_key=True)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -241,7 +241,7 @@ class AnalyticsReportResult(Base):
     __tablename__ = "analytics_report_results"
 
     id = Column(String(36), primary_key=True)
-    report_id = Column(String(36), ForeignKey("analytics_custom_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(String(36), ForeignKey("enhanced_analytics_custom_reports.id", ondelete="CASCADE"), nullable=False, index=True)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Result data

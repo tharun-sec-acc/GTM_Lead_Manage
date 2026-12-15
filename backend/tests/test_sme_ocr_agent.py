@@ -105,7 +105,7 @@ def create_test_invoice_image(
         except TypeError:
             font = ImageFont.load_default()
 
-    img = Image.new("RGB", (900, 500), color=(255, 255, 255))
+    img = Image.new("RGB", (900, 620), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
 
     lines = [

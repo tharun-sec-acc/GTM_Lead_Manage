@@ -41,7 +41,7 @@ test("appearance persists across reload and follows the operating system in Syst
   await expect(root).toHaveAttribute("data-theme", "light");
   await theme.getByRole("button", { name: "After Hours" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator(".workspace-context")).toHaveCSS("background-color", "rgb(25, 57, 67)");
+  await expect(page.locator(".workspace-context")).toHaveCSS("background-color", "rgb(28, 31, 36)");
   const search = page.getByRole("button", { name: "Search your workspace", exact: true });
   await search.click();
   const palette = page.getByRole("dialog", { name: /Global Search/ });
@@ -85,6 +85,9 @@ test("the daily briefing shows scheduled activity and links reviewers to pending
   await page.route("**/intelligence/research?limit=3", route => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/campaigns", route => route.fulfill({ json: [] }));
 
+  await page.addInitScript(() => {
+    localStorage.setItem("insightpilots_analytics_consent", JSON.stringify({ analytics_enabled: false, replay_enabled: false }));
+  });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Daily briefing" })).toBeVisible();
   await expect(page.getByText("Manufacturing discovery call")).toBeVisible();

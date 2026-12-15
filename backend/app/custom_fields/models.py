@@ -75,7 +75,7 @@ class CustomFieldValue(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     # Relationships
-    field_definition = relationship("CustomFieldDefinition", back_populates="values")
+    field_definition = relationship("app.custom_fields.models.CustomFieldDefinition", back_populates="values")
 
     __table_args__ = (
         # Unique constraint: one value per field per entity

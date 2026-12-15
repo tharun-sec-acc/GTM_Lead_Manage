@@ -242,20 +242,37 @@ function CompanyWorkspace() {
  }
 
  function upload(file?: File) {
- if (!file) return;
- void run(async () => {
- const data = new FormData();
- data.append("file", file);
- const result = await request<Preview>("/batches", { method: "POST", body: data });
- setPreview(result);
- setMapping(Object.fromEntries(result.sheets.map(sheet => [sheet.name, guessMapping(sheet.headers)])));
- setSelectedSheets(result.sheets.filter(sheet => sheet.headers.length > 0).map(sheet => sheet.name));
- setBatch(null);
- await refresh();
- });
- }
+    if (!file) return;
+    void run(async () => {
+      const data = new FormData();
+      data.append("file", file);
+      const result = await request<Preview>("/batches", { method: "POST", body: data });
+      const nonEmptySheets = result.sheets.filter(sheet => sheet.headers.length > 0);
+      if (nonEmptySheets.length === 0) {
+        setPreview(null);
+        setBatch(null);
+        setMessage("No non-empty sheets found in this spreadsheet.");
+        return;
+      }
+      const autoMappings = Object.fromEntries(
+        nonEmptySheets.map(sheet => {
+          const guessed = guessMapping(sheet.headers);
+          if (!guessed.company_name) {
+            guessed.company_name = sheet.headers[0];
+          }
+          return [sheet.name, guessed];
+        })
+      );
+      const started = await request<Batch>(`/batches/${result.id}/start`, jsonOptions("POST", { mapping: autoMappings }));
+      setBatch(started);
+      setPreview(null);
+      setSelectedSheets([]);
+      setMapping({});
+      await refresh();
+    });
+  }
 
- function selectLead(value: Lead, view: "contacts" | "research" = "contacts") {
+  function selectLead(value: Lead, view: "contacts" | "research" = "contacts") {
  const selection = ++leadSelection.current;
  setLead(value);
  setWorkbench(view);
@@ -318,7 +335,7 @@ function CompanyWorkspace() {
  {products[0] ? `Import accounts for ${products[0].name}` : "Import your accounts"}
             </h2>
             <p style={{ fontSize: 13.5, color: "var(--ip-muted)", margin: 0, maxWidth: 680, lineHeight: 1.5 }}>
- Upload a spreadsheet of companies and review the details before you import them.
+ Upload a spreadsheet of companies to automatically select all non-empty sheets, map columns, and import them as leads.
             </p>
           </div>
 
@@ -408,69 +425,6 @@ function CompanyWorkspace() {
  }}
           />
         </div>
-
- {preview && <div className="mapping" style={{ marginTop: 24, padding: "20px 22px", background: "var(--ip-paper)", borderRadius: 10, border: "1px solid var(--ip-line)" }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ip-ink)", marginTop: 0 }}>
- Review spreadsheet columns · {preview.sheets.length} sheets · {preview.row_count} rows
-          </h3>
-          <p style={{ fontSize: 13, color: "var(--ip-muted)" }}>
- Choose the sheets to import and identify the company name column on each one. We’ll keep extra columns with your company details.
-          </p>
-          <div className="actions" style={{ marginBottom: 16 }}>
-            <button disabled={busy} onClick={() => setSelectedSheets(preview.sheets.filter(sheet => sheet.headers.length > 0).map(sheet => sheet.name))}>Select all non-empty sheets</button>
-            <button disabled={busy} onClick={() => setSelectedSheets([])}>Clear selection</button>
-          </div>
- {preview.sheets.map(sheet => {
- const selected = selectedSheets.includes(sheet.name);
- return <div className="detail" key={sheet.name} style={{ marginBottom: 14 }}>
-              <label style={{ fontWeight: 650, color: "var(--ip-ink)" }}>
-                <input type="checkbox" disabled={!sheet.headers.length}
- checked={selected} onChange={event => setSelectedSheets(event.target.checked ?
- [...selectedSheets, sheet.name] : selectedSheets.filter(name => name !== sheet.name))} />
- {" "}{sheet.name} · {sheet.row_count} non-empty rows · {sheet.column_count} columns
-              </label>
- {sheet.headers.length === 0 ? <p style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>This sheet is empty.</p> : <>
- {selected && <div className="grid" style={{ marginTop: 10 }}>
- {fields.map(([key, label]) => <label key={key} style={{ fontSize: 12.5, color: "var(--ip-muted)" }}>{label}{key === "company_name" && " *"}:
-                    <select value={mapping[sheet.name]?.[key] ?? ""} onChange={event => setMapping({
- ...mapping, [sheet.name]: { ...mapping[sheet.name], [key]: event.target.value },
- })} style={{ marginTop: 4 }}>
-                      <option value="">No column selected</option>
- {sheet.headers.map(header => <option key={header} value={header}>{header}</option>)}
-                    </select>
-                  </label>)}
-                </div>}
-                <details style={{ marginTop: 10 }}><summary style={{ fontSize: 12.5, color: "var(--ip-primary)", cursor: "pointer" }}>Preview first {sheet.preview.length} rows</summary>
-                  <div className="table-wrap" style={{ marginTop: 8 }}><table><thead><tr>{sheet.headers.map(h => <th key={h}>{h}</th>)}</tr></thead>
-                    <tbody>{sheet.preview.map((row, i) => <tr key={i}>{sheet.headers.map(h => <td key={h}>{row[h]}</td>)}</tr>)}</tbody>
-                  </table></div>
-                </details>
-              </>}
-            </div>;
- })}
-          <button
- disabled={busy || selectedSheets.length === 0 || selectedSheets.some(name => !mapping[name]?.company_name)}
- onClick={() => void run(async () => {
- const selectedMappings = Object.fromEntries(selectedSheets.map(name => [name, mapping[name]]));
- const result = await request<Batch>(`/batches/${preview.id}/start`, jsonOptions("POST", { mapping: selectedMappings }));
- setBatch(result);
- setPreview(null);
- await refresh();
- })}
- style={{
- padding: "10px 20px",
- background: "var(--ip-success)",
- color: "var(--ip-on-success)",
- border: "none",
- borderRadius: 8,
- fontSize: 13.5,
- fontWeight: 700,
- cursor: "pointer",
- }}
- >
- Import companies
-          </button>
-        </div>}
 
  {/* RECENT IMPORTS ACCORDION / LIST */}
         <div style={{ marginTop: 20 }}>

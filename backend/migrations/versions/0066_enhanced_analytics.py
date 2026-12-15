@@ -162,7 +162,7 @@ def upgrade() -> None:
 
     # Analytics Custom Reports table
     op.create_table(
-        'analytics_custom_reports',
+        'enhanced_analytics_custom_reports',
         sa.Column('id', sa.String(length=36), nullable=False),
         sa.Column('organization_id', sa.String(length=36), nullable=False),
         sa.Column('report_key', sa.String(length=100), nullable=False),
@@ -183,7 +183,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['created_by'], ['users.id'], ondelete='SET NULL'),
         sa.PrimaryKeyConstraint('id')
     )
-    op.create_index(op.f('ix_analytics_custom_reports_organization_id'), 'analytics_custom_reports', ['organization_id'], unique=False)
+    op.create_index(op.f('ix_enhanced_analytics_custom_reports_organization_id'), 'enhanced_analytics_custom_reports', ['organization_id'], unique=False)
 
     # Analytics Report Results table
     op.create_table(
@@ -197,7 +197,7 @@ def upgrade() -> None:
         sa.Column('execution_time_ms', sa.Integer(), nullable=True),
         sa.Column('status', sa.String(length=50), nullable=False),
         sa.Column('error_message', sa.Text(), nullable=True),
-        sa.ForeignKeyConstraint(['report_id'], ['analytics_custom_reports.id'], ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(['report_id'], ['enhanced_analytics_custom_reports.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )
@@ -207,7 +207,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table('analytics_report_results')
-    op.drop_table('analytics_custom_reports')
+    op.drop_table('enhanced_analytics_custom_reports')
     op.drop_table('analytics_experiment_results')
     op.drop_table('analytics_experiments')
     op.drop_table('analytics_cohort_retention')

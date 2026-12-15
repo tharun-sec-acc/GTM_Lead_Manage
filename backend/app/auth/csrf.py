@@ -60,6 +60,17 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         if request.url.path in self.EXEMPT_PATHS:
             return await call_next(request)
         
+        # Skip CSRF protection for public endpoints (portals, deal rooms, tracking, forms) and external webhooks
+        if (
+            request.url.path.startswith("/public/")
+            or request.url.path.startswith("/api/public/")
+            or request.url.path.startswith("/privacy/")
+            or request.url.path.startswith("/api/privacy/")
+            or "/webhooks/" in request.url.path
+            or request.url.path.endswith("/webhook")
+        ):
+            return await call_next(request)
+
         # Skip CSRF protection for public form submission endpoints
         # These are public endpoints that don't require authentication
         if request.url.path.startswith("/public/forms/") and request.url.path.endswith("/submit"):
