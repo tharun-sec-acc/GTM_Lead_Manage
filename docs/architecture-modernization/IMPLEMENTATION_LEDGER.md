@@ -62,3 +62,44 @@
 | PERF-06 SSE connection management | High | Implement connection pooling and heartbeat for SSE | Implemented | Redis Pub/Sub with heartbeat every 30s, connection cleanup on disconnect | Monitor connection counts in production |
 | PERF-07 database query monitoring | Medium | Add slow query logging and alerting | Not started | Requires PostgreSQL slow query log configuration | DBA access needed |
 | PERF-08 frontend state management | Low | Optimize React state management and re-renders | Existing and verified | React Query for server state, local state for UI | Component-level profiling needed |
+
+## Phase 5 — Durable Automation, AI Governance and Business Workflow Reliability
+
+| ID and area | Severity | Existing behavior and change | Status | Test and result | Remaining blocker |
+|---|---|---|---|---|---|
+| AUTO-01 workflow durability | High | Implement durable execution with checkpointing and resume | Existing and verified | WorkflowExecution with status tracking, next_step_at for delays, resume_due_execution with locking | Monitor long-running workflows |
+| AUTO-02 approval gates | High | Human approval checkpoints for high-impact actions | Existing and verified | WorkflowApprovalGate model, waiting_approval status, approval routes | Monitor approval queue depth |
+| AUTO-03 safety guards | High | CRM context safety guards to prevent tone-deaf outreach | Existing and verified | _check_crm_safety_guards for support tickets and won deals | Expand guard rules |
+| AUTO-04 step limits | Medium | Prevent runaway workflow loops with step limits | Existing and verified | 30-step limit in execute_workflow, advance_local_execution | Monitor for legitimate long workflows |
+| AUTO-05 delay handling | Medium | Resume delayed executions via Celery beat | Existing and verified | resume_delays task every 30s, waiting_delay status | Monitor delay queue depth |
+| AI-01 agent audit trail | High | Execution audit trail for AI agents | Existing and verified | AgentRunLog model with input/output, confidence, tokens | Expand audit fields |
+| AI-02 prompt versioning | Medium | Versioned prompt templates per workspace | Existing and verified | PromptTemplateVersion model, is_active flag | Implement rollback mechanism |
+| AI-03 evaluation dataset | Medium | Grounding and regression testing for AI agents | Existing and verified | AIEvalDatasetItem model, last_passed tracking | Implement automated evaluation runs |
+| AI-04 agent definitions | High | Configurable AI agents with approval policies | Existing and verified | AIAgentDefinition model with tools, provider, requires_approval, max_steps | Monitor agent performance |
+| AI-05 action logging | High | Audit records for agent actions | Existing and verified | AgentActionLog model with request/result/error | Expand action types |
+| AI-06 role-based access | High | Role-based access control for agent execution | Existing and verified | AGENT_ROLE_RANK with viewer/rep/manager/admin/owner | Review role assignments |
+| WF-01 idempotency | High | Ensure workflow actions are idempotent | Partially implemented | Idempotency keys in event delivery, database constraints | Review all workflow actions |
+| WF-02 error recovery | High | Graceful error handling and recovery | Existing and verified | Error messages in WorkflowExecution, paused status on errors | Implement retry policies for failed nodes |
+| WF-03 tenant isolation | Critical | Workflow execution scoped to organization | Existing and verified | organization_id on all workflow models, bind_tenant in tasks | RLS policies for workflow tables |
+
+## Phase 6 — Observability, Reliability, Scalability and Production Operations
+
+| ID and area | Severity | Existing behavior and change | Status | Test and result | Remaining blocker |
+|---|---|---|---|---|---|
+| OBS-01 readiness probe | High | Add /ready endpoint with dependency checks | Implemented | Checks database, Redis, circuit breaker states | Monitor in production |
+| OBS-02 health endpoint | Medium | Liveness probe for process responsiveness | Existing and verified | /health endpoint returns service status | None |
+| OBS-03 metrics expansion | High | Add metrics for database, circuit breakers, providers, SSE, workflows | Implemented | 20+ new metric instruments added to observability/metrics.py | Configure Prometheus scraping |
+| OBS-04 tracing | High | OpenTelemetry distributed tracing | Existing and verified | init_telemetry, instrument_celery, business_span helpers | Configure Jaeger/Tempo backend |
+| OBS-05 log aggregation | Medium | Structured logging with correlation IDs | Existing and verified | logger usage throughout codebase | Configure log aggregation (ELK, Loki) |
+| OBS-06 alerting | High | Configure alerts for critical metrics | Not started | Requires alerting rules and notification channels | Define SLOs and alert thresholds |
+| OBS-07 circuit breaker monitoring | Medium | Expose circuit breaker states in readiness probe | Implemented | /ready endpoint includes circuit breaker states | Add circuit breaker metrics to dashboards |
+| OBS-08 database monitoring | Medium | Monitor connection pool and query performance | Partially implemented | db_connections metrics added | Configure slow query logging |
+| OBS-09 provider monitoring | High | Monitor external provider health and circuit breaker states | Implemented | provider_calls, provider_circuit_open metrics | Add provider-specific dashboards |
+| OBS-10 SSE monitoring | Medium | Monitor SSE connection counts and errors | Implemented | sse_connections_active, sse_connection_errors metrics | Configure SSE-specific alerts |
+| REL-01 graceful shutdown | High | Implement graceful shutdown for API and workers | Existing and verified | Celery task_acks_late, worker_prefetch_multiplier=1 | Test shutdown scenarios |
+| REL-02 backup and restore | High | Database backup and restore procedures | Existing and verified | db_backup.sh, db_restore.sh with encryption | Automated backup scheduling |
+| REL-03 disaster recovery | High | Document disaster recovery procedures | Not started | Requires runbook and testing | Create DR runbook |
+| REL-04 load testing | Medium | Perform load testing to identify bottlenecks | Not started | Requires test environment and tools | Set up load testing infrastructure |
+| SCALE-01 horizontal scaling | Medium | Support horizontal scaling of API and workers | Existing and verified | Stateless API, Celery workers scale independently | Configure auto-scaling policies |
+| SCALE-02 database scaling | Medium | Support database read replicas and sharding | Not started | Requires database architecture changes | Plan database scaling strategy |
+| SCALE-03 caching strategy | Medium | Implement Redis caching for frequently accessed data | Partially implemented | Redis used for Celery broker and SSE | Expand cache usage for API responses |

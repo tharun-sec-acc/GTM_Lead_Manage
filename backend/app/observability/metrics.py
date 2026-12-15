@@ -66,6 +66,95 @@ workflow_delivery_sample = _meter.create_gauge(
 )
 
 # ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+db_query_duration = _meter.create_histogram(
+    "insightpilots.db.query.duration",
+    description="Database query duration in seconds.",
+    unit="s",
+)
+db_connections_active = _meter.create_up_down_counter(
+    "insightpilots.db.connections.active",
+    description="Currently active database connections.",
+    unit="{connection}",
+)
+db_connections_idle = _meter.create_up_down_counter(
+    "insightpilots.db.connections.idle",
+    description="Currently idle database connections.",
+    unit="{connection}",
+)
+
+# ---------------------------------------------------------------------------
+# Circuit breakers
+# ---------------------------------------------------------------------------
+circuit_breaker_state = _meter.create_gauge(
+    "insightpilots.circuit_breaker.state",
+    description="Circuit breaker state (0=closed, 1=open, 2=half_open).",
+)
+circuit_breaker_failures = _meter.create_counter(
+    "insightpilots.circuit_breaker.failures",
+    description="Circuit breaker failure count.",
+    unit="{failure}",
+)
+
+# ---------------------------------------------------------------------------
+# Provider calls
+# ---------------------------------------------------------------------------
+provider_calls = _meter.create_counter(
+    "insightpilots.provider.calls",
+    description="External provider API calls by provider and outcome.",
+    unit="{call}",
+)
+provider_call_duration = _meter.create_histogram(
+    "insightpilots.provider.call.duration",
+    description="External provider API call duration in seconds.",
+    unit="s",
+)
+provider_circuit_open = _meter.create_counter(
+    "insightpilots.provider.circuit_open",
+    description="Provider calls rejected due to open circuit breaker.",
+    unit="{call}",
+)
+
+# ---------------------------------------------------------------------------
+# SSE / Real-time
+# ---------------------------------------------------------------------------
+sse_connections_active = _meter.create_up_down_counter(
+    "insightpilots.sse.connections.active",
+    description="Currently active SSE connections.",
+    unit="{connection}",
+)
+sse_messages_sent = _meter.create_counter(
+    "insightpilots.sse.messages.sent",
+    description="SSE messages sent to clients.",
+    unit="{message}",
+)
+sse_connection_errors = _meter.create_counter(
+    "insightpilots.sse.connection.errors",
+    description="SSE connection errors.",
+    unit="{error}",
+)
+
+# ---------------------------------------------------------------------------
+# Workflow execution
+# ---------------------------------------------------------------------------
+workflow_execution_duration = _meter.create_histogram(
+    "insightpilots.workflow.execution.duration",
+    description="Workflow execution duration in seconds.",
+    unit="s",
+)
+workflow_node_duration = _meter.create_histogram(
+    "insightpilots.workflow.node.duration",
+    description="Workflow node execution duration in seconds.",
+    unit="s",
+)
+workflow_executions = _meter.create_counter(
+    "insightpilots.workflow.executions",
+    description="Workflow execution outcomes.",
+    unit="{execution}",
+)
+
+# ---------------------------------------------------------------------------
 # AI / LLM
 # ---------------------------------------------------------------------------
 ai_requests = _meter.create_counter(
