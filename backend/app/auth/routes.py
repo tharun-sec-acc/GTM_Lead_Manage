@@ -3,7 +3,8 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_current_user, get_tenant_context, optional_bearer
@@ -518,7 +519,11 @@ def refresh_token(
             OrganizationMember.status == "active",
         )
     )
-    role = "super_admin" if user.is_superadmin else (member.role if member else "rep")
+    if not member and not user.is_superadmin:
+        raise HTTPException(401, "Workspace membership is no longer active.")
+    if not jti or not payload.get("exp"):
+        raise HTTPException(401, "Refresh token is missing session metadata.")
+    role = "super_admin" if user.is_superadmin else member.role
 
     # Rotation: the presented refresh token is single-use, so a leaked token
     # cannot be replayed alongside the client that already exchanged it.
@@ -534,8 +539,14 @@ def refresh_token(
         user.id, org.id, role, user.is_superadmin, session_epoch=user.session_epoch
     )
     new_refresh, _, _ = create_refresh_token(user.id, org.id, session_epoch=user.session_epoch)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        if not session.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)):
+            raise
+        raise HTTPException(401, "Refresh token has already been used.") from None
     set_auth_cookies(response, new_access, new_refresh)
-    session.commit()
 
     return TokenResponse(
         access_token=new_access,
@@ -544,6 +555,16 @@ def refresh_token(
         user={"id": user.id, "email": user.email, "full_name": user.full_name, "role": role},
         organization={"id": org.id, "name": org.name, "slug": org.slug, "plan": org.plan},
     )
+
+
+@router.post("/logout-all")
+def logout_all(response: Response, user: User = Depends(get_current_user), session: Session = Depends(get_db)):
+    """Invalidate every existing access and refresh token for this account."""
+    session.execute(update(User).where(User.id == user.id).values(session_epoch=User.session_epoch + 1))
+    session.add(AuditLog(user_id=user.id, action="logout_all", resource_type="session"))
+    session.commit()
+    clear_auth_cookies(response)
+    return {"status": "ok"}
 
 
 @router.post("/logout")

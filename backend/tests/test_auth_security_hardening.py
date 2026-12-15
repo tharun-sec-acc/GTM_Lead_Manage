@@ -306,3 +306,21 @@ def test_resend_verification_is_rate_limited(client, monkeypatch):
     ]
     assert statuses[:3] == [200, 200, 200]
     assert statuses[3] == 429
+
+
+def test_logout_all_invalidates_both_tokens(client):
+    verified_login(client, "all.devices@example.com")
+    access = client.cookies["access_token"]
+    refresh = client.cookies["refresh_token"]
+    assert client.post("/auth/logout-all").status_code == 200
+    assert client.get("/auth/me", headers=bearer(access)).status_code == 401
+    assert client.post("/auth/refresh", json={"refresh_token": refresh}).status_code == 401
+
+
+def test_refresh_requires_current_membership(client, test_db):
+    from app.auth.models import OrganizationMember
+
+    verified_login(client, "past.member@example.com")
+    with test_db.begin() as session:
+        session.query(OrganizationMember).update({"status": "inactive"})
+    assert client.post("/auth/refresh").status_code == 401
