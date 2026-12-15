@@ -206,3 +206,27 @@ def test_delivery_replay_requires_dead_letter_and_owner(client, auth_setup, db_s
     assert client.post(path, headers=a).status_code == 200
     assert client.post(path, headers=a).status_code == 409
     assert db_session.scalar(select(AuditLog).where(AuditLog.resource_id == event_id))
+
+
+def test_stream_pages_equal_timestamps_and_filters_before_limit(db_session, auth_setup):
+    from app.events.models import CustomerEvent
+    from app.events.routes import _event_page
+
+    stamp = now()
+    org_id = auth_setup["org_a"].id
+    for i in range(701):
+        db_session.add(CustomerEvent(
+            id=f"{i:04}", created_at=stamp, event_time=stamp,
+            organization_id=org_id if i < 700 else auth_setup["org_b"].id,
+            event_name="match" if i >= 250 else "skip",
+        ))
+    db_session.commit()
+    cursor = (stamp, "")
+    seen = []
+    for size in (200, 200, 50, 0):
+        rows = _event_page(db_session, org_id, cursor, {"match"})
+        assert len(rows) == size
+        if rows:
+            cursor = (rows[-1].created_at, rows[-1].id)
+            seen.extend(row.id for row in rows)
+    assert seen == [f"{i:04}" for i in range(250, 700)]

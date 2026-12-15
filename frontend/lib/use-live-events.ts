@@ -7,6 +7,7 @@ export interface LiveEvent {
   id: string;
   event: string;
   time?: string;
+  cursor?: string;
   actor_id?: string | null;
   lead_id?: string | null;
   contact_id?: string | null;
@@ -25,15 +26,14 @@ export function useLiveEvents(
 ) {
   const handlerRef = useRef(onEvent);
   handlerRef.current = onEvent;
-  const optsRef = useRef(opts);
-  optsRef.current = opts;
+  const eventFilter = opts.events?.join(",") ?? "";
 
   useEffect(() => {
     if (opts.enabled === false) return;
     let stopped = false;
     let controller: AbortController | null = null;
     let retryMs = 1000;
-    let lastTime: string | null = null;
+    let lastCursor: string | null = null;
     const seen = new Set<string>();
 
     const connect = async () => {
@@ -41,9 +41,9 @@ export function useLiveEvents(
         try {
           controller = new AbortController();
           const base = getApiBase();
-          const filter = optsRef.current.events?.length
-            ? `&events=${optsRef.current.events.join(",")}` : "";
-          const after = lastTime ? `&after=${encodeURIComponent(lastTime)}` : "";
+          const filter = eventFilter
+            ? `&events=${encodeURIComponent(eventFilter)}` : "";
+          const after = lastCursor ? `&after=${encodeURIComponent(lastCursor)}` : "";
           const res = await fetch(
             `${base}/api/events/live?${after.slice(1)}${filter}`,
             { credentials: "include",
@@ -71,8 +71,8 @@ export function useLiveEvents(
                 const ev = JSON.parse(line.slice(5).trim()) as LiveEvent;
                 if (seen.has(ev.id)) continue;
                 seen.add(ev.id);
-                if (ev.time) lastTime = ev.time;
-                if (seen.size > 5000) seen.clear();
+                lastCursor = ev.cursor ?? ev.time ?? lastCursor;
+                if (seen.size > 5000) seen.delete(seen.values().next().value!);
                 handlerRef.current(ev);
               } catch { /* malformed frame */ }
             }
@@ -90,5 +90,5 @@ export function useLiveEvents(
     void connect();
     return () => { stopped = true; controller?.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opts.enabled]);
+  }, [opts.enabled, eventFilter]);
 }

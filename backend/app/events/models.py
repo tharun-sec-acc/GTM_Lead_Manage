@@ -25,6 +25,7 @@ class CustomerEvent(Base):
 
     __tablename__ = "customer_events"
     __table_args__ = (
+        Index("ix_event_ingestion_cursor", "organization_id", "created_at", "id"),
         Index("ix_cust_event_org_time", "organization_id", "event_time"),
         Index("ix_cust_event_org_name", "organization_id", "event_name"),
         Index("uq_event_request", "organization_id", "idempotency_key", unique=True,

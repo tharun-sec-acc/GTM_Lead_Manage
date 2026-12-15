@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
@@ -79,72 +79,66 @@ def get_event_stream(
     )
 
 
+def _event_page(db, org_id, cursor, allowed, limit=200):
+    stmt = select(CustomerEvent).where(
+        CustomerEvent.organization_id == org_id,
+        tuple_(CustomerEvent.created_at, CustomerEvent.id) > tuple_(*cursor),
+    )
+    if allowed:
+        stmt = stmt.where(CustomerEvent.event_name.in_(allowed))
+    return db.scalars(stmt.order_by(CustomerEvent.created_at, CustomerEvent.id).limit(limit)).all()
+
+
+def _read_page(org_id, cursor, allowed):
+    with SessionLocal() as db:
+        bind_tenant(db, org_id)
+        return _event_page(db, org_id, cursor, allowed)
+
+
 @router.get("/live")
 async def live_event_stream(
     request: Request,
-    after: str | None = Query(default=None,
-        description="ISO timestamp cursor for reconnect recovery"),
-    events: str | None = Query(default=None,
-        description="Comma-separated event_name filter"),
+    after: str | None = Query(None, max_length=100, description="ISO time or ingestion time|event ID"),
+    events: str | None = Query(None, max_length=2000, description="Comma-separated event names"),
     ctx: TenantContext = Depends(get_tenant_context),
 ):
-    """Server-Sent Events tail of the durable customer_events log.
-
-    Postgres remains the authoritative store â€” this is a read projection.
-    Clients reconnect with ``after=<last event_time>`` to recover missed
-    events; the frontend dedupes by event id.
-    """
+    """Tail committed events in ingestion order. Reauthorize on periodic reconnect."""
     org_id = ctx.org_id
     allowed = {e.strip() for e in events.split(",") if e.strip()} if events else None
+    raw = after or request.headers.get("Last-Event-ID") or ""
+    timestamp, _, last_id = raw.partition("|")
     try:
-        cursor = (datetime.fromisoformat(after.replace("Z", "+00:00"))
-                  if after else datetime.now(timezone.utc) - timedelta(seconds=30))
+        since = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
     except ValueError:
-        cursor = datetime.now(timezone.utc) - timedelta(seconds=30)
-    if cursor.tzinfo is None:
-        cursor = cursor.replace(tzinfo=timezone.utc)
+        since, last_id = now() - timedelta(seconds=30), ""
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
 
     async def stream():
-        nonlocal cursor
-        seen: set[str] = set()
-        # Prime with recent backlog so reconnects don't miss events.
-        while True:
-            if await request.is_disconnected():
-                return
+        cursor = (since, last_id)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 300
+        heartbeat = loop.time() + 15
+        while loop.time() < deadline and not await request.is_disconnected():
             try:
-                with SessionLocal() as db:
-                    bind_tenant(db, org_id)
-                    rows = db.scalars(select(CustomerEvent).where(
-                        CustomerEvent.organization_id == org_id,
-                        CustomerEvent.event_time >= cursor - timedelta(seconds=2),
-                    ).order_by(CustomerEvent.event_time.asc()).limit(200)).all()
-                for ev in rows:
-                    if ev.id in seen:
-                        continue
-                    seen.add(ev.id)
-                    if allowed and ev.event_name not in allowed:
-                        continue
-                    if ev.event_time and ev.event_time > cursor:
-                        cursor = ev.event_time
-                    payload = {
-                        "id": ev.id,
-                        "event": ev.event_name,
-                        "time": ev.event_time.isoformat() if ev.event_time else None,
-                        "actor_id": ev.actor_id,
-                        "lead_id": ev.lead_id,
-                        "contact_id": ev.contact_id,
-                        "source": ev.source,
-                        "properties": ev.properties or {},
-                    }
-                    yield f"data: {json.dumps(payload)}\n\n"
-                # Bound memory: keep only recent ids.
-                if len(seen) > 2000:
-                    seen = set(list(seen)[-1000:])
-            except asyncio.CancelledError:
-                raise
+                rows = await asyncio.to_thread(_read_page, org_id, cursor, allowed)
             except Exception:
-                logger.exception("SSE poll failed for org %s", org_id[:8])
-            await asyncio.sleep(1.0)
+                logger.exception("SSE poll failed")
+                return
+            for ev in rows:
+                cursor = (ev.created_at, ev.id)
+                marker = f"{ev.created_at.isoformat()}|{ev.id}"
+                payload = {
+                    "id": ev.id, "event": ev.event_name, "time": ev.event_time.isoformat(),
+                    "cursor": marker, "actor_id": ev.actor_id, "lead_id": ev.lead_id,
+                    "contact_id": ev.contact_id, "source": ev.source, "properties": ev.properties or {},
+                }
+                yield f"id: {marker}\ndata: {json.dumps(payload)}\n\n"
+            if loop.time() >= heartbeat:
+                yield ": keep-alive\n\n"
+                heartbeat = loop.time() + 15
+            if len(rows) < 200:
+                await asyncio.sleep(1.0)
 
     return StreamingResponse(
         stream(), media_type="text/event-stream",
