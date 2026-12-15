@@ -125,6 +125,8 @@ Permissions adapt to roles (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 
 | 14 | **Automation** | `/automation`, `/studio` | Visual workflow canvas, triggers (`lead.created`, `deal.won`, …), condition branching, delays, approval gates, PulseFlow typed engine, block-based email/WhatsApp templates, bot flows, conversation emulator |
 | 15 | **Analytics & BI** | `/analytics` | MRR/ARR, open & weighted pipeline, channel revenue attribution (first/last/linear/position/time-decay), funnel drops, SLA metrics |
 | 16 | **Product Analytics** | `/product-analytics` | User behavior tracking, page views, feature usage, session analytics, heatmaps, UX insights, AI-powered improvement recommendations |
+| 17 | **Custom Fields & Objects** | `/settings/custom-fields` | Dynamic field definitions, custom objects, relationship mapping, field values |
+| 18 | **Enhanced Analytics** | `/analytics/enhanced` | Funnels, cohort analysis, A/B experiments, custom reports, retention tracking |
 | — | **Administration** | `/settings/*` | Org profile, team invites & RBAC, granular privilege matrix, billing tiers, OAuth/integration hub, platform health & ops telemetry |
 
 ### Additional backend capabilities
@@ -140,6 +142,8 @@ Permissions adapt to roles (`rep` = 20, `manager` = 40, `admin` = 60, `owner` = 
 - **Renewals** (`app/renewals`): contract records, renewal windows, risk fields, QBR generation.
 - **Search & AI** (`app/search`, `app/ai`, `app/agents`): global command-palette search, provider-aware LLM router (Bedrock / Anthropic / OpenAI-compatible with tenant BYO credentials), ICP scoring, agent run audit logs.
 - **Product Analytics** (`app/analytics`): user behavior tracking, session analytics, heatmaps, form abandonment, UX insights, AI-powered improvement recommendations, privacy-first design with consent management.
+- **Custom Fields & Objects** (`app/custom_fields`): dynamic field definitions, custom objects, relationship mapping, field values, role-based access control.
+- **Enhanced Analytics** (`app/analytics/enhanced_*`): funnels, cohort analysis, A/B experiments, custom reports, retention tracking, statistical analysis.
 
 ---
 
@@ -176,6 +180,8 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 | Vonage CPaaS | ✅ Implemented | JWT (RS256) app auth + VCC OAuth2 client_credentials; SMS/voice/VCC client, live balance verify |
 | WhatsApp Cloud API depth | ✅ Implemented | All inbound message types, template components, media up/download, interactive messages, error-code classification, 24h window |
 | User Behavior Analytics | ✅ Implemented | Privacy-first tracking, batched events, heatmaps, session replay, AI insights, admin dashboard |
+| Custom Fields & Objects | ✅ Implemented | Dynamic field definitions, custom objects, relationship mapping, field values, role-based access |
+| Enhanced Analytics | ✅ Implemented | Funnels, cohort analysis, A/B experiments, custom reports, retention tracking |
 
 ---
 
@@ -213,11 +219,11 @@ All modules below are implemented, tenant-scoped, and covered by the automated s
 
 ## 6. Database & Migrations
 
-The current working tree migrates through `0064_user_behavior_analytics`. It requires local revisions 0054 through 0063. See the [deployment guide](docs/operations/DEPLOYMENT_GUIDE.md) before upgrading.
+The current working tree migrates through `0066_enhanced_analytics`. It requires local revisions 0054 through 0065. See the [deployment guide](docs/operations/DEPLOYMENT_GUIDE.md) before upgrading.
 
-**Note**: The December 15, 2026 verification report showed head `0058_conversation_snooze`. Since then, migrations 0059-0064 have been added (workflow deliveries, event cursor, RLS tenant isolation, domain events, performance indexes, user behavior analytics). The current head is `0064_user_behavior_analytics`.
+**Note**: The December 15, 2026 verification report showed head `0058_conversation_snooze`. Since then, migrations 0059-0066 have been added (workflow deliveries, event cursor, RLS tenant isolation, domain events, performance indexes, user behavior analytics, custom fields/objects, enhanced analytics). The current head is `0066_enhanced_analytics`.
 
-- `0052` telephony runtime (extensions, trunk sync state, call pipeline status) · `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering · `0046` invoice digital signing · `0047` LinkedIn OAuth states · `0048` Meta OAuth states · `0049` Twilio OAuth states · `0050` telephony engine (numbers/trunks/blocklist/call events + CallRecord carrier fields) · `0051` customer context (identities/facts/briefings/merge audit) · `0052` telephony runtime (SIP extensions, trunk/extension engine sync, recording/transcript/summary pipeline status) · `0053` call fact status · `0054` portals · `0055` AI agents · `0056` industry editions · `0057` provider recording retrieval fields · `0058` conversation snooze (`snoozed_until`) · `0059` workflow deliveries · `0060` event cursor · `0061` RLS tenant isolation · `0062` domain events · `0063` performance indexes · `0064` user behavior analytics (7 tables).
+- `0052` telephony runtime (extensions, trunk sync state, call pipeline status) · `0019` SaaS multi-tenant auth · `0020` billing · `0021` CRM pipelines · `0023` conversations · `0024` automation journeys · `0025` commercials/support/ops · `0027` next-gen CRM tables · `0036`–`0037` attachment/reply ownership & mail suppressions · `0038` product market suggestions · `0039` reply ownership repair · `0040` support/CS/BI/universal-AI tables · `0041` admin/prospecting/signals/CRM expansion · `0042` landing pages · `0043` market webhook tenant scope · `0044` developer API keys · `0045` API key usage metering · `0046` invoice digital signing · `0047` LinkedIn OAuth states · `0048` Meta OAuth states · `0049` Twilio OAuth states · `0050` telephony engine (numbers/trunks/blocklist/call events + CallRecord carrier fields) · `0051` customer context (identities/facts/briefings/merge audit) · `0052` telephony runtime (SIP extensions, trunk/extension engine sync, recording/transcript/summary pipeline status) · `0053` call fact status · `0054` portals · `0055` AI agents · `0056` industry editions · `0057` provider recording retrieval fields · `0058` conversation snooze (`snoozed_until`) · `0059` workflow deliveries · `0060` event cursor · `0061` RLS tenant isolation · `0062` domain events · `0063` performance indexes · `0064` user behavior analytics (7 tables) · `0065` custom fields & objects (5 tables) · `0066` enhanced analytics (9 tables: funnels, cohorts, experiments, reports).
 
 Migration `0044`'s `down_revision` must reference revision id `'0043'` (not the filename slug) — verified fixed 2026-12-11.
 
@@ -362,6 +368,13 @@ Warm cream background `#faf8f5`, white cards `#ffffff`, borders `#eae6df`, obsid
 ## 13. Recent Work & Roadmap
 
 ### What shipped (latest pass)
+
+**Module Expansion - Custom Fields & Objects + Enhanced Analytics**
+- **Custom Fields & Objects** (`app/custom_fields`): Dynamic field definitions for any entity type (lead, contact, opportunity, etc.), custom object definitions with fields and records, relationship mapping, role-based access control, field values storage.
+- **Enhanced Analytics** (`app/analytics/enhanced_*`): Conversion funnels with step-by-step metrics, cohort analysis with retention tracking, A/B experiments with statistical analysis, custom report builder with scheduling, comprehensive analytics infrastructure.
+- **Database migrations**: `0065_custom_fields_objects` (5 tables) and `0066_enhanced_analytics` (9 tables) for complete analytics and customization infrastructure.
+- **API endpoints**: 50+ new endpoints for custom fields, objects, funnels, cohorts, experiments, and reports with full CRUD operations.
+- **Integration**: Routers integrated into main application with proper tenant isolation and authentication.
 
 **User Behavior Analytics — comprehensive product analytics system**
 - **Backend infrastructure**: 7 database tables (events, sessions, daily aggregates, preferences, heatmaps, form abandonment, session replay) with proper indexing and constraints. Migration `0064_user_behavior_analytics`.
@@ -690,9 +703,62 @@ celery -A app.tasks worker -Q analytics -l info
 
 ---
 
-## 15. Session Summary - 2026-12-15
+## 15. Module Expansion Roadmap
+
+### Completed Phases (1-2)
+
+**Phase 1: Custom Fields & Objects Infrastructure** ✅
+- Dynamic field definitions for any entity type
+- Custom object definitions with fields and records
+- Relationship mapping between objects
+- Role-based access control for fields and objects
+- Field values storage with JSON flexibility
+- 5 database tables, 50+ API endpoints
+
+**Phase 2: Enhanced Analytics** ✅
+- Conversion funnels with step-by-step metrics
+- Cohort analysis with retention tracking
+- A/B experiments with statistical analysis
+- Custom report builder with scheduling
+- 9 database tables, 30+ API endpoints
+
+### Planned Phases (3-20)
+
+**Phase 3: Product Analytics** - Activation funnels, feature adoption, experimentation
+**Phase 4: Sales Engagement** - Sequences, A/B testing, engagement scoring
+**Phase 5: Omnichannel** - Shared inboxes, smart routing, collision detection
+**Phase 6: Support** - Knowledge base, ticket routing, SLA escalation
+**Phase 7: Meetings** - Round-robin scheduling, team availability
+**Phase 8: Commerce** - Price books, subscriptions, recurring invoices, approvals
+**Phase 9: CRM** - Relationship mapping, territory rules, forecasting
+**Phase 10: Automation** - Sub-workflows, versioning, debugging, loops
+**Phase 11: Home Dashboard** - Personalized workspaces, daily priorities
+**Phase 12: Intelligence** - Buying intent, competitor monitoring
+**Phase 13: Prospecting** - Lookalike companies, lead routing, enrichment
+**Phase 14: Telephony** - IVR, call queues, warm transfer, supervisor console
+**Phase 15: Marketing** - Campaign builder, segmentation, social publishing
+**Phase 16: Website & Forms** - Visual builder, conditional forms, chat widget
+**Phase 17: Customer 360** - Journey mapping, health scoring, churn prediction
+**Phase 18: Portals** - Branded portals, document sharing, self-service
+**Phase 19: Project Delivery** - Dependencies, Gantt, time tracking, resources
+**Phase 20: Administration** - SSO, SCIM, feature flags, usage limits
+
+---
+
+## 16. Session Summary - 2026-12-15 (Module Expansion)
 
 ### Completed in this session
+
+**Module Expansion - Custom Fields & Objects + Enhanced Analytics**:
+- ✅ Created custom fields & objects module with 5 database tables
+- ✅ Implemented dynamic field definitions for any entity type
+- ✅ Built custom object system with fields, records, and relationships
+- ✅ Created enhanced analytics with funnels, cohorts, experiments, and reports
+- ✅ Added 9 database tables for analytics infrastructure
+- ✅ Implemented 80+ API endpoints for customization and analytics
+- ✅ Integrated routers into main application
+- ✅ Created database migrations (0065, 0066)
+- ✅ Updated README with new modules and roadmap
 
 **User Behavior Analytics Implementation**:
 - ✅ Fixed critical import error in analytics routes (`Query` import missing)

@@ -83,6 +83,8 @@ from app.projects.routes import router as projects_router
 from app.telephony.routes import router as telephony_router
 from app.customer.routes import router as customer_router
 from app.analytics.routes import router as analytics_router
+from app.analytics.enhanced_routes import router as enhanced_analytics_router
+from app.custom_fields.routes import router as custom_fields_router
 from app.events.routes import router as events_router
 from app.deliverability.routes import router as deliverability_router
 from app.agents.routes import router as agents_router
@@ -160,6 +162,10 @@ app.include_router(customer_router)
 app.include_router(customer_router, prefix="/api")
 app.include_router(analytics_router)
 app.include_router(analytics_router, prefix="/api")
+app.include_router(enhanced_analytics_router)
+app.include_router(enhanced_analytics_router, prefix="/api")
+app.include_router(custom_fields_router)
+app.include_router(custom_fields_router, prefix="/api")
 app.include_router(events_router)
 app.include_router(events_router, prefix="/api")
 app.include_router(deliverability_router)
