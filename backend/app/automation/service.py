@@ -162,6 +162,8 @@ def start_execution(
     context: dict[str, Any] | None = None,
 ) -> WorkflowExecution:
     """Enroll a lead or opportunity into a workflow and advance the first node."""
+    if workflow.organization_id != organization.id or (lead and lead.organization_id != organization.id):
+        raise LookupError("Workflow resource not found.")
     from app.observability import metrics as obs_metrics
     from app.observability.spans import business_span
 
@@ -281,6 +283,8 @@ def _execute_node(
     from app.observability.spans import business_span
 
     node = session.get(WorkflowNode, execution.current_node_id)
+    if node and node.workflow_id != execution.workflow_id:
+        raise LookupError("Workflow node not found.")
     node_type = node.node_type if node else "unknown"
     start = _time.monotonic()
     outcome = "success"
@@ -593,7 +597,11 @@ def dispatch_automation_event(
 
     executions = []
     lead_id = payload.get("lead_id")
-    lead = session.get(Lead, lead_id) if lead_id else None
+    lead = session.scalar(select(Lead).where(
+        Lead.id == lead_id, Lead.organization_id == organization.id,
+    )) if lead_id else None
+    if lead_id and lead is None:
+        raise LookupError("Lead not found.")
 
     for wf in workflows:
         cfg = wf.trigger_config or {}
@@ -714,3 +722,69 @@ def count_segment_leads(session: Session, organization: Organization, rules: dic
         conditions.append(Lead.source == rules["source"])
 
     return session.scalar(select(func.count(Lead.id)).where(*conditions)) or 0
+
+
+def enroll_customer_event(session: Session, event) -> None:
+    """Consume a verified event in the caller's transaction. No external I/O."""
+    if not event.lead_id:
+        return
+    org = session.get(Organization, event.organization_id)
+    if not org or org.status not in ("active", "trial"):
+        raise LookupError("Inactive event workspace")
+    lead = session.scalar(select(Lead).where(
+        Lead.id == event.lead_id, Lead.organization_id == org.id,
+    ).with_for_update())
+    if not lead:
+        raise LookupError("Missing event lead")
+    workflows = session.scalars(select(AutomationWorkflow).where(
+        AutomationWorkflow.organization_id == org.id,
+        AutomationWorkflow.is_active.is_(True),
+        AutomationWorkflow.trigger_type.in_((event.event_name, "event_ingested")),
+    ).order_by(AutomationWorkflow.id).with_for_update())
+    for wf in workflows:
+        cfg = wf.trigger_config or {}
+        if cfg.get("customer_events_enabled") is not True:
+            continue
+        if cfg.get("form_id") and cfg["form_id"] != event.properties.get("form_id"):
+            continue
+        if cfg.get("target_stage") and cfg["target_stage"] != event.properties.get("new_stage"):
+            continue
+        execution = WorkflowExecution(
+            organization_id=org.id, workflow_id=wf.id, lead_id=lead.id,
+            current_node_id=wf.entry_node_id, status="running",
+            context_data={"event_id": event.id, "event_name": event.event_name,
+                          "lead": {"id": lead.id, "score": lead.score,
+                                   "lifecycle_stage": lead.lifecycle_stage}},
+        )
+        session.add(execution)
+        wf.enrolled_count += 1
+        session.flush()
+        advance_local_execution(session, org, execution)
+
+
+def advance_local_execution(session, organization, execution):
+    """Keep automatic event processing limited to transactional operations."""
+    for _ in range(30):
+        if execution.status != "running":
+            return
+        if not execution.current_node_id:
+            execution.status = "completed"
+            execution.completed_at = now()
+            execution.workflow.completed_count += 1
+            return
+        node = session.get(WorkflowNode, execution.current_node_id)
+        if not node or node.workflow_id != execution.workflow_id:
+            raise LookupError("Missing workflow node")
+        action = node.action_type or (node.config or {}).get("action_type")
+        if node.node_type == "action" and action not in {
+            "create_task", "add_score", "update_lifecycle_stage",
+        }:
+            execution.status = "paused"
+            execution.error_message = "Action requires separate authorization and delivery."
+            return
+        if node.node_type not in {"trigger", "condition", "delay", "approval_gate", "action"}:
+            raise ValueError("Unsupported workflow node")
+        _execute_node(session, organization, execution)
+    if execution.status == "running":
+        execution.status = "paused"
+        execution.error_message = "Workflow step limit reached."

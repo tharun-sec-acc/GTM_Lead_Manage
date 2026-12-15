@@ -373,3 +373,69 @@ def test_http_request_action_rejects_unsafe_url(auto_db, monkeypatch):
         ))
         assert step.output_data["status"] == "failed"
         assert "rejected" in step.output_data["error"].lower()
+
+
+def test_workflow_delivery_survives_crash_and_duplicate(auto_db, monkeypatch):
+    from datetime import timedelta
+    from app.events import delivery
+    from app.events.models import WorkflowDelivery, now
+    from app.events.schemas import EventIngest
+    from app.events.service import record_event
+
+    monkeypatch.setattr(delivery, "SessionLocal", auto_db)
+    with auto_db() as db:
+        org = db.get(Organization, "org-auto-a")
+        lead = Lead(organization_id=org.id, company_name="Example", company_key="example", score=1)
+        db.add(lead)
+        service.create_workflow(db, org, "Test event", "qualified", is_active=True,
+                                trigger_config={"customer_events_enabled": True},
+                                nodes_data=[{"node_type": "action", "action_type": "add_score"}])
+        payload = EventIngest(event_name="qualified", lead_id=lead.id, idempotency_key="once")
+        rolled_back = record_event(db, org.id, payload).id
+        db.rollback()
+        assert db.get(WorkflowDelivery, rolled_back) is None
+        event_id = record_event(db, org.id, payload).id
+        db.commit()
+        assert record_event(db, org.id, payload).id == event_id
+        db.commit()
+        stale = delivery.claim(db)[0]
+        db.commit()
+        assert not delivery.claim(db)
+        db.get(WorkflowDelivery, event_id).due_at = now() - timedelta(seconds=1)
+        db.commit()
+        lead_id = lead.id
+
+    calls = []
+    assert delivery.publish(lambda *args: calls.append(args)) == 1
+    assert not delivery.consume(*stale)
+    assert delivery.consume(*calls[0])
+    assert not delivery.consume(*calls[0])
+    with auto_db() as db:
+        assert db.get(Lead, lead_id).score == 11
+        assert db.get(WorkflowDelivery, event_id).status == "done"
+        assert len(db.scalars(select(WorkflowExecution)).all()) == 1
+
+
+def test_broker_failure_dead_letters_without_payload(auto_db, monkeypatch):
+    from app.events import delivery
+    from app.events.models import CustomerEvent, WorkflowDelivery
+
+    monkeypatch.setattr(delivery, "SessionLocal", auto_db)
+    monkeypatch.setattr(delivery, "MAX_ATTEMPTS", 1)
+    with auto_db.begin() as db:
+        lead = Lead(organization_id="org-auto-a", company_name="Example", company_key="example")
+        db.add(lead)
+        db.flush()
+        event = CustomerEvent(organization_id=lead.organization_id, event_name="demo", lead_id=lead.id)
+        db.add(event)
+        db.flush()
+        event_id = event.id
+
+    def offline(*args):
+        raise ConnectionError("sensitive connection details")
+
+    assert delivery.publish(offline) == 1
+    with auto_db() as db:
+        row = db.get(WorkflowDelivery, event_id)
+        assert row.status == "dead" and row.last_error == "ConnectionError"
+        assert not delivery.claim(db)

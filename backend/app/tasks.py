@@ -29,6 +29,7 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
+        "dispatch-customer-events": {"task": "app.tasks.dispatch_customer_events", "schedule": 10.0},
         "dispatch-market-suggestions": {"task": "app.tasks.dispatch_market_suggestions", "schedule": 30.0},
         "dispatch-pending-imports": {"task": "app.tasks.dispatch_pending", "schedule": 10.0},
         "poll-inbox": {"task": "app.tasks.poll_inbox", "schedule": 30.0},
@@ -364,3 +365,15 @@ def _obs_retry(sender=None, task_id=None, **_kw):
 
 # Register telephony pipeline tasks with the worker.
 import app.telephony.recording_pipeline  # noqa: E402,F401
+
+
+@celery_app.task(name="app.tasks.dispatch_customer_events")
+def dispatch_customer_events():
+    from app.events.delivery import publish
+    return publish(deliver_customer_event.delay)
+
+
+@celery_app.task(name="app.tasks.deliver_customer_event", reject_on_worker_lost=True)
+def deliver_customer_event(event_id: str, lease: str):
+    from app.events.delivery import consume
+    return consume(event_id, lease)

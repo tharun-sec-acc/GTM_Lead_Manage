@@ -8,11 +8,12 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import TenantContext, get_tenant_context
+from app.auth.dependencies import TenantContext, get_tenant_context, require_role
 from app.database import SessionLocal, get_db
 from app.tenancy import bind_tenant
 from app.events import service
-from app.events.models import CustomerEvent
+from app.auth.models import AuditLog
+from app.events.models import CustomerEvent, WorkflowDelivery, now
 from app.events.schemas import (
     CustomerEventResponse,
     EventBatchIngest,
@@ -89,7 +90,7 @@ async def live_event_stream(
 ):
     """Server-Sent Events tail of the durable customer_events log.
 
-    Postgres remains the authoritative store — this is a read projection.
+    Postgres remains the authoritative store â€” this is a read projection.
     Clients reconnect with ``after=<last event_time>`` to recover missed
     events; the frontend dedupes by event id.
     """
@@ -195,7 +196,8 @@ def get_connected_customer_journey(
     from app.crm.models import Activity, Opportunity
     from app.customers.models import SupportTicket
     from app.deal_rooms.models import DealRoom
-    from app.events.models import CustomerEvent
+    from app.auth.models import AuditLog
+from app.events.models import CustomerEvent, WorkflowDelivery, now
     from app.models import Lead
     from app.projects.models import Project
     from app.renewals.models import RenewalContract
@@ -239,3 +241,41 @@ def get_connected_customer_journey(
         "total_stages": len(stages),
         "stages": stages,
     }
+
+@router.get("/deliveries")
+def inspect_deliveries(
+    state: str = Query("dead", pattern="^(pending|leased|dead|done)$"),
+    limit: int = Query(50, ge=1, le=200),
+    ctx: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(select(WorkflowDelivery).where(
+        WorkflowDelivery.organization_id == ctx.org_id, WorkflowDelivery.status == state,
+    ).order_by(WorkflowDelivery.due_at, WorkflowDelivery.event_id).limit(limit))
+    return [dict(event_id=row.event_id, status=row.status, attempts=row.attempts,
+                 due_at=row.due_at, last_error=row.last_error, completed_at=row.completed_at)
+            for row in rows]
+
+
+@router.post("/deliveries/{event_id}/replay")
+def replay_delivery(
+    event_id: str,
+    ctx: TenantContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    if not ctx.user_id:
+        raise HTTPException(401, "Sign in required.")
+    row = db.scalar(select(WorkflowDelivery).where(
+        WorkflowDelivery.organization_id == ctx.org_id, WorkflowDelivery.event_id == event_id,
+    ).with_for_update())
+    if not row:
+        raise HTTPException(404, "Delivery not found.")
+    if row.status != "dead":
+        raise HTTPException(409, "Only dead letters can be replayed.")
+    db.add(AuditLog(organization_id=ctx.org_id, user_id=ctx.user_id,
+                    action="workflow_delivery_replay", resource_type="customer_event",
+                    resource_id=event_id, details={"attempts": row.attempts, "error": row.last_error}))
+    row.status, row.attempts, row.due_at = "pending", 0, now()
+    row.lease = row.last_error = None
+    db.commit()
+    return {"event_id": event_id, "status": "pending"}

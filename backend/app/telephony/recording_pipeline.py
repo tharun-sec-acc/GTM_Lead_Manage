@@ -195,19 +195,20 @@ def extract_call_facts(db: Session, call: CallRecord) -> int:
                 db, call.organization_id, call.lead_id)
         except Exception:
             logger.warning("Briefing refresh failed for call %s", call.id)
-        try:
-            from app.events.service import record_event
-            record_event(db, organization_id=call.organization_id,
-                         event_name="call.facts_extracted",
-                         lead_id=call.lead_id,
-                         properties={"call_id": call.id, "facts": written},
-                         source="telephony")
-        except Exception:
-            pass
+        from app.events.schemas import EventIngest
+        from app.events.service import record_event
+        record_event(db, call.organization_id, EventIngest(
+            event_name="call.facts_extracted",
+            lead_id=call.lead_id,
+            properties={"call_id": call.id, "facts": written},
+            idempotency_key=f"call-facts:{call.id}",
+            source="telephony",
+        ))
         db.commit()
         return written
     except Exception as exc:
-        logger.warning("Fact extraction failed for call %s: %s", call.id, exc)
+        db.rollback()
+        logger.warning("Fact extraction failed for call %s (%s)", call.id, type(exc).__name__)
         call.fact_status = "failed"
         db.commit()
         return 0

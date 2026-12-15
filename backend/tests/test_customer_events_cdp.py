@@ -183,3 +183,26 @@ def test_event_references_are_scoped(client, auth_setup):
     for field in ("workflow_id", "campaign_id", "contact_id"):
         payload = {"event_name": "visit", field: "missing"}
         assert client.post("/events/track", headers=headers, json=payload).status_code == 404
+
+
+def test_delivery_replay_requires_dead_letter_and_owner(client, auth_setup, db_session):
+    from app.events.models import WorkflowDelivery
+    from app.auth.models import AuditLog
+    from sqlalchemy import select
+
+    a = login(client, "user_a@alpha.com")
+    response = client.post("/events/track", headers=a, json={
+        "lead_id": auth_setup["lead_a"].id, "event_name": "qualified",
+    })
+    event_id = response.json()["id"]
+    path = f"/events/deliveries/{event_id}/replay"
+    assert client.post(path, headers=a).status_code == 409
+    row = db_session.get(WorkflowDelivery, event_id)
+    row.status = "dead"
+    db_session.commit()
+    b = login(client, "user_b@beta.com")
+    assert client.get("/events/deliveries", headers=b).json() == []
+    assert client.post(path, headers=b).status_code == 404
+    assert client.post(path, headers=a).status_code == 200
+    assert client.post(path, headers=a).status_code == 409
+    assert db_session.scalar(select(AuditLog).where(AuditLog.resource_id == event_id))

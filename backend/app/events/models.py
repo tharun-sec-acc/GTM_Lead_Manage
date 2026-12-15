@@ -6,7 +6,7 @@ email clicks, demo requests, deal conversions) with idempotency and correlation 
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, event, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -27,6 +27,8 @@ class CustomerEvent(Base):
     __table_args__ = (
         Index("ix_cust_event_org_time", "organization_id", "event_time"),
         Index("ix_cust_event_org_name", "organization_id", "event_name"),
+        Index("uq_event_request", "organization_id", "idempotency_key", unique=True,
+              postgresql_where=text("idempotency_key <> ''"), sqlite_where=text("idempotency_key <> ''")),
         Index("ix_cust_event_org_idempotency", "organization_id", "idempotency_key"),
     )
 
@@ -59,3 +61,27 @@ class CustomerEvent(Base):
     idempotency_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkflowDelivery(Base):
+    """Single-consumer outbox. The event is immutable and holds the payload."""
+    __tablename__ = "workflow_deliveries"
+    __table_args__ = (Index("ix_delivery_due", "status", "due_at"),)
+
+    event_id: Mapped[str] = mapped_column(ForeignKey("customer_events.id", ondelete="CASCADE"), primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    version: Mapped[int] = mapped_column(default=1)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(default=0)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    lease: Mapped[str | None] = mapped_column(String(36))
+    last_error: Mapped[str | None] = mapped_column(String(120))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+@event.listens_for(CustomerEvent, "after_insert")
+def _enqueue_workflows(mapper, connection, target):
+    if target.lead_id and target.source != "simulator":
+        connection.execute(WorkflowDelivery.__table__.insert().values(
+            event_id=target.id, organization_id=target.organization_id,
+        ))

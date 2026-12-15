@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.tenancy import bind_tenant
@@ -26,6 +26,10 @@ def record_event(
     bind_tenant(session, org_id)
     # 1. Idempotency check
     if payload.idempotency_key:
+        if session.get_bind().dialect.name == "postgresql":
+            # Serialize requests for one tenant/key until the caller commits.
+            session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                            {"key": f"{org_id}:{payload.idempotency_key}"})
         existing = session.scalar(
             select(CustomerEvent).where(
                 CustomerEvent.organization_id == org_id,
@@ -90,36 +94,7 @@ def record_event(
     session.add(event)
     session.flush()
 
-    # 4. Trigger associated marketing workflows if applicable
-    _trigger_event_workflows(session, org_id, event)
-
     return event
-
-
-def _trigger_event_workflows(session: Session, org_id: str, event: CustomerEvent) -> None:
-    """Enroll lead in any active automation workflow configured for this trigger event."""
-    try:
-        from app.automation.models import AutomationWorkflow
-        from app.automation.service import enroll_lead_in_workflow
-
-        workflows = session.scalars(
-            select(AutomationWorkflow).where(
-                AutomationWorkflow.organization_id == org_id,
-                AutomationWorkflow.is_active.is_(True),
-                AutomationWorkflow.trigger_type.in_([event.event_name, "event_ingested"]),
-            )
-        ).all()
-
-        if workflows and event.lead_id:
-            lead = session.get(Lead, event.lead_id)
-            if lead and lead.organization_id == org_id:
-                for wf in workflows:
-                    try:
-                        enroll_lead_in_workflow(session, wf.id, lead, initial_context=event.properties)
-                    except Exception as wf_err:
-                        logger.warning("Workflow %s trigger failed for event %s: %s", wf.id, event.id, wf_err)
-    except Exception as e:
-        logger.warning("Error evaluating event workflows for event %s: %s", event.id, e)
 
 
 def query_events(
