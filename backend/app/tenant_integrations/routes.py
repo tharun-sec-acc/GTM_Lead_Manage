@@ -40,7 +40,7 @@ def get_integration_marketplace(
     items = service.list_tenant_credentials(session, ctx.org_id)
     return {
         "total": len(items),
-        "connected_count": sum(1 for i in items if i.get("is_active")),
+        "connected_count": sum(1 for i in items if i["readiness"]["credentials_verified"]),
         "integrations": items,
     }
 
@@ -230,10 +230,10 @@ def test_integration(
     except (ValueError, ChannelNotConfigured) as exc:
         mode, message, error_status = "missing_fields", str(exc), 400
     except ProviderError as exc:
-        mode, message, error_status = "provider_check_failed", str(exc), 502
+        mode, message, error_status = "provider_check_failed", "Provider verification failed. Review credentials and access.", 502
     except Exception as exc:
         # Provider-specific clients (e.g. VonageAPIError) surface here.
-        mode, message, error_status = "provider_check_failed", str(exc), 502
+        mode, message, error_status = "provider_check_failed", "Provider verification failed. Review credentials and access.", 502
 
     latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
     service.record_integration_telemetry(

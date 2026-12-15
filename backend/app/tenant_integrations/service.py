@@ -262,6 +262,23 @@ def list_tenant_credentials(session: Session, org_id: str) -> List[Dict[str, Any
             "is_tenant_level": has_tenant_keys,
             "fallback_to_env": has_env_fallback and not has_tenant_keys,
             "status": status_text,
+            "readiness": {
+                "configured": has_tenant_keys or has_env_fallback,
+                "disabled": bool(cred and not cred.is_active),
+                "credentials_verified": verified,
+                "verified_operation": {
+                    "whatsapp": "list_templates",
+                    "vonage": "get_balance",
+                }.get(provider_key) if verified else None,
+                "last_check": lifecycle.get("last_mode") if isinstance(lifecycle, dict) else None,
+                "degraded": bool(has_tenant_keys and isinstance(lifecycle, dict)
+                                 and lifecycle.get("last_mode") == "provider_check_failed"),
+                # Null means that the operation has no server-side evidence.
+                "required_scopes_verified": None,
+                "webhook_verified": None,
+                "sandbox_verified": None,
+                "live_delivery_verified": None,
+            },
             "using_tenant_credentials": has_tenant_keys,
             "masked_credentials": masked,
             "settings": settings_data,
@@ -355,7 +372,7 @@ def record_integration_telemetry(
     )
     settings_data["telemetry"] = telemetry
     credential.settings_json = settings_data
-    credential.last_tested_at = now() if mode == "provider_verified" else None
+    credential.last_tested_at = now() if success and mode == "provider_verified" else None
     credential.updated_at = now()
 
 

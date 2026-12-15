@@ -345,6 +345,12 @@ def test_integration_telemetry_disconnect_audit_logs_and_honest_validation():
     ping = client.post("/api/tenant-integrations/sarvam_ai/test", headers=headers)
     assert ping.status_code == 200
     assert ping.json()["verification_mode"] == "credential_validated"
+    catalog = client.get("/api/tenant-integrations/marketplace", headers=headers).json()
+    sarvam = next(i for i in catalog["integrations"] if i["provider"] == "sarvam_ai")
+    assert sarvam["readiness"]["configured"]
+    assert not sarvam["readiness"]["credentials_verified"]
+    assert sarvam["readiness"]["live_delivery_verified"] is None
+    assert catalog["connected_count"] == 0
 
     telem = client.get("/api/tenant-integrations/sarvam_ai/telemetry", headers=headers)
     assert telem.status_code == 200
