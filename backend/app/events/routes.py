@@ -196,8 +196,6 @@ def get_connected_customer_journey(
     from app.crm.models import Activity, Opportunity
     from app.customers.models import SupportTicket
     from app.deal_rooms.models import DealRoom
-    from app.auth.models import AuditLog
-from app.events.models import CustomerEvent, WorkflowDelivery, now
     from app.models import Lead
     from app.projects.models import Project
     from app.renewals.models import RenewalContract
