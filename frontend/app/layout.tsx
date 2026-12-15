@@ -6,6 +6,8 @@ import AppShell from "../components/app-shell";
 import { AuthProvider } from "../lib/auth-context";
 import { ThemeProvider } from "../lib/theme";
 import { TelemetryProvider } from "../lib/observability/rum";
+import ConsentBanner from "../components/ConsentBanner";
+import AnalyticsTracker from "../components/AnalyticsTracker";
 
 export const metadata: Metadata = {
   title: "InsightPilots | Enterprise Sales Intelligence Platform",
@@ -36,6 +38,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <AuthProvider>
             <TelemetryProvider />
             <AppShell>{children}</AppShell>
+            <ConsentBanner />
+            <AnalyticsTracker />
           </AuthProvider>
         </ThemeProvider>
       </body>

@@ -30,7 +30,7 @@ instrument_celery(celery_app)
 celery_app.conf.update(
     # Plain workers consume every queue, including legacy jobs already on celery.
     task_queues=tuple(Queue(name, routing_key=name) for name in (
-        "celery", "critical", "communications", "imports", "research", "media", "automation",
+        "celery", "critical", "communications", "imports", "research", "media", "automation", "analytics",
     )),
     task_routes={
         "app.tasks.resume_delays": {"queue": "automation"},
@@ -48,6 +48,10 @@ celery_app.conf.update(
         "app.tasks.send_due_mail": {"queue": "communications"},
         "app.tasks.classify_replies": {"queue": "communications"},
         "app.tasks.sync_single_connected_mailbox": {"queue": "communications"},
+        # Analytics tasks
+        "app.tasks.aggregate_analytics_daily": {"queue": "analytics"},
+        "app.tasks.cleanup_analytics_events": {"queue": "analytics"},
+        "app.tasks.generate_weekly_insights": {"queue": "analytics"},
     },
     task_acks_late=True,
     worker_prefetch_multiplier=1,
@@ -79,6 +83,10 @@ celery_app.conf.update(
         "zoho-token-refresh": {"task": "app.tasks.zoho_token_refresh_task", "schedule": 900.0},
         "crawl-market-sources": {"task": "app.tasks.crawl_market_sources_task", "schedule": 300.0},
         "sync-connected-mailboxes": {"task": "app.tasks.sync_connected_mailboxes", "schedule": 60.0},
+        # Analytics tasks - run during low-traffic hours
+        "aggregate-analytics-daily": {"task": "app.tasks.aggregate_analytics_daily", "schedule": 3600.0},  # Every hour
+        "cleanup-analytics-events": {"task": "app.tasks.cleanup_analytics_events", "schedule": 86400.0},  # Daily
+        "generate-weekly-insights": {"task": "app.tasks.generate_weekly_insights", "schedule": 604800.0},  # Weekly
     },
 )
 
@@ -502,3 +510,107 @@ def dispatch_domain_events():
         handler=handle_domain_event,
         limit=50,
     )
+
+
+# ============================================================================
+# User Behavior Analytics Tasks
+# ============================================================================
+
+@celery_app.task(name="app.tasks.aggregate_analytics_daily")
+def aggregate_analytics_daily():
+    """Aggregate daily analytics statistics from raw events."""
+    from app.analytics.service import aggregate_daily_stats
+    
+    with SessionLocal() as session:
+        try:
+            pages_aggregated = aggregate_daily_stats(session)
+            logger.info(f"Aggregated analytics for {pages_aggregated} pages")
+            return {"status": "success", "pages_aggregated": pages_aggregated}
+        except Exception as e:
+            logger.error(f"Analytics aggregation failed: {e}")
+            session.rollback()
+            raise
+
+
+@celery_app.task(name="app.tasks.cleanup_analytics_events")
+def cleanup_analytics_events():
+    """Clean up old analytics events based on retention policy."""
+    from app.analytics.service import cleanup_old_events
+    
+    with SessionLocal() as session:
+        try:
+            deleted_count = cleanup_old_events(session, retention_days=90)
+            logger.info(f"Cleaned up {deleted_count} old analytics events")
+            return {"status": "success", "deleted_count": deleted_count}
+        except Exception as e:
+            logger.error(f"Analytics cleanup failed: {e}")
+            session.rollback()
+            raise
+
+
+@celery_app.task(name="app.tasks.generate_weekly_insights")
+def generate_weekly_insights():
+    """Generate weekly UX improvement insights using AI."""
+    from app.analytics.service import get_dashboard_overview
+    from app.bedrock import generate_text
+    
+    with SessionLocal() as session:
+        try:
+            # Get last 7 days of analytics
+            dashboard_data = get_dashboard_overview(session, None, days=7)
+            
+            # Prepare summary for AI
+            summary = f"""
+            Weekly Product Analytics Summary:
+            - Active users: {dashboard_data['active_users']}
+            - Total sessions: {dashboard_data['total_sessions']}
+            - Average session duration: {dashboard_data['avg_session_duration']} seconds
+            - Returning users: {dashboard_data['returning_users_pct']}%
+            
+            Top Pages:
+            {chr(10).join([f"- {p['page']}: {p['views']} views, {p['unique_users']} users" for p in dashboard_data['top_pages'][:5]])}
+            
+            Usability Issues:
+            {chr(10).join([f"- {issue['description']} ({issue['count']} occurrences)" for issue in dashboard_data['usability_issues']])}
+            
+            Errors:
+            {chr(10).join([f"- {e['error_name']}: {e['count']} occurrences" for e in dashboard_data['errors']])}
+            """
+            
+            # Generate AI insights
+            prompt = f"""
+            Based on the following product analytics data, identify the top 3 UX improvement opportunities.
+            Focus on actionable insights that can improve user experience, reduce friction, and increase engagement.
+            Provide specific recommendations for each issue.
+            
+            {summary}
+            
+            Format your response as a JSON array with objects containing:
+            - priority: "high", "medium", or "low"
+            - title: Brief title of the issue
+            - description: Detailed description of the problem
+            - recommendation: Specific actionable recommendation
+            """
+            
+            try:
+                ai_response = generate_text(prompt, max_tokens=1000)
+                insights = ai_response.get("text", "")
+                
+                # Store insights (could be stored in database or sent via notification)
+                logger.info(f"Generated weekly insights: {insights[:200]}...")
+                
+                return {
+                    "status": "success",
+                    "insights": insights,
+                }
+            except Exception as ai_error:
+                logger.error(f"AI insight generation failed: {ai_error}")
+                return {
+                    "status": "partial",
+                    "error": str(ai_error),
+                }
+                
+        except Exception as e:
+            logger.error(f"Weekly insights generation failed: {e}")
+            session.rollback()
+            raise

@@ -310,3 +310,63 @@ def record_ai_request(provider: str, model: str | None, outcome: str,
         ai_tokens.add(input_tokens, {**attrs, "direction": "input"})
     if output_tokens:
         ai_tokens.add(output_tokens, {**attrs, "direction": "output"})
+
+
+# ---------------------------------------------------------------------------
+# Product Analytics
+# ---------------------------------------------------------------------------
+analytics_events_tracked = _meter.create_counter(
+    "insightpilots.analytics.events_tracked",
+    description="Analytics events tracked by type.",
+    unit="{event}",
+)
+analytics_sessions_active = _meter.create_gauge(
+    "insightpilots.analytics.active_sessions",
+    description="Currently active analytics sessions.",
+    unit="{session}",
+)
+analytics_aggregation_duration = _meter.create_histogram(
+    "insightpilots.analytics.aggregation_duration",
+    description="Duration of analytics aggregation tasks in seconds.",
+    unit="s",
+)
+analytics_cache_hits = _meter.create_counter(
+    "insightpilots.analytics.cache_hits",
+    description="Analytics cache hits by cache type.",
+    unit="{hit}",
+)
+analytics_cache_misses = _meter.create_counter(
+    "insightpilots.analytics.cache_misses",
+    description="Analytics cache misses by cache type.",
+    unit="{miss}",
+)
+analytics_errors = _meter.create_counter(
+    "insightpilots.analytics.errors",
+    description="Analytics system errors by type.",
+    unit="{error}",
+)
+
+
+def record_analytics_event(event_name: str) -> None:
+    """Record an analytics event being tracked."""
+    analytics_events_tracked.add(1, {"event_name": event_name})
+
+
+def record_analytics_aggregation(duration_s: float, pages_aggregated: int) -> None:
+    """Record analytics aggregation task completion."""
+    analytics_aggregation_duration.record(duration_s, {"pages_aggregated": str(pages_aggregated)})
+
+
+def record_analytics_cache_hit(cache_type: str) -> None:
+    """Record an analytics cache hit."""
+    analytics_cache_hits.add(1, {"cache_type": cache_type})
+
+
+def record_analytics_cache_miss(cache_type: str) -> None:
+    """Record an analytics cache miss."""
+    analytics_cache_misses.add(1, {"cache_type": cache_type})
+
+
+def record_analytics_error(error_type: str) -> None:
+    """Record an analytics system error."""
+    analytics_errors.add(1, {"error_type": error_type})
