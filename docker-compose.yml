@@ -75,7 +75,7 @@ services:
       - OTEL_SERVICE_NAME=insightpilots-worker
       - OTEL_METRICS_ENABLED=false
       - OTEL_LOGS_ENABLED=false
-    command: celery -A app.tasks:celery_app worker --loglevel=INFO --concurrency=2
+    command: celery -A app.tasks:celery_app worker --loglevel=INFO --queues=${CELERY_WORKER_QUEUES:-celery,critical,communications,imports,research,media,automation} --concurrency=2
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
@@ -86,7 +86,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping || exit 1"]
+      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping --destination celery@$$HOSTNAME || exit 1"]
       interval: 20s
       timeout: 10s
       retries: 5

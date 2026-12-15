@@ -115,7 +115,7 @@ services:
     env_file: .env
     environment:
       - ENVIRONMENT=production
-    command: celery -A app.tasks:celery_app worker --loglevel=INFO --concurrency=${CELERY_WORKER_CONCURRENCY:-4} --max-tasks-per-child=${CELERY_MAX_TASKS_PER_CHILD:-1000}
+    command: celery -A app.tasks:celery_app worker --loglevel=INFO --queues=${CELERY_WORKER_QUEUES:-celery,critical,communications,imports,research,media,automation} --concurrency=${CELERY_WORKER_CONCURRENCY:-4} --max-tasks-per-child=${CELERY_MAX_TASKS_PER_CHILD:-1000}
     volumes:
       - attachments_data:/app/attachments
     depends_on:
@@ -124,7 +124,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping || exit 1"]
+      test: ["CMD-SHELL", "celery -A app.tasks:celery_app inspect ping --destination celery@$$HOSTNAME || exit 1"]
       interval: 20s
       timeout: 10s
       retries: 5

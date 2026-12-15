@@ -2,6 +2,7 @@ import logging
 from datetime import timedelta
 
 from celery import Celery
+from kombu import Queue
 from sqlalchemy import select, update
 
 from app.config import settings
@@ -26,6 +27,25 @@ import os as _os
 init_telemetry(service_name=_os.getenv("OTEL_SERVICE_NAME") or "insightpilots-worker")
 instrument_celery(celery_app)
 celery_app.conf.update(
+    # Plain workers consume every queue, including legacy jobs already on celery.
+    task_queues=tuple(Queue(name, routing_key=name) for name in (
+        "celery", "critical", "communications", "imports", "research", "media", "automation",
+    )),
+    task_routes={
+        "app.tasks.dispatch_customer_events": {"queue": "critical"},
+        "app.tasks.deliver_customer_event": {"queue": "automation"},
+        "app.tasks.cleanup_expired_booking_reservations_task": {"queue": "critical"},
+        "app.tasks.zoho_token_refresh_task": {"queue": "critical"},
+        "app.tasks.import_batch": {"queue": "imports"},
+        "app.company_intelligence.run_research": {"queue": "research"},
+        "app.tasks.run_market_suggestions": {"queue": "research"},
+        "app.tasks.crawl_market_sources_task": {"queue": "research"},
+        "app.telephony.recording_pipeline": {"queue": "media"},
+        "app.tasks.sync_meeting_artifacts_task": {"queue": "media"},
+        "app.tasks.send_due_mail": {"queue": "communications"},
+        "app.tasks.classify_replies": {"queue": "communications"},
+        "app.tasks.sync_single_connected_mailbox": {"queue": "communications"},
+    },
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
