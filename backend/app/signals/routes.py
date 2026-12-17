@@ -3,13 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import TenantContext, get_tenant_context, require_role
-from app.config import settings
 from app.database import get_db
 from app.signals.schemas import (
-    GSTINAutoReachRequest,
-    GSTINAutoReachResponse,
-    GSTINOutreachPreviewResponse,
-    GSTINRadarConfigSchema,
     SignalActionRequest,
     SignalCreate,
     SignalOut,
@@ -21,15 +16,6 @@ from app.signals.service import (
     dismiss_signal,
     get_signal_stats,
     list_signals,
-)
-from app.signals.gstin_radar import (
-    convert_gstin_to_lead_and_auto_reach,
-    fetch_recent_gstin_registrations,
-    generate_outreach_content,
-    get_or_create_gstin_config,
-    get_tenant_products,
-    trigger_radar_batch_scan,
-    update_gstin_config,
 )
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -167,180 +153,6 @@ def dismiss(
         detected_at=dismissed.detected_at,
         created_at=dismissed.created_at,
     )
-
-
-# --- GSTIN Real-Time Registration Radar & Product Auto-Reach ---
-
-@router.get("/gstin/feed")
-def get_gstin_feed(
-    limit: int = Query(15, ge=1, le=50),
-    state: str | None = Query(None),
-    tone: str = Query("consultative"),
-    product_id: str | None = Query(None),
-    tenant: TenantContext = Depends(get_tenant_context),
-    session: Session = Depends(get_db),
-):
-    """Return a labeled sample feed when development simulations are enabled."""
-    if not settings.provider_simulation_active:
-        return {
-            "status": "not_connected",
-            "detections_count": 0,
-            "auto_reach_enabled": False,
-            "available_products": [],
-            "registrations": [],
-        }
-    registrations = fetch_recent_gstin_registrations(
-        session=session,
-        org_id=tenant.organization.id,
-        state_filter=state,
-        product_filter_id=product_id,
-        tone=tone,
-        limit=limit,
-    )
-    products = get_tenant_products(session, tenant.organization.id)
-    cfg = get_or_create_gstin_config(session, tenant.organization.id)
-
-    return {
-        "status": "simulation",
-        "detections_count": len(registrations),
-        "active_tone": tone,
-        "auto_reach_enabled": cfg.is_auto_reach_enabled,
-        "available_products": products,
-        "registrations": registrations,
-    }
-
-
-@router.get("/gstin/preview-outreach", response_model=GSTINOutreachPreviewResponse)
-def preview_gstin_outreach(
-    gstin: str = Query(...),
-    company_name: str = Query("Enterprise Corp"),
-    director: str = Query("Director"),
-    city: str = Query("Bengaluru"),
-    hub: str = Query("Peenya Hub"),
-    industry: str = Query("Manufacturing"),
-    tone: str = Query("consultative"),
-    product_name: str = Query("Enterprise CPQ & Fleet Suite"),
-    language: str = Query("hi-IN"),
-    tenant: TenantContext = Depends(get_tenant_context),
-):
-    """Draft sample messages for the selected channels and tone."""
-    _require_gstin_simulation()
-    content = generate_outreach_content(
-        company_name=company_name,
-        gstin=gstin,
-        director=director,
-        city=city,
-        hub=hub,
-        industry=industry,
-        matched_product=product_name,
-        pitch_hook="Accelerated operational enablement",
-        tone=tone,
-        language=language,
-        org_name=tenant.organization.name or "InsightPilots Enterprise",
-    )
-    return GSTINOutreachPreviewResponse(
-        gstin=gstin,
-        company_name=company_name,
-        tone=content["tone"],
-        matched_product=product_name,
-        indic_language=content["language"],
-        voice_script=content["voice_script"],
-        whatsapp_message=content["whatsapp_message"],
-        email_subject=content["email_subject"],
-        email_body=content["email_body"],
-    )
-
-
-@router.post("/gstin/auto-reach", response_model=GSTINAutoReachResponse)
-def auto_reach_new_gstin(
-    data: GSTINAutoReachRequest,
-    tenant: TenantContext = Depends(require_role("rep")),
-    session: Session = Depends(get_db),
-):
-    """Run the development simulation without a real registry connection."""
-    _require_gstin_simulation()
-    result = convert_gstin_to_lead_and_auto_reach(
-        session=session,
-        org_id=tenant.organization.id,
-        gstin_data=data.gstin_data,
-        auto_reach_channel=data.channel,
-        tone=data.tone,
-        product_id=data.product_id,
-        org_name=tenant.organization.name or "InsightPilots Enterprise",
-    )
-    session.commit()
-    return GSTINAutoReachResponse(
-        status=result["status"],
-        lead_id=result["lead_id"],
-        gstin=result["gstin"],
-        company_name=result["company_name"],
-        tone=result["tone"],
-        channel=result["channel"],
-        matched_product=result["matched_product"],
-        dispatches=result.get("dispatches", {}),
-        message=result["message"],
-    )
-
-
-@router.get("/gstin/config", response_model=GSTINRadarConfigSchema)
-def get_gstin_radar_config(
-    tenant: TenantContext = Depends(get_tenant_context),
-    session: Session = Depends(get_db),
-):
-    """Retrieves tenant's autonomous GSTIN Radar auto-reach rules."""
-    _require_gstin_simulation()
-    cfg = get_or_create_gstin_config(session, tenant.organization.id)
-    return GSTINRadarConfigSchema(
-        is_auto_reach_enabled=cfg.is_auto_reach_enabled,
-        default_tone=cfg.default_tone,
-        default_channel=cfg.default_channel,
-        matched_product_id=cfg.matched_product_id,
-        target_states=list(cfg.target_states or []),
-        min_fit_score=cfg.min_fit_score,
-    )
-
-
-@router.post("/gstin/config", response_model=GSTINRadarConfigSchema)
-def update_gstin_radar_config(
-    data: GSTINRadarConfigSchema,
-    tenant: TenantContext = Depends(require_role("manager")),
-    session: Session = Depends(get_db),
-):
-    """Update the development simulation rules."""
-    _require_gstin_simulation()
-    cfg = update_gstin_config(
-        session=session,
-        org_id=tenant.organization.id,
-        is_auto_reach_enabled=data.is_auto_reach_enabled,
-        default_tone=data.default_tone,
-        default_channel=data.default_channel,
-        matched_product_id=data.matched_product_id,
-        target_states=data.target_states,
-        min_fit_score=data.min_fit_score,
-    )
-    return GSTINRadarConfigSchema(
-        is_auto_reach_enabled=cfg.is_auto_reach_enabled,
-        default_tone=cfg.default_tone,
-        default_channel=cfg.default_channel,
-        matched_product_id=cfg.matched_product_id,
-        target_states=list(cfg.target_states or []),
-        min_fit_score=cfg.min_fit_score,
-    )
-
-
-@router.post("/gstin/scan")
-def trigger_gstin_radar_scan(
-    tenant: TenantContext = Depends(require_role("manager")),
-    session: Session = Depends(get_db),
-):
-    """Run a batch against sample registrations."""
-    _require_gstin_simulation()
-    return trigger_radar_batch_scan(session=session, org_id=tenant.organization.id)
-
-
-def _require_gstin_simulation() -> None:
-    if not settings.provider_simulation_active:
-        raise HTTPException(status_code=503, detail="Live business registry data is not connected.")
 
 
 # --- 1.3 Multi-Source Market Signals, Deduplication, Calibrated Priority & Alert Rules ---

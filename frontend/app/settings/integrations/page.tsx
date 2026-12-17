@@ -100,11 +100,6 @@ function IntegrationsContent() {
  const [twilioStatus, setTwilioStatus] = useState<{ connected: boolean; status?: string; account_sid?: string | null; account_email?: string; scopes?: string[] } | null>(null);
  const [twilioBusy, setTwilioBusy] = useState(false);
 
-  // Interactive Live Simulators State
- const [simGstin, setSimGstin] = useState("27AAACW1234F1Z5");
- const [gstinVerified, setGstinVerified] = useState(false);
- const [gstinLoading, setGstinLoading] = useState(false);
-
  const [activeSchemaTab, setActiveSchemaTab] = useState<"tally" | "zoho">("tally");
  const [syncFreq, setSyncFreq] = useState<"realtime" | "5min" | "hourly">("realtime");
 
@@ -471,15 +466,6 @@ function IntegrationsContent() {
  }
  };
 
- const handleVerifyGstin = () => {
- setGstinLoading(true);
- setGstinVerified(false);
- setTimeout(() => {
- setGstinLoading(false);
- setGstinVerified(true);
- }, 850);
- };
-
  const handleRunTestPing = (connectorName: string) => {
  setIsPinging(true);
  setPingConsoleLogs([`[0.00s] Initializing TLS 1.3 handshake with ${connectorName}...`]);
@@ -597,7 +583,7 @@ function IntegrationsContent() {
               </span>
             </div>
             <p style={{ fontSize: 14, color: "#cbd5e1", margin: 0, maxWidth: 760, lineHeight: 1.5 }}>
- Zero-hallucination revenue orchestration across 6 strategic ecosystems: hyperlocal Google Maps prospecting, Apollo/Tracxn/Clay lead intelligence, verified MCA/GSTN corporate standing, WhatsApp/LinkedIn omnichannel outreach, Tally/Zoho ERP synchronization, multi-CRM data shares, and statutory IT Act Section 10A Aadhaar eSignatures.
+ Zero-hallucination revenue orchestration across 6 strategic ecosystems: hyperlocal Google Maps prospecting, Apollo/Tracxn/Clay lead intelligence, verified MCA corporate standing, WhatsApp/LinkedIn omnichannel outreach, Tally/Zoho ERP synchronization, multi-CRM data shares, and statutory IT Act Section 10A Aadhaar eSignatures.
             </p>
           </div>
 
@@ -852,7 +838,7 @@ function IntegrationsContent() {
               <div className="hover-elevate" style={{ background: "var(--ip-surface)", borderRadius: 10, padding: 14, border: "1px solid var(--ip-line-strong)", textAlign: "center", boxShadow: "0 4px 12px rgba(125, 62, 82, 0.14)" }}>
                 <div style={{ width: 34, height: 34, borderRadius: 8, background: "var(--ip-primary-soft)", margin: "0 auto 8px auto", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}><UiIcon name="companies" size={16} /></div>
                 <strong style={{ fontSize: 13, color: "var(--ip-ink)", display: "block" }}>3. Fiscal Verification</strong>
-                <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>MCA21, Active GSTIN, ZaubaCorp</span>
+                <span style={{ fontSize: 11, color: "var(--ip-muted)" }}>MCA21 &amp; ZaubaCorp</span>
                 <div style={{ marginTop: 8, fontSize: 10.5, fontWeight: 700, color: "var(--ip-primary)" }}><UiIcon name="check" size={11} /> Zero-hallucination</div>
               </div>
 
@@ -1144,7 +1130,7 @@ function IntegrationsContent() {
                     <span style={{ fontSize: 10, fontWeight: 800, background: "#e0f2fe", color: "#0369a1", padding: "2px 6px", borderRadius: 4 }}>Multi-Provider</span>
                   </div>
                   <p style={{ fontSize: 12.5, color: "var(--ip-muted)", margin: "0 0 14px 0", lineHeight: 1.45 }}>
- 5-step cascading waterfall (Local DB → Apollo → OSINT MX → MCA/GSTN → Tech Stack) with confidence scoring and corporate MX/SPF deliverability checks.
+ 5-step cascading waterfall (Local DB → Apollo → OSINT MX → MCA registry waterfall) with confidence scoring and corporate MX/SPF deliverability checks.
                   </p>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--ip-line)", paddingTop: 10 }}>

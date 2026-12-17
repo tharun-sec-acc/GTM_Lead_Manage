@@ -19,7 +19,7 @@ class EnrichedPerson(BaseModel):
     phone: str | None = None
     linkedin_url: str | None = None
     seniority: str = "Director"
-    source: str = "Apollo & OSINT Waterfall"
+    source: str = "Apollo & Clay Waterfall"
     confidence: float = 0.92
 
 
@@ -80,36 +80,6 @@ class ApolloPersonLead(BaseModel):
 
 
 # ------------------------------------------------------------------------------
-# Tracxn Venture & Startup Radar
-# ------------------------------------------------------------------------------
-class TracxnSearchRequest(BaseModel):
-    query: str | None = None
-    sectors: list[str] = Field(default_factory=list)
-    funding_stages: list[str] = Field(default_factory=list)
-    location: str | None = None
-    min_funding_usd: float | None = None
-
-
-class TracxnCompanyLead(BaseModel):
-    id: str
-    name: str
-    domain: str
-    description: str
-    founded_year: int | None = None
-    location: str
-    sectors: list[str] = Field(default_factory=list)
-    business_models: list[str] = Field(default_factory=list)
-    funding_stage: str
-    total_funding_usd: str
-    latest_funding_round: str
-    latest_valuation_usd: str | None = None
-    lead_investors: list[str] = Field(default_factory=list)
-    founders: list[str] = Field(default_factory=list)
-    employee_count: str | None = None
-    competitors: list[str] = Field(default_factory=list)
-
-
-# ------------------------------------------------------------------------------
 # Clay Multi-Provider Waterfall Enrichment
 # ------------------------------------------------------------------------------
 class ClayWaterfallStep(BaseModel):
@@ -139,43 +109,6 @@ class ClayWaterfallResult(BaseModel):
     gstin: str | None = None
 
 
-# ------------------------------------------------------------------------------
-# OSINT Corporate & Regulatory Scraper (MCA21 / GSTN / ZaubaCorp / DNS)
-# ------------------------------------------------------------------------------
-class OSINTLookupRequest(BaseModel):
-    query: str = Field(..., description="CIN, GSTIN, Company Name or Domain to query across public records")
-
-
-class DirectorInfo(BaseModel):
-    din: str
-    name: str
-    designation: str
-    appointment_date: str | None = None
-
-
-class OSINTCorporateDossier(BaseModel):
-    cin: str
-    gstin: str | None = None
-    company_name: str
-    roc_code: str
-    registration_number: str
-    company_category: str
-    class_of_company: str
-    authorized_capital_inr: str
-    paid_up_capital_inr: str
-    date_of_incorporation: str
-    registered_address: str
-    listing_status: str
-    active_compliance_status: str
-    directors: list[DirectorInfo] = Field(default_factory=list)
-    gst_legal_name: str | None = None
-    gst_trade_name: str | None = None
-    gst_status: str = "Active"
-    dns_mx_records: list[str] = Field(default_factory=list)
-    dns_spf_status: str = "Pass"
-
-
-# ------------------------------------------------------------------------------
 # Batch Import into InsightPilots CRM
 # ------------------------------------------------------------------------------
 class ImportProspectItem(BaseModel):

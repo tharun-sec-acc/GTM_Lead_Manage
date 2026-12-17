@@ -55,9 +55,9 @@ AGENT_PERSONAS = [
         "default_lang": "en-IN",
     },
     {
-        "id": "gstin_fast_follow",
-        "name": "Priya (GSTIN Onboarding Concierge)",
-        "role": "Fast-Follow New Incorporation Reachout",
+        "id": "customer_onboarding",
+        "name": "Priya (Customer Onboarding Concierge)",
+        "role": "New Customer Welcome & Onboarding",
         "cadence": "Enthusiastic, welcoming, immediate assistance",
         "default_lang": "hi-IN",
     },

@@ -31,25 +31,6 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class GSTINRadarConfig(Base):
-    """Configuration for autonomous GSTIN surveillance and product auto-reach."""
-
-    __tablename__ = "gstin_radar_configs"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(
-        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
-    )
-    is_auto_reach_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    default_tone: Mapped[str] = mapped_column(String(40), default="consultative", nullable=False)  # executive, consultative, promotional, vernacular
-    default_channel: Mapped[str] = mapped_column(String(40), default="all", nullable=False)  # sarvam_voice, whatsapp, email, all
-    matched_product_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    target_states: Mapped[list] = mapped_column(JSON, default=list)
-    min_fit_score: Mapped[int] = mapped_column(Integer, default=85, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now, nullable=False)
-
-
 class AccountSignal(Base):
     """An autonomous market signal or trigger event detected for an account."""
 
