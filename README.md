@@ -521,7 +521,7 @@ The existing `components/unified-composer.tsx` already covers draft autosave per
 **P0 - Critical for production**:
 - Live carrier and PSTN verification: Twilio/Vonage/Telnyx/trunk credentials and authorization for paid test calls. D-05 stays open.
 - Meta live verification: Meta app credentials, Embedded Signup configuration and webhook subscription approval.
-- Google live OAuth verification: real Google OAuth credentials and a consent flow. Setup steps remain: create a Google Cloud OAuth web client, add `{PUBLIC_BASE_URL}/auth/google/callback` as an authorized redirect URI (and the frontend origin where used), set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` plus `GOOGLE_LOGIN_REDIRECT_URI`/`FRONTEND_BASE_URL`, then test sign-in, new registration, invalid state, expired state and logout.
+- Google live OAuth verification: Google Sign-In code is complete (backend OIDC flow + frontend button on `/login` & `/register`). Needs real credentials: create a Google Cloud OAuth 2.0 Client (Web), whitelist `{BACKEND}/auth/google/callback` as an authorized redirect URI (same client also needs `{BACKEND}/google/oauth/callback` for Workspace), set `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` plus `GOOGLE_LOGIN_REDIRECT_URI`/`FRONTEND_BASE_URL`, then test sign-in, new registration, invalid state, expired state and logout.
 - Multi-tenancy refactoring: Market Intelligence feed and booking organizer need per-tenant scoping (currently single-workspace).
 - Live SIPp benchmark numbers: run `scripts/run_sipp_load.sh` against the controlled internal Asterisk stack and record results before stating capacity.
 
@@ -816,3 +816,43 @@ celery -A app.tasks worker -Q analytics -l info
 3. Polish communication composer UI/UX
 4. Evaluate certified e-signature integration for regulated use
 5. Update documentation counts for consistency
+
+## 17. Business, Positioning & Go-to-Market
+
+This section documents the commercial model as implemented in code, plus the current market-fit status and go-to-market options. Pricing lives in `backend/app/billing/plans.py` and is seeded as data — editable in the database without code changes. `price_cents` is the minor currency unit (paise for INR).
+
+### Product positioning
+
+InsightPilots is positioned as an **all-in-one revenue platform for Indian SMBs and mid-market sales teams**: prospect → engage (email/WhatsApp/voice) → close (CPQ, e-sign, payments) → deliver → support → retain, in one workspace. The differentiator versus best-of-breed point tools (Salesforce, HubSpot, Intercom, Twilio) is consolidation plus India-first channels (WhatsApp Business API, GSTIN company data, Razorpay, INR billing) and AI research/agents.
+
+### Pricing & packaging (seeded catalogue, INR/month)
+
+| Plan | Price | Trial | Seats | Key limits |
+|---|---|---|---|---|
+| Free | ₹0 | — | 3 | 250 leads, 250 emails/mo, 10 AI research runs |
+| Starter | ₹2,999 | 14 days | 5 | 5k leads, 5k emails/mo, 500 enrichment credits |
+| Growth | ₹7,999 | 14 days | 15 | 25k leads, 20k emails/mo, 2.5k enrichment credits |
+| Business | ₹19,999 | 14 days | — | Higher limits + API access |
+| Enterprise | Custom | — | — | SSO, advanced controls, contact sales |
+
+Monetization model: **seat + usage-metered subscription**. `billing_usage_records` meter leads, email sends, AI research runs, enrichment credits, campaigns, email accounts and integrations per billing period; `billing_subscriptions` tracks plan state; Razorpay handles collection. Tenant BYO LLM keys let customers bring their own AI spend.
+
+### Target segments (as implied by shipped features)
+
+- **Primary (India-first)**: SMB/mid-market B2B sales teams — especially manufacturing, auto-components and distribution — needing WhatsApp-first outreach, GSTIN-based company intelligence, and GST-compliant invoicing.
+- **Secondary**: Agencies and consultancies running multi-client prospecting (product workspaces, white-label portals).
+- **Enterprise**: Larger teams needing SSO/SCIM, telephony at scale, audit controls.
+
+### Market-fit status — honest assessment
+
+Early prospect conversations returned "we don't need this" from multiple users. Diagnosis needed before further feature investment; likely causes: (a) platform breadth reads as "another CRM to implement" rather than a solution to one acute pain, (b) pitch led with features instead of outcomes, (c) wrong buyer in the room, (d) incumbents already cover the perceived need.
+
+### Go-to-market options under evaluation
+
+1. **Vertical wedge** — pick one painful workflow for one segment (e.g., GSTIN prospecting + WhatsApp lead capture for auto-parts distributors) and productize onboarding around it (pre-built pipelines, fields, templates, dashboards).
+2. **Done-for-you pilot** — 30-day setup + lead generation service; sell the outcome (meetings booked), not the platform.
+3. **Free wedge tool** — public GSTIN lookup / intent-score page as a lead magnet feeding the platform.
+4. **Channel partnerships** — CA firms, industry associations, ERP resellers serving the same SMBs.
+5. **Founder-led sales** — first 10 customers via direct demos to learn where prospects hesitate.
+
+Validation gate: a one-page wedge pitch tested on 10 companies in the chosen segment; proceed to vertical build-out only after 3+ express willingness to start.

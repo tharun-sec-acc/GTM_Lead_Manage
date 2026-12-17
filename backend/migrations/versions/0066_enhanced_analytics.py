@@ -160,9 +160,9 @@ def upgrade() -> None:
     op.create_index(op.f('ix_analytics_experiment_results_experiment_id'), 'analytics_experiment_results', ['experiment_id'], unique=False)
     op.create_index(op.f('ix_analytics_experiment_results_organization_id'), 'analytics_experiment_results', ['organization_id'], unique=False)
 
-    # Analytics Custom Reports table
+    # Analytics Enhanced Reports table (renamed: analytics_custom_reports is owned by migration 0040 business BI)
     op.create_table(
-        'analytics_custom_reports',
+        'analytics_enhanced_reports',
         sa.Column('id', sa.String(length=36), nullable=False),
         sa.Column('organization_id', sa.String(length=36), nullable=False),
         sa.Column('report_key', sa.String(length=100), nullable=False),
@@ -183,11 +183,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['created_by'], ['users.id'], ondelete='SET NULL'),
         sa.PrimaryKeyConstraint('id')
     )
-    op.create_index(op.f('ix_analytics_custom_reports_organization_id'), 'analytics_custom_reports', ['organization_id'], unique=False)
+    op.create_index(op.f('ix_analytics_enhanced_reports_organization_id'), 'analytics_enhanced_reports', ['organization_id'], unique=False)
 
-    # Analytics Report Results table
+    # Analytics Enhanced Report Results table
     op.create_table(
-        'analytics_report_results',
+        'analytics_enhanced_report_results',
         sa.Column('id', sa.String(length=36), nullable=False),
         sa.Column('report_id', sa.String(length=36), nullable=False),
         sa.Column('organization_id', sa.String(length=36), nullable=False),
@@ -197,17 +197,17 @@ def upgrade() -> None:
         sa.Column('execution_time_ms', sa.Integer(), nullable=True),
         sa.Column('status', sa.String(length=50), nullable=False),
         sa.Column('error_message', sa.Text(), nullable=True),
-        sa.ForeignKeyConstraint(['report_id'], ['analytics_custom_reports.id'], ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(['report_id'], ['analytics_enhanced_reports.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )
-    op.create_index(op.f('ix_analytics_report_results_report_id'), 'analytics_report_results', ['report_id'], unique=False)
-    op.create_index(op.f('ix_analytics_report_results_organization_id'), 'analytics_report_results', ['organization_id'], unique=False)
+    op.create_index(op.f('ix_analytics_enhanced_report_results_report_id'), 'analytics_enhanced_report_results', ['report_id'], unique=False)
+    op.create_index(op.f('ix_analytics_enhanced_report_results_organization_id'), 'analytics_enhanced_report_results', ['organization_id'], unique=False)
 
 
 def downgrade() -> None:
-    op.drop_table('analytics_report_results')
-    op.drop_table('analytics_custom_reports')
+    op.drop_table('analytics_enhanced_report_results')
+    op.drop_table('analytics_enhanced_reports')
     op.drop_table('analytics_experiment_results')
     op.drop_table('analytics_experiments')
     op.drop_table('analytics_cohort_retention')

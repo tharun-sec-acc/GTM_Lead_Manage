@@ -206,7 +206,7 @@ class AnalyticsExperimentResult(Base):
 
 class AnalyticsCustomReport(Base):
     """User-defined custom reports."""
-    __tablename__ = "analytics_custom_reports"
+    __tablename__ = "analytics_enhanced_reports"
 
     id = Column(String(36), primary_key=True)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -238,10 +238,10 @@ class AnalyticsCustomReport(Base):
 
 class AnalyticsReportResult(Base):
     """Stores results of custom reports."""
-    __tablename__ = "analytics_report_results"
+    __tablename__ = "analytics_enhanced_report_results"
 
     id = Column(String(36), primary_key=True)
-    report_id = Column(String(36), ForeignKey("analytics_custom_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(String(36), ForeignKey("analytics_enhanced_reports.id", ondelete="CASCADE"), nullable=False, index=True)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Result data

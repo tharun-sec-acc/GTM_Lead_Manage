@@ -85,6 +85,7 @@ from app.customer.routes import router as customer_router
 from app.analytics.routes import router as analytics_router
 from app.analytics.enhanced_routes import router as enhanced_analytics_router
 from app.custom_fields.routes import router as custom_fields_router
+from app.notifications.routes import router as notifications_router
 from app.events.routes import router as events_router
 from app.deliverability.routes import router as deliverability_router
 from app.agents.routes import router as agents_router
@@ -236,6 +237,8 @@ app.include_router(portals_public_router)
 app.include_router(portals_public_router, prefix="/api")
 app.include_router(industries_router)
 app.include_router(industries_router, prefix="/api")
+app.include_router(notifications_router)
+app.include_router(notifications_router, prefix="/api")
 
 cors_origins = settings.cors_origins
 allowed_origins = frozenset(cors_origins)

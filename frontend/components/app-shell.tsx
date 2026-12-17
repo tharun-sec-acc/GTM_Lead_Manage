@@ -9,6 +9,7 @@ import ProductSelector from "./product-selector";
 import ExplorerGeometry from "./explorer-geometry";
 import RecentWorkspaceRecords from "./recent-workspace-records";
 import CommandPalette from "./command-palette";
+import NotificationBell from "./notification-bell";
 import SoftphoneDock from "./softphone-dock";
 import { useAuth } from "../lib/auth-context";
 import { getApiBase } from "../lib/api-config";
@@ -412,6 +413,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="topbar-actions">
+            <NotificationBell />
             <ProductSelector />
             <Link href="/settings/profile" className="topbar-profile" title={user ? user.full_name : "Account settings"}>
               <span className="user-avatar sm" aria-hidden="true">{initialsOf(user?.full_name)}</span>
