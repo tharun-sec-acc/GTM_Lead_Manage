@@ -3103,8 +3103,8 @@ kbd, .kbd {
     display: flex;
     position: fixed;
     left: 0;
-    top: 50%;
-    transform: translateY(-50%);
+    top: calc(50% - 26px);
+    transform: none !important;
     z-index: 60;
     width: 34px;
     height: 52px;
@@ -3120,10 +3120,12 @@ kbd, .kbd {
     box-shadow: var(--ip-shadow-sm);
     transition: color .15s ease, border-color .15s ease, background .15s ease;
   }
-  .sidebar-expand-fab:hover {
-    color: var(--ip-accent);
-    border-color: var(--ip-accent);
+  .app-shell.sidebar-collapsed .sidebar-expand-fab:hover,
+  .app-shell.sidebar-collapsed .sidebar-expand-fab:active {
+    color: var(--ip-primary);
+    border-color: var(--ip-line-strong);
     background: var(--ip-surface-2);
+    transform: none !important;
   }
   .sidebar-expand-fab:focus-visible {
     outline: 2px solid var(--ip-focus);

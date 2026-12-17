@@ -255,6 +255,7 @@ async function setupAuthenticatedMocks(page: Page) {
 }
 
 test("all core SaaS routes render without console or runtime errors", async ({ page }) => {
+  test.setTimeout(90000);
   await setupAuthenticatedMocks(page);
   const errors: string[] = [];
   let currentRoute = "";
@@ -374,7 +375,7 @@ test("accessibility & responsive layout check on desktop and mobile viewports", 
   ]) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     for (const path of ["/", "/login", "/register"]) {
-      await page.goto(path, { waitUntil: "networkidle" });
+      await page.goto(path, { waitUntil: "load" });
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );

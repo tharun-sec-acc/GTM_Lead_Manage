@@ -18,8 +18,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F0F2EF" },
-    { media: "(prefers-color-scheme: dark)", color: "#132D35" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F5F0" },
+    { media: "(prefers-color-scheme: dark)", color: "#141619" },
   ],
 };
 
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('ip-theme')||'system';var d=localStorage.getItem('ip-density')||'comfortable';var r=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var e=document.documentElement;e.dataset.theme=r;e.dataset.themePref=t;e.dataset.density=d;}catch(x){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('ip-theme-v2')||'light';var d=localStorage.getItem('ip-density')||'comfortable';var r=t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;var e=document.documentElement;e.dataset.theme=r;e.dataset.themePref=t;e.dataset.density=d;}catch(x){}})();`,
           }}
         />
       </head>

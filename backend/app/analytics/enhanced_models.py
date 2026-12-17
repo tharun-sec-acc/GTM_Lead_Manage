@@ -55,7 +55,7 @@ class AnalyticsFunnelStep(Base):
     description = Column(Text, nullable=True)
 
     # Relationships
-    funnel = relationship("AnalyticsFunnel", back_populates="steps")
+    funnel = relationship("AnalyticsFunnel")
 
 
 class AnalyticsFunnelResult(Base):

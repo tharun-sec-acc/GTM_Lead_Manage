@@ -539,7 +539,7 @@ export default function AdvertisingPage() {
         </div>
  )}
 
-      <section style={{ ...panel, background: "linear-gradient(135deg, var(--ip-surface), #f4f7ff)" }} aria-label="Advertising revenue funnel">
+      <section style={{ ...panel, background: "linear-gradient(135deg, var(--ip-surface) 0%, var(--ip-surface-2) 100%)" }} aria-label="Advertising revenue funnel">
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
           <div>
             <h2 style={{ margin: "0 0 6px", fontSize: 21 }}>Advertising revenue funnel</h2>
@@ -563,9 +563,9 @@ export default function AdvertisingPage() {
               ["Captured CRM leads", totals.crm_leads], ["Qualified leads", totals.qualified_leads],
               ["Opportunities", totals.opportunities], ["Won customers", totals.won_customers],
             ].map(([label, value]) => (
-              <div key={label} style={{ background: "var(--ip-surface)", border: "1px solid #dce5f7", borderRadius: 12, padding: 14 }}>
+              <div key={label} style={{ background: "var(--ip-surface)", border: "1px solid var(--ip-line)", borderRadius: 12, padding: 14 }}>
                 <dt style={{ fontSize: 12, color: "var(--ip-muted)" }}>{label}</dt>
-                <dd style={{ margin: "4px 0 0", fontSize: 24, color: "#122440", fontWeight: 700 }}>{Number(value || 0).toLocaleString()}</dd>
+                <dd style={{ margin: "4px 0 0", fontSize: 24, color: "var(--ip-ink)", fontWeight: 700 }}>{Number(value || 0).toLocaleString()}</dd>
               </div>
             ))}
           </dl>
@@ -573,7 +573,7 @@ export default function AdvertisingPage() {
         {(report?.currencies || []).length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 255px), 1fr))", gap: 12 }}>
             {report?.currencies.map(currency => (
-              <div key={currency.currency} style={{ padding: 14, border: "1px solid #dce5f7", background: "var(--ip-surface)", borderRadius: 12 }}>
+              <div key={currency.currency} style={{ padding: 14, border: "1px solid var(--ip-line)", background: "var(--ip-surface)", borderRadius: 12 }}>
                 <h3 style={{ marginTop: 0, fontSize: 15 }}>{currency.currency} performance</h3>
                 <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 7, fontSize: 13 }}>
                   {[
@@ -722,7 +722,7 @@ export default function AdvertisingPage() {
  {providers.length > 0 && (
           <div style={{ marginTop: 14, display: "grid", gap: 6 }}>
  {providers.map((provider) => (
-              <div key={provider.provider} style={{ fontSize: 12, color: provider.app_configured ? "#047857" : "#b45309" }}>
+              <div key={provider.provider} style={{ fontSize: 12, color: provider.app_configured ? "var(--ip-success)" : "var(--ip-warning)" }}>
  {provider.name}: {provider.app_configured ? "app credentials configured" : "app credentials not configured"} —{" "}
  {provider.requires.join("; ")}
               </div>

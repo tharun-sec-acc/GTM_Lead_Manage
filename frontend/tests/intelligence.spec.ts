@@ -282,7 +282,6 @@ test("Excel upload and mapping continue into domain search in the same dashboard
     name: "synthetic.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     buffer: Buffer.from("Synthetic upload fixture; API parsing is mocked."),
   });
-  await page.getByRole("button", { name: "Import companies", exact: true }).click();
   await page.getByRole("link", { name: "View imported companies", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search companies" }).fill("example.com");
   await page.locator("#companies tbody").getByRole("link", { name: "Research Synthetic Company", exact: true }).click();

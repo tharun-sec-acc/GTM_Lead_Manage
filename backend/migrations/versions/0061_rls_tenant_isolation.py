@@ -22,6 +22,8 @@ depends_on = None
 
 def upgrade() -> None:
     """Add RLS policies to critical tenant-owned tables."""
+    if op.get_bind().dialect.name != "postgresql":
+        return
     
     # Core business tables - highest priority for tenant isolation
     critical_tables = [
@@ -83,6 +85,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove RLS policies from critical tenant-owned tables."""
+    if op.get_bind().dialect.name != "postgresql":
+        return
     
     critical_tables = [
         'leads',

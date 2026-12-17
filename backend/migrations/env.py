@@ -41,6 +41,7 @@ from app.meta import models as meta_models  # noqa: F401
 from app.custom_fields import models as custom_fields_models  # noqa: F401
 from app.notifications import models as notifications_models  # noqa: F401
 from app.analytics import enhanced_models as analytics_enhanced_models  # noqa: F401
+from app.events import domain_events as domain_events_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
